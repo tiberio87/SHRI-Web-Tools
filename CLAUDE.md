@@ -140,5 +140,6 @@ tests/
 - [x] Fase 1: server, login, esploratore, rinomina con anteprima e annullamento, tag MKV
 - [x] Fase 2: metadata, MediaInfo/BDInfo, screenshot, descrizione BBCode
 - [x] Fase 3: torrent, duplicati, upload, qBittorrent/Transmission, analisi tracker, cronologia
-- [ ] Chiusura: prova con tracker e client veri (la fa il proprietario),
-  `docs/DEVELOPMENT.md` da riscrivere, file di origine incerta, versione 6.0.0
+- [ ] Chiusura: upload vero e seed in qBittorrent provati dal proprietario con la
+  6.0.0-beta.1. Restano BDInfo su un disco vero, un film HDR, una stagione
+  intera, il controllo duplicati; poi la versione 6.0.0
