@@ -54,7 +54,7 @@ test('senza login si vede solo la pagina di accesso', async (t) => {
     assert.equal(response.status, 302, url);
     assert.equal(response.headers.get('location'), '/login');
   }
-  for (const [method, url] of [['GET', '/api/settings'], ['GET', '/api/files'], ['GET', '/api/events'], ['POST', '/api/rename/apply'], ['POST', '/api/mkv/run'], ['POST', '/api/metadata'], ['POST', '/api/keys/verify'], ['POST', '/api/screens/generate'], ['POST', '/api/jobs/read'], ['GET', '/api/tasks/x'], ['GET', '/api/inesistente']]) {
+  for (const [method, url] of [['GET', '/api/settings'], ['GET', '/api/files'], ['GET', '/api/events'], ['POST', '/api/rename/apply'], ['POST', '/api/mkv/run'], ['POST', '/api/metadata'], ['POST', '/api/keys/verify'], ['POST', '/api/screens/generate'], ['POST', '/api/jobs/read'], ['GET', '/api/tasks/x'], ['POST', '/api/tracker/upload'], ['POST', '/api/torrents/create'], ['POST', '/api/client/add'], ['GET', '/api/jobs/torrent?path=x'], ['GET', '/api/uploads'], ['GET', '/api/inesistente']]) {
     assert.equal((await request(method, url, method === 'POST' ? {} : undefined)).status, 401, url);
   }
   assert.equal((await request('GET', '/login')).status, 200);
@@ -197,4 +197,17 @@ test('lavori lunghi: esito a richiesta', async () => {
   assert.deepEqual(await tasks.wait(task), { ok: true, done: true, result: { ok: true, valore: 1 } });
   const failed = tasks.start(() => { throw new Error('guasto'); });
   assert.deepEqual((await tasks.wait(failed.task)).result, { ok: false, error: 'guasto' });
+});
+
+test('download del .torrent: solo dalle cartelle di lavoro', async (t) => {
+  const { dataDir, request, login } = await start(t);
+  await login();
+  const get = (file) => request('GET', `/api/jobs/torrent?path=${encodeURIComponent(file)}`);
+  write(dataDir, { 'jobs/Film/Film.torrent': 'contenuto', 'jobs/Film/DEBUG.txt': 'x' });
+  const response = await get(path.join(dataDir, 'jobs/Film/Film.torrent'));
+  assert.equal(await response.text(), 'contenuto');
+  assert.match(response.headers.get('content-disposition'), /attachment; filename="?Film.torrent"?/);
+  assert.equal((await get(path.join(dataDir, 'jobs/Film/DEBUG.txt'))).status, 403);
+  assert.equal((await get(path.join(dataDir, 'secrets.json'))).status, 403);
+  assert.equal((await get(path.join(dataDir, 'jobs/Film/manca.torrent'))).status, 404);
 });

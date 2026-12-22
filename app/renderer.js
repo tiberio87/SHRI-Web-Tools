@@ -58,6 +58,7 @@ let updateAutoDetectControls = () => {};
 let manualDetectFromInputs = async () => {};
 let mkvTagger = null;
 const torrentLogLines = [];
+const WIZARD_STEP_COUNT = 3;
 
 // ===== Core services (logger/theme/feedback) =====
 const LANGUAGE_CODES_PATTERN = Array.from(new Set([...Object.values(LANG_MAP), 'MULTI']))
@@ -579,10 +580,6 @@ function updateSettingsDirtyFlag() {
   settingsDirty = JSON.stringify(getSettings()) !== settingsSnapshot;
 }
 
-function isSettingsOpen() {
-  return ui.settingsModal && !ui.settingsModal.classList.contains('hidden');
-}
-
 function openSettings() {
   refreshSettingsSnapshot();
   ui.settingsModal.classList.remove('hidden');
@@ -594,27 +591,14 @@ function closeSettings() {
   closeAdvancedSettings();
 }
 
-function availableWizardSteps() {
-  return [...ui.uploadWizardSteps.querySelectorAll('.wizard-step-btn:not([data-phase])')].map((button) =>
-    Number(button.dataset.step)
-  );
-}
-
-function adjacentWizardStep(offset) {
-  const steps = availableWizardSteps();
-  return steps[steps.indexOf(wizardStepIndex) + offset] ?? wizardStepIndex;
-}
-
 function setWizardStep(index) {
   if (!ui.uploadWizardTrack) {
     return;
   }
-  // I passi di una fase non ancora disponibile (data-phase) si saltano.
-  const steps = availableWizardSteps();
-  const position = Math.max(0, steps.indexOf(index));
-  const clamped = steps[position];
+  const safeIndex = Number.isFinite(index) ? index : 0;
+  const clamped = Math.max(0, Math.min(safeIndex, WIZARD_STEP_COUNT - 1));
   wizardStepIndex = clamped;
-  ui.uploadWizardTrack.style.transform = `translateX(-${position * 100}%)`;
+  ui.uploadWizardTrack.style.transform = `translateX(-${clamped * 100}%)`;
   if (ui.uploadWizardSteps) {
     const buttons = ui.uploadWizardSteps.querySelectorAll('.wizard-step-btn');
     buttons.forEach((button) => {
@@ -629,19 +613,17 @@ function setWizardStep(index) {
     });
   }
   if (ui.wizardStepStatus) {
-    ui.wizardStepStatus.textContent = `Step ${position + 1} di ${steps.length}`;
+    ui.wizardStepStatus.textContent = `Step ${clamped + 1} di ${WIZARD_STEP_COUNT}`;
   }
   if (ui.wizardPrevBtn) {
-    ui.wizardPrevBtn.disabled = position === 0;
+    ui.wizardPrevBtn.disabled = clamped === 0;
   }
   if (ui.wizardNextBtn) {
-    ui.wizardNextBtn.disabled = position === steps.length - 1;
+    ui.wizardNextBtn.disabled = clamped === WIZARD_STEP_COUNT - 1;
   }
   if (clamped === 0) {
     updateWizardRulesCheck(getFormState());
-    if (!ui.wizardDupeBlock?.dataset.phase) {
-      dupeCheck?.runWizardDupeCheck?.();
-    }
+    dupeCheck?.runWizardDupeCheck?.();
     // La generazione screenshot in background parte entrando nell'Upload Wizard
     // (step Rules Check), non alla selezione del file: così non va in conflitto
     // con la rinomina file/cartella (FFmpeg terrebbe occupato il file) ed evita
@@ -1001,14 +983,7 @@ function setTorrentGeneratorHint(generator) {
     return;
   }
 
-  const prefix = document.createElement('span');
-  prefix.textContent =
-    "Generatore .torrent utilizzato: Node (Lento). Barra di progresso non affidabile. Puoi velocizzare scaricando l'exe di mkbrr ";
-  const link = document.createElement('a');
-  link.textContent = 'QUI';
-  link.href = 'https://github.com/autobrr/mkbrr/releases';
-  link.setAttribute('data-external', 'https://github.com/autobrr/mkbrr/releases');
-  ui.torrentGeneratorHint.append(prefix, link, document.createTextNode('.'));
+  ui.torrentGeneratorHint.textContent = 'Generatore .torrent utilizzato: interno (più lento di mkbrr).';
 }
 
 function resetTorrentLog() {
@@ -2518,7 +2493,6 @@ if (ui.generateTorrentBtn) {
     const settings = loadSettings();
     const baseOutputDir = ui.torrentOutputInput?.value.trim() || '';
     const outputName = ui.torrentNameInput?.value.trim() || '';
-    const isPrivate = settings.torrentPrivate !== false;
     const announce = getAnnounceUrlFromSettings(settings);
     let outputDir = '';
     if (baseOutputDir) {
@@ -2552,31 +2526,27 @@ if (ui.generateTorrentBtn) {
     setTorrentStage('hashing');
     const payload = {
       targetPath: state.targetPath,
-      announce,
       outputDir,
-      outputName: 'BASE',
-      private: isPrivate,
       requestId: currentTorrentRequestId,
-      mkbrrPath: settings.torrentMkbrrPath || '',
       mkbrrWorkers: settings.torrentMkbrrWorkers
     };
+    ui.generateTorrentBtn.disabled = true;
+    ui.cancelTorrentBtn.classList.remove('hidden');
     const result = await window.api.createTorrent(payload);
+    ui.generateTorrentBtn.disabled = false;
+    ui.cancelTorrentBtn.classList.add('hidden');
+    if (state.targetPath !== payload.targetPath) {
+      // Nel frattempo è stata scelta un'altra sorgente.
+      showToast(result?.ok ? 'Torrent creato per la sorgente precedente.' : result?.error || 'Errore nella generazione.', 'info');
+      return;
+    }
     logDebug('createTorrent result', result);
     if (result?.ok) {
       state.lastTorrentPath = result.outputPath || '';
-      const updated = {
-        ...settings,
-        torrentOutputDir: baseOutputDir
-      };
-      saveSettings(updated);
-      applySettingsToUI(updated);
-      if (isSettingsOpen()) {
-        refreshSettingsSnapshot();
-      }
       const toastMessage = result.warning
         ? `Torrent creato. ${result.warning}`
         : 'Torrent creato.';
-      showToast(toastMessage, 'warning');
+      showToast(toastMessage, result.warning ? 'warning' : 'success');
       setHint(ui.torrentHint, `Creato: ${result.outputPath}`);
       setTorrentGeneratorHint(result.generator || (settings.torrentMkbrrPath ? 'mkbrr' : 'node'));
       setTorrentProgress(1);
@@ -2588,6 +2558,8 @@ if (ui.generateTorrentBtn) {
     }
   });
 }
+
+ui.cancelTorrentBtn.addEventListener('click', () => window.api.cancelTorrent(currentTorrentRequestId));
 
 ui.openSettingsBtn.addEventListener('click', openSettings);
 ui.closeSettingsBtn.addEventListener('click', requestCloseSettings);
@@ -2687,12 +2659,12 @@ if (ui.uploadWizardSteps) {
 }
 if (ui.wizardPrevBtn) {
   ui.wizardPrevBtn.addEventListener('click', () => {
-    setWizardStep(adjacentWizardStep(-1));
+    setWizardStep(wizardStepIndex - 1);
   });
 }
 if (ui.wizardNextBtn) {
   ui.wizardNextBtn.addEventListener('click', () => {
-    const nextStep = adjacentWizardStep(1);
+    const nextStep = wizardStepIndex + 1;
     confirmWizardAdvance(nextStep).then((proceed) => {
       if (!proceed) {
         return;
@@ -2727,24 +2699,6 @@ if (ui.torrentModal) {
   ui.torrentModal.addEventListener('click', (event) => {
     if (event.target.classList.contains('modal-backdrop')) {
       closeTorrentModal();
-    }
-  });
-}
-
-if (ui.browseTorrentOutputBtn) {
-  ui.browseTorrentOutputBtn.addEventListener('click', async () => {
-    const dir = await window.api.selectFolder();
-    if (dir && ui.torrentOutputInput) {
-      ui.torrentOutputInput.value = dir;
-    }
-  });
-}
-
-if (ui.browseTorrentOutputSettingsBtn) {
-  ui.browseTorrentOutputSettingsBtn.addEventListener('click', async () => {
-    const dir = await window.api.selectFolder();
-    if (dir && ui.settingsTorrentOutputInput) {
-      ui.settingsTorrentOutputInput.value = dir;
     }
   });
 }

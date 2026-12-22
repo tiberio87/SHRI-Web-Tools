@@ -99,7 +99,8 @@ function loadConfig(env = process.env) {
       mkvpropedit: env.SHRI_MKVPROPEDIT || 'mkvpropedit',
       ffmpeg: findTool(env.SHRI_FFMPEG || 'ffmpeg', env),
       ffprobe: findTool(env.SHRI_FFPROBE || 'ffprobe', env),
-      bdinfo: findTool(env.SHRI_BDINFO || 'bdinfo', env)
+      bdinfo: findTool(env.SHRI_BDINFO || 'bdinfo', env),
+      mkbrr: findTool(env.SHRI_MKBRR || 'mkbrr', env)
     }
   };
 }

@@ -42,11 +42,15 @@ function createJobs({ outputDir }) {
   }
 
   const isText = (name) => TEXT_FILES.has(name);
+  const isTorrent = (name) => /\.torrent$/i.test(name);
+  const isNfo = (name) => /\.nfo$/i.test(name);
   const isScreenshot = (name) => /\.png$/i.test(name);
 
   return {
     resolveDir,
     resolveScreenshot: (input) => resolveFile(input, isScreenshot),
+    resolveTorrent: (input, options) => resolveFile(input, isTorrent, options),
+    resolveNfo: (input) => resolveFile(input, isNfo),
 
     async write({ filePath, content }) {
       if (typeof content !== 'string') {
@@ -65,10 +69,6 @@ function createJobs({ outputDir }) {
         }
         throw error;
       }
-    },
-
-    async list({ dir }) {
-      return { ok: true, files: await fs.readdir(await resolveDir(dir)).catch(() => []) };
     },
 
     async removeScreenshot({ filePath }) {

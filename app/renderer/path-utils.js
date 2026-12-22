@@ -53,3 +53,19 @@ export function applyFolderRenamePath(value, folderFrom, folderTo) {
 export function stripExtension(name) {
   return String(name || '').replace(/\.[^/.]+$/, '');
 }
+
+// Percorso di questo server -> percorso visto dal client torrent. Vale la
+// corrispondenza più specifica, solo su nomi di cartella interi.
+export function applyPathMappings(source, mappings) {
+  const candidates = mappings
+    .map(({ local, remote }) => ({ local: local.replace(/\/+$/, ''), remote }))
+    .filter(({ local }) => source === (local || '/') || source.startsWith(`${local}/`))
+    .sort((a, b) => b.local.length - a.local.length);
+  if (!candidates.length) {
+    return source;
+  }
+  const { local, remote } = candidates[0];
+  const separator = remote.includes('\\') ? '\\' : '/';
+  const rest = source.slice(local.length).split('/').filter(Boolean);
+  return rest.length ? [remote.replace(/[\\/]+$/, ''), ...rest].join(separator) : remote;
+}

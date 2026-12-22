@@ -1,10 +1,5 @@
 /* Stili della versione web, sopra style.css. */
 
-/* Sezioni non ancora disponibili: togliere una riga quando la fase è completa. */
-[data-phase="3"] {
-  display: none !important;
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -226,4 +221,9 @@
   .upload-kit-grid .section-header {
     flex-wrap: wrap;
   }
+}
+
+/* style.css imposta display dopo .hidden: senza questa regola resterebbe visibile. */
+.qbit-category-row.hidden {
+  display: none;
 }

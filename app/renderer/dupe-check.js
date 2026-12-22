@@ -627,8 +627,6 @@ export function createDupeCheckTools({
         baseUrl
       });
       const result = await window.api.unit3dSearchDuplicates({
-        baseUrl,
-        apiKey,
         tmdbId,
         categoryId: mapping.categoryId,
         typeId: mapping.typeId,

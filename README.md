@@ -2,15 +2,9 @@
 
 [![Test e immagine Docker](https://github.com/tiberio87/SHRI-Web-Tools/actions/workflows/docker.yml/badge.svg)](https://github.com/tiberio87/SHRI-Web-Tools/actions/workflows/docker.yml) [![License: SHRITPL v1.0](https://img.shields.io/badge/License-SHRITPL%20v1.0-blue.svg)](LICENSE)
 
-Applicazione web self-hosted per preparare le release per **ShareIsland**: rinomina di file e cartelle secondo le rules, tag MKV, metadata, screenshot e descrizione BBCode. L'upload arriverà nella prossima fase. Gira in Docker e si usa dal browser.
+Applicazione web self-hosted per preparare le release per **ShareIsland**: rinomina di file e cartelle secondo le rules, tag MKV, metadata, screenshot, descrizione BBCode, torrent e upload. Gira in Docker e si usa dal browser.
 
 > **Versione web in sviluppo (6.0.0-alpha).** La versione desktop resta in [SHRI-Tools](https://github.com/tiberio87/SHRI-Tools), di cui questo progetto è una versione modificata.
-
-| Fase | Funzioni | Stato |
-|---|---|---|
-| 1 | Login, esploratore file, rinomina con anteprima e annullamento, tag MKV su file singoli e stagioni | Disponibile |
-| 2 | Ricerca metadata, BDInfo, release Scene, screenshot, descrizione BBCode | Disponibile |
-| 3 | Torrent, duplicati, upload, qBittorrent e Transmission, analisi tracker, cronologia | Da fare |
 
 ---
 
@@ -39,6 +33,8 @@ cp docker-compose.override.yml.example docker-compose.override.yml
 
 Non c'è ancora un'immagine già pronta: `--build` la costruisce in locale.
 
+L'immagine contiene già FFmpeg, MKVToolNix, mkbrr e BDInfo: non serve installare altro. Funziona sia su processori Intel/AMD sia su ARM, compresi i Mac Apple Silicon.
+
 ### Variabili
 
 | Variabile | Predefinito | Uso |
@@ -48,7 +44,7 @@ Non c'è ancora un'immagine già pronta: `--build` la costruisce in locale.
 | `SHRI_MEDIA_DIRS` | `/media` | Cartelle visibili, separate da `:` (percorsi nel container) |
 | `PUID`, `PGID` | `1000` | Utente con cui l'app legge e scrive i media |
 | `TZ` | `Etc/UTC` | Fuso orario |
-| `SHRI_OUTPUT_DIR` | `/data/jobs` | Cartelle di lavoro con screenshot e descrizioni. Se la cambi, deve essere scrivibile da `PUID` |
+| `SHRI_OUTPUT_DIR` | `/data/jobs` | Cartelle di lavoro con `.torrent`, screenshot e descrizioni. Se la cambi, deve essere scrivibile da `PUID` |
 | `SHRI_TRUST_PROXY` | vuota | `1` solo dietro un reverse proxy |
 | `SHRI_TOOLS_SECRET_KEY` | vuota | Chiave di cifratura dei segreti. Se manca viene generata in `/data` |
 
@@ -57,13 +53,23 @@ Non c'è ancora un'immagine già pronta: `--build` la costruisce in locale.
 - L'app non fornisce HTTPS. Fuori dalla rete locale mettila dietro un reverse proxy con HTTPS e imposta `SHRI_TRUST_PROXY=1`.
 - L'esploratore vede solo le cartelle configurate. I collegamenti che portano fuori sono mostrati ma non si possono aprire.
 - API key e password restano sul server, cifrate in `/data`. Il browser sa solo se sono impostate.
-- **Screenshot**: quando apri *Screenshot e descrizione* vengono creati e caricati subito sull'host immagini scelto, se la sua chiave è impostata. Senza chiave non parte nulla.
+- **Upload**: parte solo dopo la conferma nel riepilogo e non viene mai ritentato da solo. Senza risposta dal tracker, controlla sul sito prima di riprovare.
+- **Screenshot**: quando apri *Revisione finale e Caricamento* vengono creati e caricati subito sull'host immagini scelto, se la sua chiave è impostata. Senza chiave non parte nulla.
 - Verificare una chiave imgBB o PTScreens carica un'immagine di prova di un pixel: gli host non offrono altro modo.
 - Riavviando il container bisogna rifare il login.
 
 ### Passare dalla versione Electron
 
 Usando la stessa cartella `./data`, API key e password salvate con la cifratura interna vengono importate al primo avvio. Le altre impostazioni vanno reinserite, perché erano nel profilo del browser di Electron.
+
+---
+
+## Torrent e client
+
+- Il `.torrent` vale finché i file non cambiano. Se li rinomini o ne modifichi i tag dopo averlo creato, l'app chiede di rigenerarlo prima dell'upload.
+- mkbrr è il generatore predefinito; se fallisce si usa quello interno, più lento.
+- qBittorrent o Transmission possono stare su un altro server. In **Mapping percorsi** indica a sinistra la cartella come la vede questa app (per esempio `/film`) e a destra come la vede il client (per esempio `/mnt/nas/film`).
+- Se il client gira sul computer che ospita il container, come host usa il suo indirizzo IP oppure `host.docker.internal` (Docker Desktop): `127.0.0.1` è il container stesso.
 
 ---
 
@@ -79,8 +85,6 @@ Apri un file `.mkv` o la cartella di una stagione, poi **Carica tracce**. Per og
 ---
 
 ## Funzioni principali
-
-Elenco completo, comprese quelle che nella versione web arrivano con le Fasi 2 e 3.
 
 ### 1. Rinomina file/cartelle
 - Auto-detect di titolo, anno, stagione, episodio dal nome file e dai metadata.
@@ -111,7 +115,7 @@ Elenco completo, comprese quelle che nella versione web arrivano con le Fasi 2 e
 - **Sezioni Extra Encode**: per le release **Encode** (x264/x265) il wizard chiede se inserire nel BBCode la **sorgente** (`--- SORGENTE ---`), la **comparazione screen** (`--- COMPARAZIONE ---`, es. link slow.pics) e il **log dell'encode** (`--- ENCODE NOTES ---`). Le sezioni compaiono tra RELEASE NOTES e SHOUTOUTS solo quando compilate.
 - La sezione BBCode resta aperta durante la modifica della descrizione.
 - **Cartella job**: al termine del flusso viene creata automaticamente una cartella `<OutputDir>/<Titolo>/` con file a nome fisso:
-  - `BASE.torrent` — torrent generato localmente
+  - `BASE.torrent` — torrent generato localmente, con `BASE.json` per accorgersi se i file cambiano
   - `MEDIAINFO.txt` — output MediaInfo completo
   - `DEBUG.txt` — log diagnostico
   - `[SHRI]DESCRIPTION.txt` — BBCode della descrizione
@@ -158,7 +162,6 @@ Dalla versione 5.0 le impostazioni sono riorganizzate in sezioni tematiche che s
 
 ### Generale
 - **Lingua preferita**: influenza titoli/descrizioni recuperate (es. `it-IT`).
-- **Cartella output job**: destinazione di torrent, screenshot e BBCode.
 
 ### Tracker & Upload (Shareisland / Unit3D)
 - **PID announce**: passkey per la generazione del `.torrent`.
@@ -182,7 +185,6 @@ Dalla versione 5.0 le impostazioni sono riorganizzate in sezioni tematiche che s
 
 ### Creazione torrent
 - **mkbrr workers**: parallelismo per l'hashing.
-- **Torrent privato**: flag private nel `.torrent`.
 
 ### Client torrent
 **qBittorrent**
@@ -207,7 +209,7 @@ Dalla versione 5.0 le impostazioni sono riorganizzate in sezioni tematiche che s
 
 ## Sviluppo
 
-Servono Node.js 22.12+, [MKVToolNix](https://mkvtoolnix.download) per i tag MKV, FFmpeg per gli screenshot e BDInfo per i Blu-ray. L'immagine Docker li contiene già (BDInfo solo su amd64).
+Servono Node.js 22.12+, [MKVToolNix](https://mkvtoolnix.download) per i tag MKV, FFmpeg per gli screenshot, BDInfo per i Blu-ray e, facoltativo, mkbrr per i torrent.
 
 ```bash
 npm install
@@ -221,7 +223,7 @@ SHRI_PASSWORD=password-di-prova SHRI_MEDIA_DIRS="$PWD/media" SHRI_DATA_DIR="$PWD
 npm test
 ```
 
-I test usano solo file temporanei. Quelli sui tag e sugli screenshot vengono saltati se mancano `ffmpeg` o MKVToolNix. Le API esterne sono sempre finte.
+I test usano solo file temporanei. Quelli sui tag e sugli screenshot vengono saltati se mancano `ffmpeg` o MKVToolNix. Tracker, client torrent e API esterne sono sempre finti.
 
 ---
 
@@ -249,7 +251,7 @@ Per gli screenshot, il log riporta in dettaglio: durata video, framerate, calcol
 
 ## Note
 
-- Impostazioni, segreti e registro delle rinomine stanno in `/data`.
+- Impostazioni, segreti, storico degli upload e registro delle rinomine stanno in `/data`.
 - La qualita` dei suggerimenti dipende dalla qualita` dei nomi file e dei metadata disponibili.
 
 ---

@@ -85,7 +85,7 @@ export function createSettingsTools({
     const localInput = document.createElement('input');
     localInput.type = 'text';
     localInput.className = 'path-map-local';
-    localInput.placeholder = 'Percorso locale (es. Z:\\tv_series)';
+    localInput.placeholder = 'Percorso qui (es. /serie)';
     localInput.value = local;
 
     const arrow = document.createElement('span');
@@ -96,7 +96,7 @@ export function createSettingsTools({
     const remoteInput = document.createElement('input');
     remoteInput.type = 'text';
     remoteInput.className = 'path-map-remote';
-    remoteInput.placeholder = 'Percorso remoto (es. /mnt/media/tv_series)';
+    remoteInput.placeholder = 'Percorso sul client (es. /mnt/media/serie)';
     remoteInput.value = remote;
 
     const removeBtn = document.createElement('button');
@@ -178,12 +178,12 @@ export function createSettingsTools({
     if (ui.qbitMappingHint) {
       ui.qbitMappingHint.textContent = disableMapping
         ? 'Mapping ignorato quando Save path è impostato.'
-        : "Usa il mapping solo se il client gira su un'altra macchina.";
+        : "Serve se il client vede i file con un percorso diverso, per esempio su un altro server.";
     }
     if (ui.transmissionMappingHint) {
       ui.transmissionMappingHint.textContent = disableMapping
         ? 'Mapping ignorato quando Save path è impostato.'
-        : "Usa il mapping solo se il client gira su un'altra macchina.";
+        : "Serve se il client vede i file con un percorso diverso, per esempio su un altro server.";
     }
   }
 
@@ -510,9 +510,6 @@ export function createSettingsTools({
       const fallback = extractPasskeyFromAnnounce(announceUrl);
       ui.settingsAnnounceInput.value = passkey || fallback || announceUrl || '';
     }
-    if (ui.settingsTorrentOutputInput) {
-      ui.settingsTorrentOutputInput.value = settings.torrentOutputDir || '';
-    }
     if (ui.settingsMkbrrPathInput) {
       ui.settingsMkbrrPathInput.value = settings.torrentMkbrrPath || '';
     }
@@ -606,7 +603,6 @@ export function createSettingsTools({
       transmissionPathMappings: readPathMapRows('transmission'),
       torrentPasskey: passkey,
       torrentAnnounceUrl: announceUrl,
-      torrentOutputDir: ui.settingsTorrentOutputInput?.value.trim() || '',
       torrentMkbrrPath: ui.settingsMkbrrPathInput?.value.trim() || '',
       torrentMkbrrWorkers: mkbrrWorkers,
     };

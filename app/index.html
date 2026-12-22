@@ -19,12 +19,12 @@
         <p>Toolkit automatizzato di rinomina e caricamento .torrent</p>
       </div>
       <div class="header-actions">
-        <div id="appHealth" data-phase="3" class="app-health" data-status="red" aria-label="Stato app">
+        <div id="appHealth" class="app-health" data-status="red" aria-label="Stato app">
           <span class="app-health-dot" aria-hidden="true"></span>
           <span class="app-health-label">Health Check</span>
           <div id="appHealthTooltip" class="app-health-tooltip"></div>
         </div>
-        <button id="openHistoryBtn" data-phase="3" class="secondary">Storico</button>
+        <button id="openHistoryBtn" class="secondary">Storico</button>
         <button id="openSettingsBtn" class="secondary">Impostazioni</button>
         <button id="logoutBtn" class="secondary" type="button">Esci</button>
         <button id="themeToggle" class="theme-toggle" type="button" aria-label="Attiva tema chiaro">
@@ -400,7 +400,7 @@
           <div id="mkvTagsLog" class="mkv-log hidden" role="status"></div>
         </section>
 
-        <section class="section" id="trackerBbcodeSection" data-phase="3">
+        <section class="section" id="trackerBbcodeSection">
           <div class="section-header">
             <h2>Analisi e Modifica Torrent</h2>
           </div>
@@ -430,8 +430,8 @@
           </div>
           <div class="action-row">
             <button id="applyRenameBtn" class="primary">Applica rinomina</button>
-            <button id="reopenLastUploadBtn" data-phase="3" class="secondary small hidden push-right" type="button">Riapri ultimo upload</button>
-            <button id="openUploadWizardBtn" class="success torrent-button" type="button">Screenshot e descrizione</button>
+            <button id="reopenLastUploadBtn" class="secondary small hidden push-right" type="button">Riapri ultimo upload</button>
+            <button id="openUploadWizardBtn" class="success torrent-button" type="button">Upload Wizard</button>
           </div>
           <div id="renameHint" class="hint"></div>
         </section>
@@ -496,12 +496,6 @@
               <option value="">Originale</option>
             </select>
           </div>
-          <div class="field" data-phase="3">
-            <label for="settingsTorrentOutputInput">Cartella output job (torrent, screen, bbcode)</label>
-            <div class="input-with-action">
-              <input id="settingsTorrentOutputInput" type="text" placeholder="Seleziona cartella" />
-              <button id="browseTorrentOutputSettingsBtn" class="secondary small" type="button">Sfoglia</button>
-            </div>
           </div>
         </div>
       </div>
@@ -541,7 +535,7 @@
           </div>
         </div>
         <div class="row">
-          <div class="hint">Le chiavi restano sul server, cifrate: qui si vede solo se sono impostate. PID e API key serviranno per l’upload (Fase 3).</div>
+          <div class="hint">Le chiavi restano sul server, cifrate: qui si vede solo se sono impostate.</div>
         </div>
       </div>
       <div class="settings-block" data-settings-scope="all">
@@ -692,7 +686,7 @@
           </div>
         </div>
       </div>
-      <div class="settings-block" data-phase="3" data-settings-scope="all">
+      <div class="settings-block" data-settings-scope="all">
         <h3 class="settings-title">Creazione torrent</h3>
         <div class="row">
           <div class="field">
@@ -707,7 +701,7 @@
           </div>
         </div>
       </div>
-      <div class="settings-block" data-phase="3" data-settings-scope="all">
+      <div class="settings-block" data-settings-scope="all">
         <h3 class="settings-title">Client torrent</h3>
         <div class="row settings-grid">
           <div class="field">
@@ -766,7 +760,7 @@
           </div>
         </div>
         <div class="row">
-          <div id="qbitMappingHint" class="hint">Usa il mapping solo se il client gira su un'altra macchina.</div>
+          <div id="qbitMappingHint" class="hint">Serve se il client vede i file con un percorso diverso, per esempio su un altro server.</div>
         </div>
         <div class="row">
           <label class="checkbox">
@@ -841,14 +835,14 @@
           </div>
         </div>
         <div class="row">
-          <div id="transmissionMappingHint" class="hint">Usa il mapping solo se il client gira su un'altra macchina.</div>
+          <div id="transmissionMappingHint" class="hint">Serve se il client vede i file con un percorso diverso, per esempio su un altro server.</div>
         </div>
       </div>
       </div>
       <div class="settings-footer">
         <div class="settings-footer-left">
-          <button id="qbitTestBtn" data-phase="3" class="secondary small" type="button">Test connessione</button>
-          <button id="transmissionTestBtn" data-phase="3" class="secondary small hidden" type="button">Test connessione</button>
+          <button id="qbitTestBtn" class="secondary small" type="button">Test connessione</button>
+          <button id="transmissionTestBtn" class="secondary small hidden" type="button">Test connessione</button>
           <div id="settingsHint" class="hint"></div>
           <div id="qbitTestHint" class="hint"></div>
           <div id="transmissionTestHint" class="hint hidden"></div>
@@ -1047,12 +1041,12 @@
           </div>
           <div class="post-upload-actions">
             <button id="downloadTrackerTorrentBtn" class="primary">Download tracker .torrent</button>
-            <button id="sendToClientBtn" class="success" type="button" disabled title="In arrivo">
+            <button id="sendToClientBtn" class="success" type="button" disabled>
               Invia al client torrent
             </button>
           </div>
           <div class="post-upload-secondary">
-            <button id="openTrackerOutputBtn" class="secondary" type="button">Apri cartella job</button>
+            <button id="saveTrackerTorrentBtn" class="secondary" type="button" disabled>Salva .torrent su questo dispositivo</button>
           </div>
           <div id="postUploadHint" class="hint"></div>
         </div>
@@ -1063,15 +1057,15 @@
     <div class="modal-backdrop"></div>
     <div class="modal-content modal-wide wizard-modal">
       <div class="modal-header">
-        <h2>Prepara release</h2>
+        <h2>Upload Wizard</h2>
         <div class="modal-actions">
           <button id="closeUploadWizardBtn" class="secondary small">Chiudi</button>
         </div>
       </div>
       <div id="uploadWizardSteps" class="wizard-steps">
         <button class="wizard-step-btn active" type="button" data-step="0">Rules check</button>
-        <button class="wizard-step-btn" data-phase="3" type="button" data-step="1">Genera .torrent</button>
-        <button class="wizard-step-btn" type="button" data-step="2">Screenshot e descrizione</button>
+        <button class="wizard-step-btn" type="button" data-step="1">Genera .torrent</button>
+        <button class="wizard-step-btn" type="button" data-step="2">Revisione finale e Caricamento</button>
       </div>
       <div class="wizard-body">
         <div id="uploadWizardTrack" class="wizard-track">
@@ -1094,7 +1088,7 @@
                 <div id="wizardRulesFileHint" class="wizard-rules-hint hidden"></div>
                 <div id="wizardRulesFileNote" class="wizard-rules-note hidden"></div>
               </div>
-              <div id="wizardDupeBlock" data-phase="3" class="wizard-dupe-block hidden">
+              <div id="wizardDupeBlock" class="wizard-dupe-block hidden">
                 <div class="wizard-dupe-header">
                   <div class="wizard-dupe-title">Verifica duplicati</div>
                   <div id="wizardDupeStatus" class="wizard-dupe-status">-</div>
@@ -1111,16 +1105,13 @@
               </div>
             </div>
           </section>
-          <section class="wizard-step" data-phase="3" data-step="1">
+          <section class="wizard-step" data-step="1">
             <h3>Genera .torrent</h3>
-            <div class="hint">Announce URL: usa il PID o l'URL completo nelle Impostazioni.</div>
+            <div class="hint">Il PID si imposta nelle Impostazioni. Durante la creazione non rinominare e non modificare i file.</div>
             <div class="row">
               <div class="field">
                 <label for="torrentOutputInput">Cartella output job (torrent, screen, bbcode)</label>
-                <div class="input-with-action">
-                  <input id="torrentOutputInput" type="text" placeholder="Seleziona cartella" />
-                  <button id="browseTorrentOutputBtn" class="secondary small" type="button">Sfoglia</button>
-                </div>
+                <input id="torrentOutputInput" type="text" readonly />
               </div>
               <div class="field">
                 <label for="torrentNameInput">Nome file .torrent</label>
@@ -1150,6 +1141,7 @@
             </div>
             <pre id="torrentLog" class="torrent-log hidden"></pre>
             <div class="confirm-actions">
+              <button id="cancelTorrentBtn" class="secondary hidden" type="button">Interrompi</button>
               <button id="generateTorrentBtn" class="primary">Genera .torrent</button>
             </div>
             <div id="torrentHint" class="hint"></div>
@@ -1157,7 +1149,7 @@
           </section>
           <section class="wizard-step wizard-step-upload" data-step="2">
             <div class="wizard-step-header">
-              <h3>Screenshot e descrizione</h3>
+              <h3>Revisione finale e Caricamento</h3>
               <div id="uploadIdsList" class="upload-ids">-</div>
             </div>
             <div class="wizard-step-body">
@@ -1293,7 +1285,7 @@
                 </div>
               </div>
               <div class="upload-kit-footer-row centered">
-                <button id="uploadToUnit3dBtn" data-phase="3" class="primary">Carica sul tracker</button>
+                <button id="uploadToUnit3dBtn" class="primary">Carica sul tracker</button>
               </div>
             </div>
           </section>

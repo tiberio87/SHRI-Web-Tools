@@ -1,6 +1,6 @@
 # Development (SHRI-Tools)
 
-> **Descrive la versione Electron.** Per la versione web vedi `CLAUDE.md` e il README; questo documento resta come riferimento finché `main.js` non è stato migrato (Fase 3).
+> **Descrive la versione Electron.** Per la versione web vedi `CLAUDE.md` e il README; `main.js` non esiste più e la sua logica è in `server/services/`. Questo documento va riscritto.
 
 Questo documento serve a far partire **un nuovo sviluppatore** in modo rapido, con riferimenti puntuali al codice.
 

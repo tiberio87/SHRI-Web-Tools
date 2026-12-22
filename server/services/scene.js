@@ -17,6 +17,9 @@ function createScene({ cacheDir, jobs, detect = detectScene }) {
   }
 
   return {
+    // NFO da allegare all'upload: dalla cache o dalla cartella di lavoro.
+    resolveNfo: async (input) => (path.dirname(String(input)) === nfoDir ? resolveNfo(input) : jobs.resolveNfo(input)),
+
     async detect(payload) {
       const text = (value) => (typeof value === 'string' ? value.slice(0, 255) : '');
       const base = text(payload.base);

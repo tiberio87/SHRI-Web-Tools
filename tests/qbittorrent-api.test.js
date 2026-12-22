@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getQbitSeedingParameterName } = require('../app/qbittorrent-api');
+const { getQbitSeedingParameterName } = require('../server/services/qbittorrent-api');
 
 test('qBittorrent WebAPI before 2.16 uses skip_checking', () => {
   for (const version of ['2.8.0', '2.9.3', '2.15.4', '2.15.99']) {

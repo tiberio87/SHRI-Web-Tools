@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRenameTools } from '../app/renderer/rename.js';
 import { createMetadataTools } from '../app/renderer/metadata.js';
-import { applyFolderRenamePath, isSamePath, sanitizeName } from '../app/renderer/path-utils.js';
+import { applyFolderRenamePath, applyPathMappings, isSamePath, sanitizeName } from '../app/renderer/path-utils.js';
 import { buildMkvTitle, collectTrackEdits, formatEpisodeToken, pickReferenceLayout } from '../app/renderer/mkv-titles.js';
 
 const metadata = createMetadataTools({ state: {}, ui: {}, logDebug() {} });
@@ -124,4 +124,19 @@ test('tracce: riferimento più comune e solo i campi cambiati', () => {
   const original = [{ number: 1, language: 'und', name: '' }, { number: 2, language: 'ita', name: 'Vecchio' }];
   const edited = [{ ...original[0], source: '' }, { ...original[1], name: '', source: 'WEB-DL' }];
   assert.deepEqual(collectTrackEdits(original, edited), [{ number: 2, name: '', source: 'WEB-DL' }]);
+});
+
+test('mapping per il client torrent: cartelle intere, la più specifica, anche verso Windows', () => {
+  const mappings = [
+    { local: '/film', remote: '/mnt/nas/film/' },
+    { local: '/film/4k/', remote: '/mnt/altro/4k' },
+    { local: '/serie', remote: 'D:\\Serie' }
+  ];
+  assert.equal(applyPathMappings('/film', mappings), '/mnt/nas/film/');
+  assert.equal(applyPathMappings('/film/A', mappings), '/mnt/nas/film/A');
+  assert.equal(applyPathMappings('/film/4k/A', mappings), '/mnt/altro/4k/A');
+  assert.equal(applyPathMappings('/filmati/A', mappings), '/filmati/A');
+  assert.equal(applyPathMappings('/Film/A', mappings), '/Film/A');
+  assert.equal(applyPathMappings('/serie/A/S01', mappings), 'D:\\Serie\\A\\S01');
+  assert.equal(applyPathMappings('/a/b', [{ local: '/', remote: '/x' }]), '/x/a/b');
 });

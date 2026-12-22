@@ -32,7 +32,6 @@ const DEFAULT_SETTINGS = {
   renameLangInFiles: true,
   renameOmitNoGroupInPaths: false,
   torrentMkbrrWorkers: 1,
-  torrentPrivate: true,
   screenshotsCount: 6,
   screenshotTonemap: true,
   screenshotLibplacebo: false,
@@ -68,8 +67,7 @@ const DEFAULT_SETTINGS = {
 // Valori decisi dal server: il client li legge ma non può cambiarli.
 const FIXED_SETTINGS = {
   unit3dBaseUrl: 'https://shareisland.org',
-  torrentAnnounceUrl: '',
-  torrentMkbrrPath: ''
+  torrentAnnounceUrl: ''
 };
 
 function encryptSecret(text, key) {
@@ -221,7 +219,13 @@ function createSettings({ dataDir, secretKey, fixed = {}, log = console }) {
     return getPublic();
   }
 
-  return { getPublic, update, getSecret: (name) => secrets[name] || '' };
+  return {
+    getPublic,
+    update,
+    getSecret: (name) => secrets[name] || '',
+    encrypt: (text) => encryptSecret(text, key),
+    decrypt: (value) => decryptSecret(value, key)
+  };
 }
 
 module.exports = { createSettings, SECRET_PLACEHOLDER, SECRET_SETTING_KEYS };

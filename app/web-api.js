@@ -88,7 +88,6 @@ export async function initApi() {
 }
 
 window.api = {
-  // Fase 1
   getSettings: () => structuredClone(settings),
   saveSettings: async (patch) => {
     settings = (await request('PUT', '/settings', patch)).settings;
@@ -116,7 +115,7 @@ window.api = {
   },
   saveFile: async ({ defaultName, content }) => download(defaultName, content),
 
-  // Fase 2
+
   fetchMetadata: (payload) => post('/metadata', withoutKeys(payload)),
   verifyApiKey: ({ service, apiKey }) => soft(post('/keys/verify', { service, apiKey })),
   detectScene: (payload) => soft(post('/scene/detect', payload)),
@@ -137,6 +136,28 @@ window.api = {
   onScreensProgress: (handler) => subscribe('screens-progress', handler),
   saveFileDirect: (payload) => soft(post('/jobs/write', payload), { saved: false }),
   readFileText: (filePath) => soft(post('/jobs/read', { filePath }), { content: '' }),
-  listDir: (dir) => soft(post('/jobs/list', { dir }), { files: [] }),
-  deleteFile: (filePath) => soft(post('/jobs/delete-screenshot', { filePath }))
+  deleteFile: (filePath) => soft(post('/jobs/delete-screenshot', { filePath })),
+
+  createTorrent: (payload) => soft(task('/torrents/create', payload)),
+  cancelTorrent: (requestId) => soft(post('/torrents/cancel', { requestId })),
+  findTorrent: (payload) => soft(post('/torrents/find', payload), { torrentPath: '' }),
+  onTorrentProgress: (handler) => subscribe('torrent-progress', handler),
+  downloadTorrentFile: (path) => {
+    const link = document.createElement('a');
+    link.href = `/api/jobs/torrent?path=${encodeURIComponent(path)}`;
+    link.download = '';
+    link.click();
+  },
+  unit3dFetchTorrent: (payload) => soft(post('/tracker/torrent', payload)),
+  unit3dSearchDuplicates: (payload) => soft(post('/tracker/duplicates', payload)),
+  unit3dUpload: (payload) => soft(task('/tracker/upload', payload)),
+  unit3dDownloadTorrent: (payload) => soft(post('/tracker/download', payload)),
+  clientAddTorrent: (payload) => soft(post('/client/add', payload)),
+  qbitTest: (payload) => soft(post('/client/test', { ...payload, client: 'qbit' })),
+  transmissionTest: (payload) => soft(post('/client/test', { ...payload, client: 'transmission' })),
+  getUploadHistory: () => soft(get('/uploads'), { entries: [] }),
+  addUploadHistory: (entry) => soft(post('/uploads', entry)),
+  deleteUploadHistory: (id) => post('/uploads/delete', { id }),
+  clearUploadHistory: () => post('/uploads/clear'),
+  checkUpdate: () => soft(get('/update'))
 };

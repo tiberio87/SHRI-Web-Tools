@@ -21,6 +21,12 @@ const { createScreenshots } = require('./services/screenshots');
 const { VIDEO_EXTS } = require('./services/media');
 const { createSettings } = require('./settings');
 const { createTasks } = require('./tasks');
+const { createTorrentClients } = require('./services/torrent-clients');
+const { createTorrents } = require('./services/torrents');
+const { createTracker } = require('./services/tracker');
+const { createUpdates } = require('./services/updates');
+const { createUploadHistory } = require('./services/upload-history');
+const { version } = require('../package.json');
 
 const APP_DIR = path.join(__dirname, '../app');
 const ICONS_DIR = path.join(__dirname, '../assets/icons');
@@ -54,7 +60,8 @@ function createApp(config, { log = console } = {}) {
     fixed: {
       torrentOutputDir: config.outputDir,
       ffmpegPath: tools.ffmpeg && tools.ffprobe ? tools.ffmpeg : '',
-      bdinfoPath: tools.bdinfo
+      bdinfoPath: tools.bdinfo,
+      torrentMkbrrPath: tools.mkbrr
     },
     log
   });
@@ -83,6 +90,14 @@ function createApp(config, { log = console } = {}) {
     getSecret,
     onProgress: (data) => events.send('screens-progress', data)
   });
+  const torrents = createTorrents({
+    guard,
+    jobs,
+    tools,
+    getPasskey: () => getSecret('torrentPasskey'),
+    onProgress: (data) => events.send('torrent-progress', data)
+  });
+  const scene = createScene({ cacheDir: path.join(config.dataDir, 'cache', 'srrdb'), jobs });
   const bdinfo = createBdInfo({ guard, tools, onProgress: (data) => events.send('bdinfo-progress', data) });
 
   app.use((_req, res, next) => {
@@ -127,7 +142,12 @@ function createApp(config, { log = console } = {}) {
       bdinfo,
       metadata: createMetadata({ getSecret }),
       apiKeys: createApiKeys({ getSecret }),
-      scene: createScene({ cacheDir: path.join(config.dataDir, 'cache', 'srrdb'), jobs }),
+      scene,
+      torrents,
+      tracker: createTracker({ settings, jobs, torrents, scene, dataDir: config.dataDir }),
+      torrentClients: createTorrentClients({ settings, jobs }),
+      uploadHistory: createUploadHistory(config),
+      updates: createUpdates({ current: version }),
       tasks: createTasks(),
       runExclusive: busy.runExclusive
     })
@@ -151,6 +171,7 @@ function createApp(config, { log = console } = {}) {
     events.closeAll();
     mkv.cancel();
     bdinfo.cancelAll();
+    torrents.cancelAll();
     await busy.idle();
   };
 

@@ -3,14 +3,14 @@
 Versione web self-hosted (Docker) di SHRI-Tools, nata dall'app Electron
 `tiberio87/SHRI-Tools`. Il lavoro sulla versione web si fa solo in questo repo.
 
-> **Stato: architettura approvata, Fasi 1 e 2 completate.** La Fase 3 aspetta l'ok
-> del proprietario. Aggiornare questa riga e "Avanzamento" a ogni fase.
+> **Stato: Fasi 1, 2 e 3 completate.** Restano la chiusura del progetto e le
+> decisioni elencate in "Avanzamento".
 
 ## Vincoli (decisi dal proprietario)
 
 - Niente Electron né VNC: server Node.js + interfaccia nel browser.
 - Unico tracker: ShareIsland. Tutte le funzioni attuali vanno mantenute.
-- Riusare la logica esistente: handler `ipcMain` di `main.js` → API HTTP;
+- Riusare la logica esistente: handler `ipcMain` di `main.js` (ora rimosso) → API HTTP;
   `window.api` di `preload.js` → client che le chiama.
 - Login obbligatorio. API key e password restano solo lato server.
 - Esploratore file limitato alle cartelle configurate; bloccare path traversal
@@ -39,18 +39,12 @@ server/              CommonJS
   events.js          SSE: sostituisce webContents.send
   tasks.js           lavori lunghi: risposta con un id, esito chiesto a intervalli
   routes/            sottili: validano e chiamano services/
-  services/          logica estratta da main.js, senza Electron né HTTP
+  services/          logica, senza HTTP
 tests/
 ```
 
 - **Express 5** come unica nuova dipendenza runtime; crittografia con
   `node:crypto`; test con `node --test`. Nessun framework né bundler nel frontend.
-- L'interfaccia della Fase 3 è nascosta da `data-phase="3"` (regola in
-  `app/web.css`): a fine fase togliere gli attributi, non riscrivere il markup.
-  I passi del wizard con `data-phase` vengono saltati.
-- `main.js` non è più eseguibile: contiene solo gli handler ancora da migrare e
-  si svuota man mano: gli handler vengono *spostati* in
-  `server/services/`, non duplicati. `main.js` sparisce a fine Fase 3.
 - Le risposte mantengono la forma attuale (`{ ok, error, ... }`), così i moduli
   in `app/renderer/` cambiano il meno possibile.
 
@@ -75,6 +69,17 @@ tests/
 - File prodotti dall'app: solo in `<SHRI_OUTPUT_DIR>/<titolo>/` e con i nomi
   previsti da `services/jobs.js`.
 - Gli errori delle API non devono contenere l'URL chiamato: spesso ha la chiave.
+
+## Torrent e upload
+
+- L'announce lo compone il server con il PID salvato. `BASE.json` registra i
+  file del torrent: se il disco cambia l'upload è rifiutato (409).
+- Un upload parte solo dopo la conferma nell'interfaccia, mai due insieme, e
+  non si ritenta mai da solo.
+- I link di download di ShareIsland contengono la chiave RSS: `tracker.js` la
+  toglie da ogni risposta e la conserva cifrata in `tracker-downloads.json`.
+- I client torrent ricevono host e credenziali solo dalle impostazioni salvate;
+  il mapping dei percorsi lo applica l'interfaccia (`path-utils.js`).
 
 ## Rinomina
 
@@ -112,7 +117,8 @@ tests/
 - `.gitignore` ignora tutto tranne una whitelist: ogni nuova cartella o file in
   radice va aggiunto lì, altrimenti non viene committato.
 - Ramo principale: `master`. Un push esegue test e build; l'immagine
-  `ghcr.io/tiberio87/shri-web-tools` si pubblica solo con un tag `vX.Y.Z`.
+  `ghcr.io/tiberio87/shri-web-tools` si pubblica solo con un tag `vX.Y.Z`,
+  per amd64 e arm64.
 - `server/services/scene-detect.js` ("ported from a Python SceneManager") e
   `server/services/screenshot-times.js` hanno origine incerta: il proprietario ha deciso di
   usarli così come sono per ora e di valutarli più avanti. Non riscriverli senza
@@ -125,4 +131,6 @@ tests/
 
 - [x] Fase 1: server, login, esploratore, rinomina con anteprima e annullamento, tag MKV
 - [x] Fase 2: metadata, MediaInfo/BDInfo, screenshot, descrizione BBCode
-- [ ] Fase 3: torrent, duplicati, upload, qBittorrent/Transmission, analisi tracker, cronologia
+- [x] Fase 3: torrent, duplicati, upload, qBittorrent/Transmission, analisi tracker, cronologia
+- [ ] Chiusura: prova con tracker e client veri (la fa il proprietario),
+  `docs/DEVELOPMENT.md` da riscrivere, file di origine incerta, versione 6.0.0

@@ -739,8 +739,6 @@ export function createTrackerAnalysis({
     setAnalyzeLoading(true);
     try {
       const result = await window.api.unit3dFetchTorrent({
-        baseUrl,
-        apiKey,
         torrentId
       });
       logDebug?.('unit3d torrent fetch', {

@@ -127,7 +127,7 @@ test('cartelle di lavoro: solo un livello, nomi previsti e nessun symlink', asyn
   const inJob = (name) => path.join(outputDir, 'Film', name);
   await jobs.write({ filePath: inJob('image_data.json'), content: '{"a":1}' });
   assert.equal((await jobs.read({ filePath: inJob('image_data.json') })).content, '{"a":1}');
-  assert.deepEqual((await jobs.list({ dir: path.join(outputDir, 'Film') })).files, ['image_data.json']);
+  assert.deepEqual(tree(outputDir), ['Film/image_data.json']);
   assert.equal((await jobs.read({ filePath: inJob('DEBUG.txt') })).ok, false);
 
   await assert.rejects(jobs.write({ filePath: inJob('script.sh'), content: 'x' }), { status: 403 });

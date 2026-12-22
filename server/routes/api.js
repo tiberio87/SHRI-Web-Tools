@@ -13,6 +13,7 @@ const streamingServices = JSON.parse(fs.readFileSync(path.join(__dirname, '../..
 function createApiRoutes(services) {
   const { guard, resolveVideo, settings, files, rename, mkv, events, runExclusive } = services;
   const { jobs, screenshots, bdinfo, metadata, apiKeys, scene, tasks } = services;
+  const { torrents, tracker, torrentClients, uploadHistory, updates } = services;
   const router = express.Router();
   const route = (method, url, handler) =>
     router[method](url, async (req, res) => {
@@ -59,7 +60,6 @@ function createApiRoutes(services) {
 
   route('post', '/jobs/write', (body) => jobs.write(body));
   route('post', '/jobs/read', (body) => jobs.read(body));
-  route('post', '/jobs/list', (body) => jobs.list(body));
   route('post', '/jobs/delete-screenshot', (body) => jobs.removeScreenshot(body));
 
   // I lavori lunghi rispondono con { task }: l'esito si chiede a /tasks/:id.
@@ -81,6 +81,40 @@ function createApiRoutes(services) {
     return tasks.start(() => bdinfo.scan(job));
   });
   route('post', '/bdinfo/cancel', (body) => bdinfo.cancel(body));
+
+  route('post', '/torrents/create', async (body) => {
+    const job = await torrents.parse(body);
+    // Esclusivo: rinominare o scrivere tag durante il calcolo lo invaliderebbe.
+    return tasks.start(() => runExclusive('creazione del .torrent', () => torrents.create(job)));
+  });
+  route('post', '/torrents/cancel', (body) => torrents.cancel(body));
+  route('post', '/torrents/find', (body) => torrents.find(body));
+
+  route('post', '/tracker/torrent', (body) => tracker.fetchTorrent(body));
+  route('post', '/tracker/duplicates', (body) => tracker.searchDuplicates(body));
+  route('post', '/tracker/upload', async (body) => {
+    const job = await tracker.parseUpload(body);
+    return tasks.start(() => tracker.upload(job));
+  });
+  route('post', '/tracker/download', (body) => tracker.downloadTorrent(body));
+
+  route('post', '/client/test', (body) => torrentClients.test(body));
+  route('post', '/client/add', (body) => torrentClients.add(body));
+
+  route('get', '/uploads', () => uploadHistory.list());
+  route('post', '/uploads', (body) => uploadHistory.add(body));
+  route('post', '/uploads/delete', (body) => uploadHistory.remove(body));
+  route('post', '/uploads/clear', () => uploadHistory.clear());
+  route('get', '/update', () => updates.check());
+
+  router.get('/jobs/torrent', async (req, res) => {
+    const file = await jobs.resolveTorrent(req.query.path);
+    res.download(file, path.basename(file), { dotfiles: 'allow' }, (error) => {
+      if (error && !res.headersSent) {
+        res.status(404).json({ ok: false, error: 'File non trovato.' });
+      }
+    });
+  });
 
   router.get('/events', events.handler(() => ({ 'mkv-progress': mkv.snapshot() })));
 
