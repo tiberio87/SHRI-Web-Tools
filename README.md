@@ -2,14 +2,14 @@
 
 [![Test e immagine Docker](https://github.com/tiberio87/SHRI-Web-Tools/actions/workflows/docker.yml/badge.svg)](https://github.com/tiberio87/SHRI-Web-Tools/actions/workflows/docker.yml) [![License: SHRITPL v1.0](https://img.shields.io/badge/License-SHRITPL%20v1.0-blue.svg)](LICENSE)
 
-Applicazione web self-hosted per preparare le release per **ShareIsland**: rinomina di file e cartelle secondo le rules, tag MKV e, nelle prossime fasi, descrizione BBCode e upload. Gira in Docker e si usa dal browser.
+Applicazione web self-hosted per preparare le release per **ShareIsland**: rinomina di file e cartelle secondo le rules, tag MKV, metadata, screenshot e descrizione BBCode. L'upload arriverà nella prossima fase. Gira in Docker e si usa dal browser.
 
 > **Versione web in sviluppo (6.0.0-alpha).** La versione desktop resta in [SHRI-Tools](https://github.com/tiberio87/SHRI-Tools), di cui questo progetto è una versione modificata.
 
 | Fase | Funzioni | Stato |
 |---|---|---|
 | 1 | Login, esploratore file, rinomina con anteprima e annullamento, tag MKV su file singoli e stagioni | Disponibile |
-| 2 | Ricerca metadata, BDInfo, release Scene, screenshot, descrizione BBCode | Da fare |
+| 2 | Ricerca metadata, BDInfo, release Scene, screenshot, descrizione BBCode | Disponibile |
 | 3 | Torrent, duplicati, upload, qBittorrent e Transmission, analisi tracker, cronologia | Da fare |
 
 ---
@@ -48,6 +48,7 @@ Non c'è ancora un'immagine già pronta: `--build` la costruisce in locale.
 | `SHRI_MEDIA_DIRS` | `/media` | Cartelle visibili, separate da `:` (percorsi nel container) |
 | `PUID`, `PGID` | `1000` | Utente con cui l'app legge e scrive i media |
 | `TZ` | `Etc/UTC` | Fuso orario |
+| `SHRI_OUTPUT_DIR` | `/data/jobs` | Cartelle di lavoro con screenshot e descrizioni. Se la cambi, deve essere scrivibile da `PUID` |
 | `SHRI_TRUST_PROXY` | vuota | `1` solo dietro un reverse proxy |
 | `SHRI_TOOLS_SECRET_KEY` | vuota | Chiave di cifratura dei segreti. Se manca viene generata in `/data` |
 
@@ -56,6 +57,8 @@ Non c'è ancora un'immagine già pronta: `--build` la costruisce in locale.
 - L'app non fornisce HTTPS. Fuori dalla rete locale mettila dietro un reverse proxy con HTTPS e imposta `SHRI_TRUST_PROXY=1`.
 - L'esploratore vede solo le cartelle configurate. I collegamenti che portano fuori sono mostrati ma non si possono aprire.
 - API key e password restano sul server, cifrate in `/data`. Il browser sa solo se sono impostate.
+- **Screenshot**: quando apri *Screenshot e descrizione* vengono creati e caricati subito sull'host immagini scelto, se la sua chiave è impostata. Senza chiave non parte nulla.
+- Verificare una chiave imgBB o PTScreens carica un'immagine di prova di un pixel: gli host non offrono altro modo.
 - Riavviando il container bisogna rifare il login.
 
 ### Passare dalla versione Electron
@@ -204,7 +207,7 @@ Dalla versione 5.0 le impostazioni sono riorganizzate in sezioni tematiche che s
 
 ## Sviluppo
 
-Servono Node.js 22.12+ e, per i tag MKV, [MKVToolNix](https://mkvtoolnix.download).
+Servono Node.js 22.12+, [MKVToolNix](https://mkvtoolnix.download) per i tag MKV, FFmpeg per gli screenshot e BDInfo per i Blu-ray. L'immagine Docker li contiene già (BDInfo solo su amd64).
 
 ```bash
 npm install
@@ -218,7 +221,7 @@ SHRI_PASSWORD=password-di-prova SHRI_MEDIA_DIRS="$PWD/media" SHRI_DATA_DIR="$PWD
 npm test
 ```
 
-I test usano solo file temporanei. Quelli sui tag MKV richiedono anche `ffmpeg` e vengono saltati se manca.
+I test usano solo file temporanei. Quelli sui tag e sugli screenshot vengono saltati se mancano `ffmpeg` o MKVToolNix. Le API esterne sono sempre finte.
 
 ---
 

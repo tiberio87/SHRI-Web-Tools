@@ -47,6 +47,22 @@ jobs:
         with:
           images: ghcr.io/tiberio87/shri-web-tools
           tags: type=semver,pattern={{version}}
+      - name: I programmi esterni funzionano nell'immagine
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: prova
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: |
+          docker run --rm --user 1000:1000 --entrypoint sh prova -ec '
+            ffmpeg -v error -f lavfi -i testsrc2=s=64x64:d=1 -vf zscale=transfer=linear,tonemap=hable,zscale=transfer=bt709,format=rgb24 -frames:v 1 -f null -
+            ffprobe -version | head -n 1
+            mkvpropedit --version
+            bdinfo --help > /tmp/help 2>&1 || true
+            cat /tmp/help
+            grep -qi playlist /tmp/help'
       - uses: docker/build-push-action@v6
         with:
           context: .

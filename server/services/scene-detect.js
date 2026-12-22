@@ -129,7 +129,7 @@ async function predbCheck(videoBase, log) {
 // Download the NFO for a release. Returns { saved, path } or { saved: false }.
 async function downloadNfo({ release, releaseLower, outputDir, cacheDir }, log) {
   const targetDir = outputDir || path.join(cacheDir, 'nfo');
-  const nfoPath = path.join(targetDir, `${releaseLower}.nfo`);
+  const nfoPath = path.join(targetDir, path.basename(`${releaseLower}.nfo`));
 
   // Local cache: if already downloaded, reuse it.
   if (fsSync.existsSync(nfoPath)) {
@@ -163,7 +163,7 @@ async function downloadNfo({ release, releaseLower, outputDir, cacheDir }, log) 
 // to the lowercased release name, matching the Python behaviour).
 async function resolveNfoBasename(release, cacheDir, log) {
   let releaseLower = release.toLowerCase();
-  const detailsCacheFile = path.join(cacheDir, 'details', `${release}.json`);
+  const detailsCacheFile = path.join(cacheDir, 'details', path.basename(`${release}.json`));
   let details = await readJsonCache(detailsCacheFile);
   if (!details) {
     const detailsUrl = `${SRRDB_API}/details/${quote(release)}`;

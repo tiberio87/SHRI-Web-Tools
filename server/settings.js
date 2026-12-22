@@ -31,7 +31,6 @@ const DEFAULT_SETTINGS = {
   renameLangInFolders: true,
   renameLangInFiles: true,
   renameOmitNoGroupInPaths: false,
-  torrentOutputDir: '',
   torrentMkbrrWorkers: 1,
   torrentPrivate: true,
   screenshotsCount: 6,
@@ -70,8 +69,6 @@ const DEFAULT_SETTINGS = {
 const FIXED_SETTINGS = {
   unit3dBaseUrl: 'https://shareisland.org',
   torrentAnnounceUrl: '',
-  bdinfoPath: '',
-  ffmpegPath: '',
   torrentMkbrrPath: ''
 };
 
@@ -108,7 +105,8 @@ function isValidValue(value, fallback) {
   return typeof value === typeof fallback && (typeof value !== 'string' || value.length <= 20000);
 }
 
-function createSettings({ dataDir, secretKey, log = console }) {
+// `fixed`: altri valori in sola lettura, noti solo all'avvio (programmi e cartelle).
+function createSettings({ dataDir, secretKey, fixed = {}, log = console }) {
   const settingsPath = path.join(dataDir, 'settings.json');
   const secretsPath = path.join(dataDir, 'secrets.json');
   const keyFromEnv = secretKey ? crypto.createHash('sha256').update(secretKey).digest() : null;
@@ -179,7 +177,7 @@ function createSettings({ dataDir, secretKey, log = console }) {
     const masked = Object.fromEntries(
       SECRET_SETTING_KEYS.map((name) => [name, secrets[name] ? SECRET_PLACEHOLDER : ''])
     );
-    return { ...settings, ...masked, ...FIXED_SETTINGS };
+    return { ...settings, ...masked, ...FIXED_SETTINGS, ...fixed };
   }
 
   // Aggiornamento parziale: le chiavi assenti restano come sono.

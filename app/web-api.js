@@ -39,7 +39,39 @@ const post = (url, body = {}) => request('POST', url, body);
 
 // Per i moduli che si aspettano { ok: false, error } invece di un'eccezione.
 const soft = (promise, extra = {}) => promise.catch((error) => ({ ok: false, error: error.message, ...extra }));
-const later = (phase) => () => Promise.resolve({ ok: false, error: `Disponibile dalla Fase ${phase}.` });
+
+// Lavori lunghi: il server risponde con un id e l'esito si chiede a intervalli.
+async function task(url, body) {
+  const { task: id } = await post(url, body);
+  for (;;) {
+    let status;
+    try {
+      status = await get(`/tasks/${id}`);
+    } catch (error) {
+      if (error.status) {
+        throw error;
+      }
+      // Rete assente per un momento: il lavoro sul server continua.
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      continue;
+    }
+    if (status.done) {
+      return status.result;
+    }
+  }
+}
+
+// Le chiavi le conosce solo il server: il segnaposto non serve a nulla.
+const withoutKeys = (payload) =>
+  Object.fromEntries(Object.entries(payload).filter(([name]) => !name.endsWith('Key')));
+
+function download(name, content) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([content]));
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
 
 let eventSource = null;
 function subscribe(name, handler) {
@@ -82,18 +114,29 @@ window.api = {
       window.open(url, '_blank', 'noopener,noreferrer');
     }
   },
-  saveFile: async ({ defaultName, content }) => {
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
-    link.download = defaultName;
-    link.click();
-    URL.revokeObjectURL(link.href);
-  },
+  saveFile: async ({ defaultName, content }) => download(defaultName, content),
 
-  // Handler ancora in main.js
-  fetchMetadata: async () => {
-    throw new Error('la ricerca automatica arriva con la Fase 2, compila titolo e ID a mano.');
+  // Fase 2
+  fetchMetadata: (payload) => post('/metadata', withoutKeys(payload)),
+  verifyApiKey: ({ service, apiKey }) => soft(post('/keys/verify', { service, apiKey })),
+  detectScene: (payload) => soft(post('/scene/detect', payload)),
+  // Nel browser "aprire" un file del server significa scaricarlo. Oggi serve solo agli NFO.
+  openPath: async (nfoPath) => {
+    const { name, content } = await post('/scene/nfo', { nfoPath });
+    download(name, Uint8Array.from(atob(content), (char) => char.charCodeAt(0)));
   },
-  verifyApiKey: later(2),
-  detectScene: later(2)
+  saveNfoToJob: (payload) => soft(post('/scene/nfo/save', payload)),
+  getBdInfoText: (payload) => soft(task('/bdinfo/run', payload), { text: '' }),
+  cancelBdInfo: (payload) => soft(post('/bdinfo/cancel', payload)),
+  onBdInfoProgress: (handler) => subscribe('bdinfo-progress', handler),
+  generateScreenshots: (payload) => soft(task('/screens/generate', withoutKeys(payload))),
+  reuploadScreenshots: (payload) => soft(task('/screens/reupload', withoutKeys(payload))),
+  captureFrame: (payload) => soft(task('/screens/capture', withoutKeys(payload))),
+  probeVideo: (payload) => soft(post('/screens/probe', payload)),
+  previewFrame: (payload) => soft(post('/screens/preview', payload)),
+  onScreensProgress: (handler) => subscribe('screens-progress', handler),
+  saveFileDirect: (payload) => soft(post('/jobs/write', payload), { saved: false }),
+  readFileText: (filePath) => soft(post('/jobs/read', { filePath }), { content: '' }),
+  listDir: (dir) => soft(post('/jobs/list', { dir }), { files: [] }),
+  deleteFile: (filePath) => soft(post('/jobs/delete-screenshot', { filePath }))
 };

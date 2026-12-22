@@ -58,7 +58,6 @@ let updateAutoDetectControls = () => {};
 let manualDetectFromInputs = async () => {};
 let mkvTagger = null;
 const torrentLogLines = [];
-const WIZARD_STEP_COUNT = 3;
 
 // ===== Core services (logger/theme/feedback) =====
 const LANGUAGE_CODES_PATTERN = Array.from(new Set([...Object.values(LANG_MAP), 'MULTI']))
@@ -595,14 +594,27 @@ function closeSettings() {
   closeAdvancedSettings();
 }
 
+function availableWizardSteps() {
+  return [...ui.uploadWizardSteps.querySelectorAll('.wizard-step-btn:not([data-phase])')].map((button) =>
+    Number(button.dataset.step)
+  );
+}
+
+function adjacentWizardStep(offset) {
+  const steps = availableWizardSteps();
+  return steps[steps.indexOf(wizardStepIndex) + offset] ?? wizardStepIndex;
+}
+
 function setWizardStep(index) {
   if (!ui.uploadWizardTrack) {
     return;
   }
-  const safeIndex = Number.isFinite(index) ? index : 0;
-  const clamped = Math.max(0, Math.min(safeIndex, WIZARD_STEP_COUNT - 1));
+  // I passi di una fase non ancora disponibile (data-phase) si saltano.
+  const steps = availableWizardSteps();
+  const position = Math.max(0, steps.indexOf(index));
+  const clamped = steps[position];
   wizardStepIndex = clamped;
-  ui.uploadWizardTrack.style.transform = `translateX(-${clamped * 100}%)`;
+  ui.uploadWizardTrack.style.transform = `translateX(-${position * 100}%)`;
   if (ui.uploadWizardSteps) {
     const buttons = ui.uploadWizardSteps.querySelectorAll('.wizard-step-btn');
     buttons.forEach((button) => {
@@ -617,17 +629,19 @@ function setWizardStep(index) {
     });
   }
   if (ui.wizardStepStatus) {
-    ui.wizardStepStatus.textContent = `Step ${clamped + 1} di ${WIZARD_STEP_COUNT}`;
+    ui.wizardStepStatus.textContent = `Step ${position + 1} di ${steps.length}`;
   }
   if (ui.wizardPrevBtn) {
-    ui.wizardPrevBtn.disabled = clamped === 0;
+    ui.wizardPrevBtn.disabled = position === 0;
   }
   if (ui.wizardNextBtn) {
-    ui.wizardNextBtn.disabled = clamped === WIZARD_STEP_COUNT - 1;
+    ui.wizardNextBtn.disabled = position === steps.length - 1;
   }
   if (clamped === 0) {
     updateWizardRulesCheck(getFormState());
-    dupeCheck?.runWizardDupeCheck?.();
+    if (!ui.wizardDupeBlock?.dataset.phase) {
+      dupeCheck?.runWizardDupeCheck?.();
+    }
     // La generazione screenshot in background parte entrando nell'Upload Wizard
     // (step Rules Check), non alla selezione del file: così non va in conflitto
     // con la rinomina file/cartella (FFmpeg terrebbe occupato il file) ed evita
@@ -1969,7 +1983,7 @@ async function loadBdInfoPlaylists(targetPath) {
 
   if (!bdinfoPath) {
     state.bdInfoLoading = false;
-    state.bdInfoError = 'BDInfo sarà disponibile con la Fase 2.';
+    state.bdInfoError = 'BDInfo non è installato sul server.';
     state.bdInfoStage = 'error';
     state.bdInfoStageText = 'BDInfo non disponibile';
     schedulePreview();
@@ -2043,7 +2057,7 @@ async function fetchBdInfo(targetPath, playlistOverride = '') {
 
   if (!bdinfoPath) {
     state.bdInfoLoading = false;
-    state.bdInfoError = 'BDInfo sarà disponibile con la Fase 2.';
+    state.bdInfoError = 'BDInfo non è installato sul server.';
     state.bdInfoStage = 'error';
     state.bdInfoStageText = 'BDInfo non disponibile';
     schedulePreview();
@@ -2637,7 +2651,7 @@ if (ui.advancedSettingsModal) {
 }
 
 if (ui.openUploadWizardBtn) {
-  ui.openUploadWizardBtn.addEventListener('click', openUploadWizard);
+  ui.openUploadWizardBtn.addEventListener('click', () => openUploadWizard());
 }
 if (ui.closeUploadWizardBtn) {
   ui.closeUploadWizardBtn.addEventListener('click', closeUploadWizard);
@@ -2673,12 +2687,12 @@ if (ui.uploadWizardSteps) {
 }
 if (ui.wizardPrevBtn) {
   ui.wizardPrevBtn.addEventListener('click', () => {
-    setWizardStep(Number(wizardStepIndex) - 1);
+    setWizardStep(adjacentWizardStep(-1));
   });
 }
 if (ui.wizardNextBtn) {
   ui.wizardNextBtn.addEventListener('click', () => {
-    const nextStep = Number(wizardStepIndex) + 1;
+    const nextStep = adjacentWizardStep(1);
     confirmWizardAdvance(nextStep).then((proceed) => {
       if (!proceed) {
         return;

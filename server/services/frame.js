@@ -1,0 +1,202 @@
+'use strict';
+
+// Parametri per estrarre i fotogrammi: scala, HDR, filtri FFmpeg.
+
+function getVideoTrack(mediaInfo) {
+  const tracks = mediaInfo?.media?.track || [];
+  return tracks.find((track) => track['@type'] === 'Video');
+}
+
+function parseNumber(value, fallback = 0) {
+  if (typeof value === 'number') {
+    return value;
+  }
+  if (value === null || value === undefined) {
+    return fallback;
+  }
+  const cleaned = String(value).replace(/[^0-9.]/g, '');
+  const parsed = parseFloat(cleaned);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function parseRatio(value, fallback = 0) {
+  if (typeof value === 'number') {
+    return value;
+  }
+  if (!value) {
+    return fallback;
+  }
+  const text = String(value).trim();
+  if (text.includes(':')) {
+    const [left, right] = text.split(':');
+    const num = parseFloat(left);
+    const den = parseFloat(right);
+    if (Number.isFinite(num) && Number.isFinite(den) && den !== 0) {
+      return num / den;
+    }
+  }
+  const cleaned = text.replace(/[^0-9.]/g, '');
+  const parsed = parseFloat(cleaned);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function parseFrameRate(videoTrack, fallback = 24) {
+  if (!videoTrack) {
+    return fallback;
+  }
+  const direct = parseNumber(videoTrack.FrameRate, 0);
+  if (direct) {
+    return direct;
+  }
+  const num = parseNumber(videoTrack.FrameRate_Num, 0);
+  const den = parseNumber(videoTrack.FrameRate_Den, 0);
+  if (num && den) {
+    return num / den;
+  }
+  return fallback;
+}
+
+function deriveSar(width, height, par, dar) {
+  if (!width || !height) {
+    return { wSar: 1, hSar: 1 };
+  }
+  if (!par || par === 1) {
+    return { wSar: 1, hSar: 1 };
+  }
+  if (!dar) {
+    dar = width / height;
+  }
+  if (par < 1) {
+    const newHeight = dar * height;
+    const sar = newHeight ? width / newHeight : 1;
+    return { wSar: 1, hSar: sar || 1 };
+  }
+  return { wSar: par, hSar: 1 };
+}
+
+function detectHdr(mediaInfo) {
+  const videoTrack = getVideoTrack(mediaInfo);
+  if (!videoTrack) {
+    return false;
+  }
+  const fields = [
+    videoTrack.HDR_Format,
+    videoTrack.HDR_Format_String,
+    videoTrack.HDR_Format_Compatibility,
+    videoTrack['HDR format'],
+    videoTrack['HDR format string'],
+    videoTrack['HDR format compatibility'],
+    videoTrack.Transfer_characteristics,
+    videoTrack['Transfer characteristics'],
+    videoTrack.ColorPrimaries,
+    videoTrack['Color primaries']
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return (
+    fields.includes('hdr') ||
+    fields.includes('dolby vision') ||
+    fields.includes('hlg') ||
+    fields.includes('pq')
+  );
+}
+
+// Dolby Vision Profile 5: il frame è codificato in spazio IPT-PQ-C2, una matrice
+// che zscale non sa convertire → serve forzare la matrice d'ingresso a BT.2020.
+function isDolbyVisionProfile5(mediaInfo) {
+  const videoTrack = getVideoTrack(mediaInfo);
+  if (!videoTrack) {
+    return false;
+  }
+  const hdr = [
+    videoTrack.HDR_Format,
+    videoTrack.HDR_Format_String,
+    videoTrack['HDR format'],
+    videoTrack['HDR format string']
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  const matrix = String(
+    videoTrack.matrix_coefficients ||
+    videoTrack.MatrixCoefficients ||
+    videoTrack['Matrix coefficients'] ||
+    ''
+  ).toLowerCase();
+  const isProfile5 =
+    hdr.includes('profile 5') ||
+    hdr.includes('dvhe.05') ||
+    hdr.includes('dvhe.5') ||
+    hdr.includes('.05.');
+  const isIpt = matrix.includes('ipt');
+  return isIpt || (hdr.includes('dolby vision') && isProfile5);
+}
+
+function buildScreenshotTimes(duration, count) {
+  const safeCount = Math.max(2, Math.min(12, Number(count) || 6));
+  const start = duration * 0.1;
+  const end = duration * 0.9;
+  const step = safeCount > 1 ? (end - start) / (safeCount - 1) : 0;
+  return Array.from({ length: safeCount }, (_, index) => start + step * index);
+}
+
+function deriveScreenshotBase(title) {
+  const value = String(title || '').trim();
+  if (!value || value === 'job') return 'shot';
+  const yearMatch = value.match(/\b((?:19|20)\d{2})\b/);
+  if (yearMatch) {
+    const yearIndex = value.indexOf(yearMatch[0]);
+    const titlePart = value.substring(0, yearIndex).replace(/[.\s]+$/, '');
+    const safe = titlePart.replace(/[.\s]+/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
+    return safe ? `${safe}_${yearMatch[0]}` : `title_${yearMatch[0]}`;
+  }
+  return value.split(/[.\s]+/).slice(0, 3).join('_').replace(/[^a-zA-Z0-9_]/g, '') || 'shot';
+}
+
+// Filtro libplacebo: tonemap HDR/Dolby Vision → SDR bt709 su GPU (legge l'RPU DV).
+const LIBPLACEBO_TONEMAP = 'libplacebo=tonemapping=bt.2390:colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv:format=yuv420p';
+
+function buildScreenshotFilters({ scaleWidth, scaleHeight, tonemap, dvProfile5, libplacebo }) {
+  const filters = [];
+  if (tonemap && libplacebo) {
+    // libplacebo fa scaling e color management insieme; unica via corretta per il DV Profile 5.
+    filters.push(LIBPLACEBO_TONEMAP);
+    if (scaleWidth && scaleHeight) {
+      filters.push(`scale=${scaleWidth}:${scaleHeight}`);
+    }
+    filters.push('format=rgb24');
+    return filters.join(',');
+  }
+  if (scaleWidth && scaleHeight) {
+    filters.push(`scale=${scaleWidth}:${scaleHeight}`);
+  }
+  if (tonemap) {
+    // DV Profile 5: forza la matrice d'ingresso a 2020_ncl (il frame è taggato
+    // IPT-PQ-C2, non gestita da zscale), altrimenti la conversione fallisce.
+    const toLinear = dvProfile5
+      ? 'zscale=min=2020_ncl:transfer=linear'
+      : 'zscale=transfer=linear';
+    filters.push(
+      toLinear,
+      'tonemap=tonemap=hable:desat=0',
+      'zscale=transfer=bt709'
+    );
+  }
+  filters.push('format=rgb24');
+  return filters.join(',');
+}
+
+module.exports = {
+  LIBPLACEBO_TONEMAP,
+  buildScreenshotFilters,
+  buildScreenshotTimes,
+  deriveSar,
+  deriveScreenshotBase,
+  detectHdr,
+  getVideoTrack,
+  isDolbyVisionProfile5,
+  parseFrameRate,
+  parseNumber,
+  parseRatio
+};

@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { createApp } = require('../server/app');
 const { createSettings, SECRET_PLACEHOLDER } = require('../server/settings');
+const { createTasks } = require('../server/tasks');
 const { tempDir, write, tree } = require('./helpers/temp');
 
 const PASSWORD = 'password-di-test';
@@ -16,8 +17,9 @@ async function start(t) {
   const root = tempDir(t);
   const dataDir = path.join(path.dirname(root), 'data');
   fs.mkdirSync(dataDir);
+  const outputDir = path.join(dataDir, 'jobs');
   const app = createApp(
-    { username: 'admin', password: PASSWORD, roots: [root], dataDir, trustProxy: false, secretKey: '', tools: { mkvmerge: '/manca', mkvpropedit: '/manca' } },
+    { username: 'admin', password: PASSWORD, roots: [root], dataDir, outputDir, trustProxy: false, secretKey: '', tools: { mkvmerge: '/manca', mkvpropedit: '/manca', ffmpeg: '', ffprobe: '', bdinfo: '' } },
     { log: quiet }
   );
   const server = app.listen(0, '127.0.0.1');
@@ -52,7 +54,7 @@ test('senza login si vede solo la pagina di accesso', async (t) => {
     assert.equal(response.status, 302, url);
     assert.equal(response.headers.get('location'), '/login');
   }
-  for (const [method, url] of [['GET', '/api/settings'], ['GET', '/api/files'], ['GET', '/api/events'], ['POST', '/api/rename/apply'], ['POST', '/api/mkv/run'], ['GET', '/api/inesistente']]) {
+  for (const [method, url] of [['GET', '/api/settings'], ['GET', '/api/files'], ['GET', '/api/events'], ['POST', '/api/rename/apply'], ['POST', '/api/mkv/run'], ['POST', '/api/metadata'], ['POST', '/api/keys/verify'], ['POST', '/api/screens/generate'], ['POST', '/api/jobs/read'], ['GET', '/api/tasks/x'], ['GET', '/api/inesistente']]) {
     assert.equal((await request(method, url, method === 'POST' ? {} : undefined)).status, 401, url);
   }
   assert.equal((await request('GET', '/login')).status, 200);
@@ -169,4 +171,30 @@ test('gli eventi si interrompono al logout', async (t) => {
   assert.match(stream.headers.get('content-type'), /event-stream/);
   await request('POST', '/api/logout', {});
   await stream.text(); // termina solo se il server chiude il flusso
+});
+
+test('fase 2: video e dischi solo dalle cartelle configurate', async (t) => {
+  const { root, dataDir, request, login } = await start(t);
+  await login();
+  write(root, { 'note.txt': 'x' });
+  const videoPath = path.join(dataDir, 'settings.json');
+  for (const url of ['/api/screens/probe', '/api/screens/preview', '/api/screens/generate']) {
+    assert.equal((await request('POST', url, { videoPath, timeSec: 1 })).status, 403, url);
+    assert.equal((await request('POST', url, { videoPath: path.join(root, 'note.txt'), timeSec: 1 })).status, 400, url);
+  }
+  assert.equal((await request('POST', '/api/bdinfo/run', { path: root, requestId: 'a' })).status, 501);
+  assert.equal((await request('GET', '/api/tasks/inesistente')).status, 404);
+  const settings = await (await request('GET', '/api/settings')).json();
+  assert.ok(JSON.stringify(settings).includes(path.join(dataDir, 'jobs')));
+});
+
+test('lavori lunghi: esito a richiesta', async () => {
+  const tasks = createTasks({ waitMs: 20 });
+  let finish;
+  const { task } = tasks.start(() => new Promise((resolve) => { finish = resolve; }));
+  assert.deepEqual(await tasks.wait(task), { ok: true, done: false });
+  finish({ ok: true, valore: 1 });
+  assert.deepEqual(await tasks.wait(task), { ok: true, done: true, result: { ok: true, valore: 1 } });
+  const failed = tasks.start(() => { throw new Error('guasto'); });
+  assert.deepEqual((await tasks.wait(failed.task)).result, { ok: false, error: 'guasto' });
 });

@@ -252,10 +252,10 @@
           <div class="section-header">
             <h2>Metadata</h2>
             <div class="section-actions">
-              <label class="checkbox inline" data-phase="2">
+              <label class="checkbox inline">
                 <input id="autoDetectToggle" type="checkbox" checked />Auto-detect
               </label>
-              <button id="autoDetectBtn" data-phase="2" class="secondary">Rileva</button>
+              <button id="autoDetectBtn" class="secondary">Rileva</button>
             </div>
           </div>
           <div class="row metadata-row">
@@ -329,7 +329,7 @@
           </div>
           <div class="fetch-line">
             <div id="fetchBadge" class="badge hidden"></div>
-            <div id="fetchStatus" data-phase="2" class="hint"></div>
+            <div id="fetchStatus" class="hint"></div>
           </div>
         </section>
 
@@ -431,7 +431,7 @@
           <div class="action-row">
             <button id="applyRenameBtn" class="primary">Applica rinomina</button>
             <button id="reopenLastUploadBtn" data-phase="3" class="secondary small hidden push-right" type="button">Riapri ultimo upload</button>
-            <button id="openUploadWizardBtn" data-phase="3" class="success torrent-button" type="button">Upload Wizard</button>
+            <button id="openUploadWizardBtn" class="success torrent-button" type="button">Screenshot e descrizione</button>
           </div>
           <div id="renameHint" class="hint"></div>
         </section>
@@ -526,7 +526,7 @@
             <label for="unit3dApiKeyInput">API Key</label>
             <div class="input-with-icon">
               <input id="unit3dApiKeyInput" type="password" placeholder="API key UNIT3D" />
-              <button data-phase="2" class="icon-button key-verify" type="button" data-service="unit3d" data-input="unit3dApiKeyInput" aria-label="Verifica chiave UNIT3D">
+              <button class="icon-button key-verify" type="button" data-service="unit3d" data-input="unit3dApiKeyInput" aria-label="Verifica chiave UNIT3D">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -541,7 +541,7 @@
           </div>
         </div>
         <div class="row">
-          <div class="hint">Le chiavi restano sul server, cifrate: qui si vede solo se sono impostate. Serviranno per metadata (Fase 2) e upload (Fase 3).</div>
+          <div class="hint">Le chiavi restano sul server, cifrate: qui si vede solo se sono impostate. PID e API key serviranno per l’upload (Fase 3).</div>
         </div>
       </div>
       <div class="settings-block" data-settings-scope="all">
@@ -551,7 +551,7 @@
             <label for="omdbKeyInput">OMDb API Key</label>
             <div class="input-with-icon">
               <input id="omdbKeyInput" type="password" placeholder="Chiave OMDb" />
-              <button data-phase="2" class="icon-button key-verify" type="button" data-service="omdb" data-input="omdbKeyInput" aria-label="Verifica chiave OMDb">
+              <button class="icon-button key-verify" type="button" data-service="omdb" data-input="omdbKeyInput" aria-label="Verifica chiave OMDb">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -568,7 +568,7 @@
             <label for="tmdbKeyInput">TMDb API Key</label>
             <div class="input-with-icon">
               <input id="tmdbKeyInput" type="password" placeholder="Chiave TMDb" />
-              <button data-phase="2" class="icon-button key-verify" type="button" data-service="tmdb" data-input="tmdbKeyInput" aria-label="Verifica chiave TMDb">
+              <button class="icon-button key-verify" type="button" data-service="tmdb" data-input="tmdbKeyInput" aria-label="Verifica chiave TMDb">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -585,7 +585,7 @@
             <label for="tvdbKeyInput">TVDB API Key</label>
             <div class="input-with-icon">
               <input id="tvdbKeyInput" type="password" placeholder="Chiave TVDB" />
-              <button data-phase="2" class="icon-button key-verify" type="button" data-service="tvdb" data-input="tvdbKeyInput" aria-label="Verifica chiave TVDB">
+              <button class="icon-button key-verify" type="button" data-service="tvdb" data-input="tvdbKeyInput" aria-label="Verifica chiave TVDB">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -619,7 +619,7 @@
           </label>
         </div>
       </div>
-      <div class="settings-block" data-phase="2" data-settings-scope="all">
+      <div class="settings-block" data-settings-scope="all">
         <h3 class="settings-title">Screenshot & Image Host</h3>
         <div class="row settings-grid">
           <div class="field">
@@ -660,7 +660,7 @@
             <label for="imgbbKeyInput">imgBB API Key</label>
             <div class="input-with-icon">
               <input id="imgbbKeyInput" type="password" placeholder="Chiave imgBB" />
-              <button data-phase="2" class="icon-button key-verify" type="button" data-service="imgbb" data-input="imgbbKeyInput" aria-label="Verifica chiave imgBB">
+              <button class="icon-button key-verify" type="button" data-service="imgbb" data-input="imgbbKeyInput" aria-label="Verifica chiave imgBB">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -677,7 +677,7 @@
             <label for="ptscreensKeyInput">PTScreens API Key</label>
             <div class="input-with-icon">
               <input id="ptscreensKeyInput" type="password" placeholder="Chiave PTScreens" />
-              <button data-phase="2" class="icon-button key-verify" type="button" data-service="ptscreens" data-input="ptscreensKeyInput" aria-label="Verifica chiave PTScreens">
+              <button class="icon-button key-verify" type="button" data-service="ptscreens" data-input="ptscreensKeyInput" aria-label="Verifica chiave PTScreens">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -1063,15 +1063,15 @@
     <div class="modal-backdrop"></div>
     <div class="modal-content modal-wide wizard-modal">
       <div class="modal-header">
-        <h2>Upload Wizard</h2>
+        <h2>Prepara release</h2>
         <div class="modal-actions">
           <button id="closeUploadWizardBtn" class="secondary small">Chiudi</button>
         </div>
       </div>
       <div id="uploadWizardSteps" class="wizard-steps">
         <button class="wizard-step-btn active" type="button" data-step="0">Rules check</button>
-        <button class="wizard-step-btn" type="button" data-step="1">Genera .torrent</button>
-        <button class="wizard-step-btn" type="button" data-step="2">Revisione finale e Caricamento</button>
+        <button class="wizard-step-btn" data-phase="3" type="button" data-step="1">Genera .torrent</button>
+        <button class="wizard-step-btn" type="button" data-step="2">Screenshot e descrizione</button>
       </div>
       <div class="wizard-body">
         <div id="uploadWizardTrack" class="wizard-track">
@@ -1094,7 +1094,7 @@
                 <div id="wizardRulesFileHint" class="wizard-rules-hint hidden"></div>
                 <div id="wizardRulesFileNote" class="wizard-rules-note hidden"></div>
               </div>
-              <div id="wizardDupeBlock" class="wizard-dupe-block hidden">
+              <div id="wizardDupeBlock" data-phase="3" class="wizard-dupe-block hidden">
                 <div class="wizard-dupe-header">
                   <div class="wizard-dupe-title">Verifica duplicati</div>
                   <div id="wizardDupeStatus" class="wizard-dupe-status">-</div>
@@ -1111,7 +1111,7 @@
               </div>
             </div>
           </section>
-          <section class="wizard-step" data-step="1">
+          <section class="wizard-step" data-phase="3" data-step="1">
             <h3>Genera .torrent</h3>
             <div class="hint">Announce URL: usa il PID o l'URL completo nelle Impostazioni.</div>
             <div class="row">
@@ -1157,7 +1157,7 @@
           </section>
           <section class="wizard-step wizard-step-upload" data-step="2">
             <div class="wizard-step-header">
-              <h3>Revisione finale e Caricamento</h3>
+              <h3>Screenshot e descrizione</h3>
               <div id="uploadIdsList" class="upload-ids">-</div>
             </div>
             <div class="wizard-step-body">
@@ -1293,7 +1293,7 @@
                 </div>
               </div>
               <div class="upload-kit-footer-row centered">
-                <button id="uploadToUnit3dBtn" class="primary">Carica sul tracker</button>
+                <button id="uploadToUnit3dBtn" data-phase="3" class="primary">Carica sul tracker</button>
               </div>
             </div>
           </section>

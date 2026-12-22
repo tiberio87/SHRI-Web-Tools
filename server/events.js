@@ -15,6 +15,7 @@ function createEvents() {
         Connection: 'keep-alive',
         'X-Accel-Buffering': 'no'
       });
+      res.flushHeaders();
       const write = (name, data) => res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
       const close = () => res.end();
       connections.add(close);

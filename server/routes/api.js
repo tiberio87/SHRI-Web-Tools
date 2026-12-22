@@ -5,28 +5,22 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { AppError } = require('../errors');
-const { VIDEO_EXTS, analyzeMediaText, scanPath } = require('../services/media');
+const { analyzeMediaText, scanPath } = require('../services/media');
 const { version } = require('../../package.json');
 
-const services = JSON.parse(fs.readFileSync(path.join(__dirname, '../../app/services.json'), 'utf8'));
+const streamingServices = JSON.parse(fs.readFileSync(path.join(__dirname, '../../app/services.json'), 'utf8'));
 
-function createApiRoutes({ guard, settings, files, rename, mkv, events, runExclusive }) {
+function createApiRoutes(services) {
+  const { guard, resolveVideo, settings, files, rename, mkv, events, runExclusive } = services;
+  const { jobs, screenshots, bdinfo, metadata, apiKeys, scene, tasks } = services;
   const router = express.Router();
   const route = (method, url, handler) =>
     router[method](url, async (req, res) => {
       res.json(await handler(req.body || {}, req));
     });
 
-  async function resolveVideo(input) {
-    const real = await guard.resolveExisting(input);
-    if (!VIDEO_EXTS.has(path.extname(real).toLowerCase()) && !/\.ifo$/i.test(real)) {
-      throw new AppError(400, 'Non è un file video supportato.');
-    }
-    return real;
-  }
-
   route('get', '/session', () => ({ ok: true, version }));
-  route('get', '/services', () => ({ ok: true, data: services }));
+  route('get', '/services', () => ({ ok: true, data: streamingServices }));
 
   route('get', '/settings', () => ({ ok: true, settings: settings.getPublic() }));
   route('put', '/settings', (body) => ({ ok: true, settings: settings.update(body) }));
@@ -56,6 +50,37 @@ function createApiRoutes({ guard, settings, files, rename, mkv, events, runExclu
     return { ok: true, id: job.id };
   });
   route('post', '/mkv/cancel', () => mkv.cancel());
+
+  route('post', '/metadata', (body) => metadata.fetchMetadata(body));
+  route('post', '/keys/verify', (body) => apiKeys.verify(body));
+  route('post', '/scene/detect', (body) => scene.detect(body));
+  route('post', '/scene/nfo', (body) => scene.readNfo(body));
+  route('post', '/scene/nfo/save', (body) => scene.saveNfo(body));
+
+  route('post', '/jobs/write', (body) => jobs.write(body));
+  route('post', '/jobs/read', (body) => jobs.read(body));
+  route('post', '/jobs/list', (body) => jobs.list(body));
+  route('post', '/jobs/delete-screenshot', (body) => jobs.removeScreenshot(body));
+
+  // I lavori lunghi rispondono con { task }: l'esito si chiede a /tasks/:id.
+  route('get', '/tasks/:id', (_body, req) => tasks.wait(req.params.id));
+  route('post', '/screens/generate', async (body) => {
+    const job = await screenshots.parseGenerate(body);
+    return tasks.start(() => screenshots.generate(job));
+  });
+  route('post', '/screens/reupload', async (body) => {
+    const job = await screenshots.parseReupload(body);
+    return tasks.start(() => screenshots.reupload(job));
+  });
+  route('post', '/screens/capture', (body) => tasks.start(() => screenshots.capture(body)));
+  route('post', '/screens/probe', (body) => screenshots.probe(body));
+  route('post', '/screens/preview', (body) => screenshots.preview(body));
+
+  route('post', '/bdinfo/run', async (body) => {
+    const job = await bdinfo.parse(body);
+    return tasks.start(() => bdinfo.scan(job));
+  });
+  route('post', '/bdinfo/cancel', (body) => bdinfo.cancel(body));
 
   router.get('/events', events.handler(() => ({ 'mkv-progress': mkv.snapshot() })));
 

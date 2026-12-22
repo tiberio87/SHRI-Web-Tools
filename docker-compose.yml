@@ -16,6 +16,7 @@ services:
       - SHRI_USERNAME=${SHRI_USERNAME:-admin}
       - SHRI_PASSWORD=${SHRI_PASSWORD:?imposta SHRI_PASSWORD nel file .env}
       - SHRI_MEDIA_DIRS=${SHRI_MEDIA_DIRS:-/media}
+      - SHRI_OUTPUT_DIR=${SHRI_OUTPUT_DIR:-}
       - SHRI_TRUST_PROXY=${SHRI_TRUST_PROXY:-}
     security_opt:
       - no-new-privileges:true

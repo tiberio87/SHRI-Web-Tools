@@ -9,10 +9,18 @@ const { AppError } = require('./errors');
 const { createEvents } = require('./events');
 const { createPathGuard } = require('./paths');
 const { createApiRoutes } = require('./routes/api');
+const { createApiKeys } = require('./services/api-keys');
+const { createBdInfo } = require('./services/bdinfo');
 const { createFiles } = require('./services/files');
+const { createJobs } = require('./services/jobs');
+const { createMetadata } = require('./services/metadata');
 const { createMkv } = require('./services/mkv');
 const { createRename } = require('./services/rename');
+const { createScene } = require('./services/scene');
+const { createScreenshots } = require('./services/screenshots');
+const { VIDEO_EXTS } = require('./services/media');
 const { createSettings } = require('./settings');
+const { createTasks } = require('./tasks');
 
 const APP_DIR = path.join(__dirname, '../app');
 const ICONS_DIR = path.join(__dirname, '../assets/icons');
@@ -21,6 +29,8 @@ const CSP = [
   "default-src 'self'",
   "img-src 'self' data: https:",
   "style-src 'self' https://fonts.googleapis.com",
+  // L'anteprima BBCode usa colori e dimensioni negli attributi style.
+  "style-src-attr 'unsafe-inline'",
   'font-src https://fonts.gstatic.com',
   "object-src 'none'",
   "base-uri 'none'",
@@ -37,14 +47,43 @@ function createApp(config, { log = console } = {}) {
   const guard = createPathGuard(config.roots);
   const events = createEvents();
   const busy = createBusy();
-  const settings = createSettings({ ...config, log });
+  const { tools } = config;
+  const settings = createSettings({
+    ...config,
+    // Il browser usa questi valori solo per sapere cosa è disponibile.
+    fixed: {
+      torrentOutputDir: config.outputDir,
+      ffmpegPath: tools.ffmpeg && tools.ffprobe ? tools.ffmpeg : '',
+      bdinfoPath: tools.bdinfo
+    },
+    log
+  });
+  const { getSecret } = settings;
   const files = createFiles({ guard });
   const rename = createRename({ guard, dataDir: config.dataDir });
   const mkv = createMkv({
     guard,
-    tools: config.tools,
+    tools,
     onProgress: (data) => events.send('mkv-progress', data)
   });
+
+  async function resolveVideo(input) {
+    const real = await guard.resolveExisting(input);
+    if (!VIDEO_EXTS.has(path.extname(real).toLowerCase()) && !/\.ifo$/i.test(real)) {
+      throw new AppError(400, 'Non è un file video supportato.');
+    }
+    return real;
+  }
+
+  const jobs = createJobs({ outputDir: config.outputDir });
+  const screenshots = createScreenshots({
+    resolveVideo,
+    jobs,
+    tools,
+    getSecret,
+    onProgress: (data) => events.send('screens-progress', data)
+  });
+  const bdinfo = createBdInfo({ guard, tools, onProgress: (data) => events.send('bdinfo-progress', data) });
 
   app.use((_req, res, next) => {
     res.set({
@@ -75,7 +114,23 @@ function createApp(config, { log = console } = {}) {
   app.use('/api', express.json({ limit: '2mb' }));
   app.use(
     '/api',
-    createApiRoutes({ guard, settings, files, rename, mkv, events, runExclusive: busy.runExclusive })
+    createApiRoutes({
+      guard,
+      resolveVideo,
+      settings,
+      files,
+      rename,
+      mkv,
+      events,
+      jobs,
+      screenshots,
+      bdinfo,
+      metadata: createMetadata({ getSecret }),
+      apiKeys: createApiKeys({ getSecret }),
+      scene: createScene({ cacheDir: path.join(config.dataDir, 'cache', 'srrdb'), jobs }),
+      tasks: createTasks(),
+      runExclusive: busy.runExclusive
+    })
   );
   app.use(express.static(APP_DIR, { cacheControl: false }));
   app.use((_req, res) => res.status(404).send('Pagina non trovata.'));
@@ -95,6 +150,7 @@ function createApp(config, { log = console } = {}) {
   app.locals.shutdown = async () => {
     events.closeAll();
     mkv.cancel();
+    bdinfo.cancelAll();
     await busy.idle();
   };
 

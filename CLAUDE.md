@@ -3,7 +3,7 @@
 Versione web self-hosted (Docker) di SHRI-Tools, nata dall'app Electron
 `tiberio87/SHRI-Tools`. Il lavoro sulla versione web si fa solo in questo repo.
 
-> **Stato: architettura approvata, Fase 1 completata.** La Fase 2 aspetta l'ok
+> **Stato: architettura approvata, Fasi 1 e 2 completate.** La Fase 3 aspetta l'ok
 > del proprietario. Aggiornare questa riga e "Avanzamento" a ogni fase.
 
 ## Vincoli (decisi dal proprietario)
@@ -37,6 +37,7 @@ server/              CommonJS
   paths.js           UNICO punto che trasforma un percorso del client in uno reale
   settings.js        settings.json + segreti cifrati
   events.js          SSE: sostituisce webContents.send
+  tasks.js           lavori lunghi: risposta con un id, esito chiesto a intervalli
   routes/            sottili: validano e chiamano services/
   services/          logica estratta da main.js, senza Electron né HTTP
 tests/
@@ -44,8 +45,9 @@ tests/
 
 - **Express 5** come unica nuova dipendenza runtime; crittografia con
   `node:crypto`; test con `node --test`. Nessun framework né bundler nel frontend.
-- L'interfaccia delle Fasi 2 e 3 è nascosta da `data-phase="2|3"` (regola in
+- L'interfaccia della Fase 3 è nascosta da `data-phase="3"` (regola in
   `app/web.css`): a fine fase togliere gli attributi, non riscrivere il markup.
+  I passi del wizard con `data-phase` vengono saltati.
 - `main.js` non è più eseguibile: contiene solo gli handler ancora da migrare e
   si svuota man mano: gli handler vengono *spostati* in
   `server/services/`, non duplicati. `main.js` sparisce a fine Fase 3.
@@ -69,6 +71,10 @@ tests/
 - I segreti non tornano mai al browser. Il server manda un segnaposto fisso per
   quelli impostati: segnaposto ricevuto = invariato, vuoto = cancella, altro =
   nuovo valore. Mai nei log.
+
+- File prodotti dall'app: solo in `<SHRI_OUTPUT_DIR>/<titolo>/` e con i nomi
+  previsti da `services/jobs.js`.
+- Gli errori delle API non devono contenere l'URL chiamato: spesso ha la chiave.
 
 ## Rinomina
 
@@ -107,8 +113,8 @@ tests/
   radice va aggiunto lì, altrimenti non viene committato.
 - Ramo principale: `master`. Un push esegue test e build; l'immagine
   `ghcr.io/tiberio87/shri-web-tools` si pubblica solo con un tag `vX.Y.Z`.
-- `app/scene-detect.js` ("ported from a Python SceneManager") e
-  `app/screenshot-times.js` hanno origine incerta: il proprietario ha deciso di
+- `server/services/scene-detect.js` ("ported from a Python SceneManager") e
+  `server/services/screenshot-times.js` hanno origine incerta: il proprietario ha deciso di
   usarli così come sono per ora e di valutarli più avanti. Non riscriverli senza
   chiedere.
 - Regole di naming ufficiali: `docs/RULES.txt`. `docs/DEVELOPMENT.md` descrive
@@ -118,5 +124,5 @@ tests/
 ## Avanzamento
 
 - [x] Fase 1: server, login, esploratore, rinomina con anteprima e annullamento, tag MKV
-- [ ] Fase 2: metadata, MediaInfo/BDInfo, screenshot, descrizione BBCode
+- [x] Fase 2: metadata, MediaInfo/BDInfo, screenshot, descrizione BBCode
 - [ ] Fase 3: torrent, duplicati, upload, qBittorrent/Transmission, analisi tracker, cronologia

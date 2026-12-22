@@ -1,7 +1,6 @@
 /* Stili della versione web, sopra style.css. */
 
 /* Sezioni non ancora disponibili: togliere una riga quando la fase è completa. */
-[data-phase="2"],
 [data-phase="3"] {
   display: none !important;
 }

@@ -48,6 +48,21 @@ function readRoots(env, dataDir) {
   return roots;
 }
 
+// Percorso del programma, oppure '' se non è installato.
+function findTool(name, env) {
+  const candidates = name.includes('/')
+    ? [path.resolve(name)]
+    : String(env.PATH || process.env.PATH || '').split(':').map((dir) => path.join(dir, name));
+  return candidates.find((file) => {
+    try {
+      fs.accessSync(file, fs.constants.X_OK);
+      return fs.statSync(file).isFile();
+    } catch {
+      return false;
+    }
+  }) || '';
+}
+
 function loadConfig(env = process.env) {
   const password = readPassword(env);
   if (password.length < MIN_PASSWORD_LENGTH) {
@@ -62,19 +77,29 @@ function loadConfig(env = process.env) {
   const requestedDataDir = path.resolve(env.SHRI_DATA_DIR || '/data');
   fs.mkdirSync(requestedDataDir, { recursive: true });
   const dataDir = fs.realpathSync(requestedDataDir);
+  const requestedOutputDir = path.resolve(env.SHRI_OUTPUT_DIR || path.join(dataDir, 'jobs'));
+  fs.mkdirSync(requestedOutputDir, { recursive: true });
+  const outputDir = fs.realpathSync(requestedOutputDir);
+  if (isInside(outputDir, dataDir)) {
+    throw new Error('SHRI_OUTPUT_DIR non può contenere la cartella dati.');
+  }
   return {
     username: env.SHRI_USERNAME || 'admin',
     password,
     host: env.SHRI_HOST || '0.0.0.0',
     port,
     dataDir,
+    outputDir,
     roots: readRoots(env, dataDir),
     trustProxy: /^(1|true)$/i.test(env.SHRI_TRUST_PROXY || ''),
     secretKey: String(env.SHRI_TOOLS_SECRET_KEY || '').trim(),
     // Decisi qui e mai dal client: chi è collegato non deve poter avviare altri programmi.
     tools: {
       mkvmerge: env.SHRI_MKVMERGE || 'mkvmerge',
-      mkvpropedit: env.SHRI_MKVPROPEDIT || 'mkvpropedit'
+      mkvpropedit: env.SHRI_MKVPROPEDIT || 'mkvpropedit',
+      ffmpeg: findTool(env.SHRI_FFMPEG || 'ffmpeg', env),
+      ffprobe: findTool(env.SHRI_FFPROBE || 'ffprobe', env),
+      bdinfo: findTool(env.SHRI_BDINFO || 'bdinfo', env)
     }
   };
 }

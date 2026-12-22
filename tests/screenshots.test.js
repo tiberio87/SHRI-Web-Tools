@@ -1,0 +1,128 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { createJobs } = require('../server/services/jobs');
+const { createScreenshots } = require('../server/services/screenshots');
+const { uploadImage } = require('../server/services/image-hosts');
+const { fakeNet } = require('./helpers/fake-net');
+const { hasTools, tempDir, tree, write } = require('./helpers/temp');
+
+const skip = !hasTools('ffmpeg') && 'ffmpeg non disponibile';
+const tools = { ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' };
+
+function setup(t, options = {}) {
+  const outputDir = tempDir(t, 'jobs');
+  const video = path.join(outputDir, '..', 'video.mkv');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=10:d=20', '-c:v', 'libx264', '-preset', 'ultrafast', video]);
+  const uploads = [];
+  const screenshots = createScreenshots({
+    resolveVideo: async (input) => input,
+    jobs: createJobs({ outputDir }),
+    tools,
+    getSecret: () => 'chiave',
+    upload: async (filePath, host) => {
+      uploads.push({ name: path.basename(filePath), host, png: fs.readFileSync(filePath).subarray(1, 4).toString() });
+      return { ok: true, host, displayUrl: `https://img.test/${uploads.length}.png`, viewerUrl: '', rawUrl: '', error: '' };
+    },
+    ...options
+  });
+  return { outputDir, video, uploads, screenshots, dir: path.join(outputDir, 'Film.2020') };
+}
+
+test('screenshot: serie completa su un host finto', { skip }, async (t) => {
+  const progress = [];
+  const { screenshots, uploads, video, dir, outputDir } = setup(t, { onProgress: (data) => progress.push(data) });
+  const job = await screenshots.parseGenerate({
+    videoPath: video, screensOutputDir: dir, screensJobTitle: 'Film.2020', primaryHost: 'imgbb', count: 3, requestId: 'r1'
+  });
+  const result = await screenshots.generate(job);
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.images.length, 3);
+  assert.deepEqual(uploads.map((item) => [item.host, item.png]), Array(3).fill(['imgbb', 'PNG']));
+  assert.equal(tree(outputDir).filter((name) => name.endsWith('.png')).length, 3);
+  assert.match(fs.readFileSync(path.join(dir, 'image_urls.txt'), 'utf8'), /\[3\] https:\/\/img\.test\/3\.png/);
+  assert.deepEqual({ ...progress.at(-1) }, { requestId: 'r1', progress: 1, stage: 'done', current: 3, total: 3 });
+});
+
+test('screenshot: analisi, anteprima e cattura manuale', { skip }, async (t) => {
+  const { screenshots, uploads, video, dir } = setup(t);
+  const probe = await screenshots.probe({ videoPath: video });
+  assert.ok(Math.abs(probe.duration - 20) < 0.5);
+  assert.equal(probe.isHdr, false);
+  const preview = await screenshots.preview({ videoPath: video, timeSec: 5, previewWidth: 200 });
+  assert.match(preview.dataUrl, /^data:image\/jpeg;base64,\/9j\//);
+  assert.equal(uploads.length, 0, "l'anteprima non carica nulla");
+  const shot = await screenshots.capture({ videoPath: video, timeSec: 5, primaryHost: 'ptscreens', screensOutputDir: dir, screensJobTitle: 'Film' });
+  assert.equal(shot.image.host, 'ptscreens');
+  assert.ok(fs.existsSync(shot.image.filePath));
+  await assert.rejects(screenshots.preview({ videoPath: video, timeSec: 500 }), /Nessun fotogramma/);
+});
+
+test('screenshot: se la conversione HDR fallisce salva comunque il fotogramma', { skip }, async (t) => {
+  const { screenshots, video } = setup(t);
+  const calls = [];
+  const { runTool } = require('../server/services/process');
+  const failing = createScreenshots({
+    resolveVideo: async (input) => input,
+    tools,
+    run: async (command, args, options) => {
+      calls.push(args.join(' '));
+      return args.join(' ').includes('tonemap') ? { code: 1, stdout: Buffer.alloc(0), stderr: 'tonemap rotto' } : runTool(command, args, options);
+    }
+  });
+  assert.equal((await failing.preview({ videoPath: video, timeSec: 1, tonemap: true })).ok, true);
+  assert.equal(calls.length, 2);
+  assert.equal((await screenshots.preview({ videoPath: video, timeSec: 1 })).ok, true);
+});
+
+test('screenshot: percorsi e host imposti dal browser vengono rifiutati', { skip }, async (t) => {
+  const { screenshots, video, dir, outputDir } = setup(t);
+  const base = { videoPath: video, screensOutputDir: dir, primaryHost: 'imgbb' };
+  await assert.rejects(screenshots.parseGenerate({ ...base, screensOutputDir: path.dirname(outputDir) }), { status: 403 });
+  await assert.rejects(screenshots.parseGenerate({ ...base, primaryHost: 'https://altrove.test' }), { status: 400 });
+  await assert.rejects(screenshots.parseReupload({ host: 'imgbb', images: [{ filePath: video }] }), { status: 403 });
+});
+
+test('host immagini: formato delle richieste e chiave assente dagli errori', async (t) => {
+  const file = path.join(tempDir(t), 'a.png');
+  fs.writeFileSync(file, 'finta');
+  let status = 200;
+  const calls = fakeNet(t, {
+    'api.imgbb.com': () =>
+      new Response(JSON.stringify({ success: status === 200, data: { url: 'https://i.test/raw.png', display_url: 'https://i.test/d.png', url_viewer: 'https://i.test/v' } }), { status })
+  });
+  const ok = await uploadImage(file, 'imgbb', () => 'segreta');
+  assert.equal(ok.ok, true, ok.error);
+  assert.equal(ok.viewerUrl, 'https://i.test/v');
+  assert.ok(calls[0].options.body instanceof FormData);
+  status = 400;
+  const failed = await uploadImage(file, 'imgbb', () => 'segreta');
+  assert.equal(failed.ok, false);
+  assert.ok(!failed.error.includes('segreta'));
+});
+
+test('cartelle di lavoro: solo un livello, nomi previsti e nessun symlink', async (t) => {
+  const outputDir = tempDir(t, 'jobs');
+  const outside = path.join(outputDir, '..', 'fuori');
+  write(outside, { 'image_data.json': 'segreto' });
+  const jobs = createJobs({ outputDir });
+  const inJob = (name) => path.join(outputDir, 'Film', name);
+  await jobs.write({ filePath: inJob('image_data.json'), content: '{"a":1}' });
+  assert.equal((await jobs.read({ filePath: inJob('image_data.json') })).content, '{"a":1}');
+  assert.deepEqual((await jobs.list({ dir: path.join(outputDir, 'Film') })).files, ['image_data.json']);
+  assert.equal((await jobs.read({ filePath: inJob('DEBUG.txt') })).ok, false);
+
+  await assert.rejects(jobs.write({ filePath: inJob('script.sh'), content: 'x' }), { status: 403 });
+  await assert.rejects(jobs.write({ filePath: path.join(outputDir, 'DEBUG.txt'), content: 'x' }), { status: 403 });
+  await assert.rejects(jobs.read({ filePath: `${outputDir}/Film/../../fuori/image_data.json` }), { status: 403 });
+  await assert.rejects(jobs.removeScreenshot({ filePath: inJob('image_data.json') }), { status: 403 });
+  fs.symlinkSync(outside, path.join(outputDir, 'Link'));
+  await assert.rejects(jobs.read({ filePath: path.join(outputDir, 'Link', 'image_data.json') }), { status: 403 });
+  fs.symlinkSync(path.join(outside, 'image_data.json'), inJob('MEDIAINFO.txt'));
+  await assert.rejects(jobs.write({ filePath: inJob('MEDIAINFO.txt'), content: 'x' }), { status: 403 });
+  assert.equal(fs.readFileSync(path.join(outside, 'image_data.json'), 'utf8'), 'segreto');
+});

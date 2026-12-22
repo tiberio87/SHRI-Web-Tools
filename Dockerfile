@@ -1,7 +1,25 @@
+# BDInfo si scarica in una fase separata. Esiste solo per amd64: altrove manca e
+# l'interfaccia lo segnala.
+FROM node:24-trixie-slim AS bdinfo
+ARG BDINFO_URL=https://github.com/Audionut/BDInfoCLI-ng/releases/latest/download/bdinfo-linux-x64.tar.gz
+RUN set -eu; \
+    mkdir -p /out/opt/bdinfo /out/usr/local/bin; \
+    if [ "$(dpkg --print-architecture)" = amd64 ]; then \
+        apt-get update; \
+        apt-get install -y --no-install-recommends ca-certificates curl; \
+        curl -fsSL --retry 3 "$BDINFO_URL" | tar -xz -C /out/opt/bdinfo; \
+        bin="$(find /out/opt/bdinfo -type f -name bdinfo | head -n 1)"; \
+        test -n "$bin"; \
+        chmod 755 "$bin"; \
+        printf '#!/bin/sh\nexport DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_BUNDLE_EXTRACT_BASE_DIR=/tmp/.net\nexec "%s" "$@"\n' "${bin#/out}" > /out/usr/local/bin/bdinfo; \
+        chmod 755 /out/usr/local/bin/bdinfo; \
+    fi
+
 FROM node:24-trixie-slim
 
+# mesa-vulkan-drivers serve alla conversione HDR con libplacebo, anche senza GPU.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends mkvtoolnix gosu tini \
+    && apt-get install -y --no-install-recommends ffmpeg mesa-vulkan-drivers mkvtoolnix gosu tini \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -9,6 +27,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
+COPY --from=bdinfo /out/ /
 COPY LICENSE ./
 COPY app ./app
 COPY assets ./assets
