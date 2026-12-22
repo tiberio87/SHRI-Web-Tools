@@ -1,12 +1,10 @@
-# SHRI-Tools
+# SHRI-Web-Tools
 
-[![Build & Push Docker Image](https://github.com/tiberio87/SHRI-Tools/actions/workflows/docker.yml/badge.svg?branch=main)](https://github.com/tiberio87/SHRI-Tools/actions/workflows/docker.yml) [![Build & Release](https://github.com/tiberio87/SHRI-Tools/actions/workflows/release.yml/badge.svg)](https://github.com/tiberio87/SHRI-Tools/actions/workflows/release.yml)
-
-[![Node.js](https://img.shields.io/badge/node-22%2B-5FA04E?logo=node.js&logoColor=white)](https://nodejs.org/downloads) [![Docker Image](https://img.shields.io/badge/docker-ghcr.io%2Ftiberio87%2Fshri--tools-2496ED?logo=docker&logoColor=white)](https://github.com/tiberio87/SHRI-Tools/pkgs/container/shri-tools) [![Release](https://img.shields.io/github/v/release/tiberio87/SHRI-Tools?display_name=tag&logo=github)](https://github.com/tiberio87/SHRI-Tools/releases) [![License: SHRITPL v1.0](https://img.shields.io/badge/License-SHRITPL%20v1.0-blue.svg)](LICENSE)
+[![Test e immagine Docker](https://github.com/tiberio87/SHRI-Web-Tools/actions/workflows/docker.yml/badge.svg)](https://github.com/tiberio87/SHRI-Web-Tools/actions/workflows/docker.yml) [![License: SHRITPL v1.0](https://img.shields.io/badge/License-SHRITPL%20v1.0-blue.svg)](LICENSE)
 
 Applicazione web self-hosted per preparare le release per **ShareIsland**: rinomina di file e cartelle secondo le rules, tag MKV e, nelle prossime fasi, descrizione BBCode e upload. Gira in Docker e si usa dal browser.
 
-> **Versione web in sviluppo (6.0.0-alpha).** L'ultima versione desktop resta nella pagina [Releases](../../releases/latest).
+> **Versione web in sviluppo (6.0.0-alpha).** La versione desktop resta in [SHRI-Tools](https://github.com/tiberio87/SHRI-Tools), di cui questo progetto è una versione modificata.
 
 | Fase | Funzioni | Stato |
 |---|---|---|
@@ -19,8 +17,8 @@ Applicazione web self-hosted per preparare le release per **ShareIsland**: rinom
 ## Avvio con Docker
 
 ```bash
-git clone https://github.com/tiberio87/SHRI-Tools.git
-cd SHRI-Tools
+git clone https://github.com/tiberio87/SHRI-Web-Tools.git
+cd SHRI-Web-Tools
 cp docker-compose.override.yml.example docker-compose.override.yml
 ```
 
@@ -39,7 +37,7 @@ cp docker-compose.override.yml.example docker-compose.override.yml
 
 4. Apri `http://localhost:8080`. Il nome utente predefinito è `admin`.
 
-L'immagine `ghcr.io/tiberio87/shri-tools:latest` contiene ancora la versione Electron: per ora la versione web si costruisce in locale.
+Non c'è ancora un'immagine già pronta: `--build` la costruisce in locale.
 
 ### Variabili
 
@@ -255,5 +253,5 @@ Per gli screenshot, il log riporta in dettaglio: durata video, framerate, calcol
 
 ## Ringraziamenti
 
-Questo progetto e` un fork di **[SHRI-Tools](https://github.com/exus85/SHRI-Tools)** creato da [@exus85](https://github.com/exus85).
+SHRI-Web-Tools deriva da [SHRI-Tools di @tiberio87](https://github.com/tiberio87/SHRI-Tools), a sua volta fork di **[SHRI-Tools](https://github.com/exus85/SHRI-Tools)** creato da [@exus85](https://github.com/exus85).
 Grazie per aver sviluppato e condiviso il progetto originale su cui si basa tutto il lavoro qui presente.

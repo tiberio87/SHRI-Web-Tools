@@ -1,88 +1,56 @@
-name: Build & Push Docker Image
+name: Test e immagine Docker
 
+# Ogni push esegue i test e prova la build. L'immagine si pubblica solo con un
+# tag vX.Y.Z uguale alla versione di package.json.
 on:
   push:
-    branches:
-      - main
+    branches: [master]
+    tags: ['v*.*.*']
   pull_request:
-    branches:
-      - main
 
-  workflow_call:
-    inputs:
-      release_tag:
-        description: Existing Git release tag (vX.Y.Z)
-        required: true
-        type: string
-  workflow_dispatch:
-    inputs:
-      release_tag:
-        description: Existing Git release tag to backfill (vX.Y.Z)
-        required: true
-        type: string
+permissions:
+  contents: read
 
 jobs:
-  build-and-push:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg mkvtoolnix
+      - run: npm ci
+      - run: npm test
+
+  image:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.release_tag != '' && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
-
-      - name: Verify release source
-        id: source
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: |
-          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          if [[ -z "$RELEASE_TAG" ]]; then
-            exit 0
-          fi
-          version="$(node -p "require('./package.json').version")"
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$RELEASE_TAG" != "v$version" ]]; then
-            echo "::error::Release tag does not match package.json ($version)."
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "minor=${version%.*}" >> "$GITHUB_OUTPUT"
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+      - uses: actions/checkout@v4
+      - name: Il tag corrisponde alla versione
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.ref_type == 'tag'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract metadata (tags, labels)
+      - uses: docker/metadata-action@v5
         id: meta
-        uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/tiberio87/shri-tools
-          flavor: |
-            latest=false
-          tags: |
-            type=raw,value=${{ steps.source.outputs.version || 'unused' }},enable=${{ inputs.release_tag != '' }}
-            type=raw,value=${{ steps.source.outputs.minor || 'unused' }},enable=${{ inputs.release_tag != '' && github.event_name != 'workflow_dispatch' }}
-            type=raw,value=latest,enable=${{ inputs.release_tag == '' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-            type=ref,event=pr
-          labels: |
-            org.opencontainers.image.revision=${{ steps.source.outputs.revision }}
-
-      - name: Build and push
-        uses: docker/build-push-action@v6
+          images: ghcr.io/tiberio87/shri-web-tools
+          tags: type=semver,pattern={{version}}
+      - uses: docker/build-push-action@v6
         with:
           context: .
-          push: ${{ github.event_name != 'pull_request' }}
+          push: ${{ github.ref_type == 'tag' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

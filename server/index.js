@@ -17,7 +17,7 @@ const server = app.listen(config.port, config.host, (error) => {
     console.error(`Avvio non riuscito: ${error.message}`);
     process.exit(1);
   }
-  console.log(`SHRI-Tools in ascolto sulla porta ${server.address().port}`);
+  console.log(`SHRI-Web-Tools in ascolto sulla porta ${server.address().port}`);
   console.log(`Cartelle disponibili: ${config.roots.join(', ')}`);
 });
 

@@ -3,7 +3,7 @@
 # Docker Compose lo fonde con docker-compose.yml. È ignorato da git.
 
 services:
-  shri-tools:
+  shri-web-tools:
     environment:
       # UID e GID proprietari dei media (comandi: id -u, id -g)
       - PUID=1000

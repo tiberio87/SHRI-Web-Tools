@@ -1,6 +1,7 @@
-# SHRI-Tools Web
+# SHRI-Web-Tools
 
-Trasformazione di SHRI-Tools da app Electron a web app self-hosted per Docker.
+Versione web self-hosted (Docker) di SHRI-Tools, nata dall'app Electron
+`tiberio87/SHRI-Tools`. Il lavoro sulla versione web si fa solo in questo repo.
 
 > **Stato: architettura approvata, Fase 1 completata.** La Fase 2 aspetta l'ok
 > del proprietario. Aggiornare questa riga e "Avanzamento" a ogni fase.
@@ -47,8 +48,7 @@ tests/
   `app/web.css`): a fine fase togliere gli attributi, non riscrivere il markup.
 - `main.js` non è più eseguibile: contiene solo gli handler ancora da migrare e
   si svuota man mano: gli handler vengono *spostati* in
-  `server/services/`, non duplicati. `main` resta sulla versione Electron fino
-  al merge finale; `main.js` sparisce a fine Fase 3.
+  `server/services/`, non duplicati. `main.js` sparisce a fine Fase 3.
 - Le risposte mantengono la forma attuale (`{ ok, error, ... }`), così i moduli
   in `app/renderer/` cambiano il meno possibile.
 
@@ -105,10 +105,12 @@ tests/
 
 - `.gitignore` ignora tutto tranne una whitelist: ogni nuova cartella o file in
   radice va aggiunto lì, altrimenti non viene committato.
-- Un push su `main` pubblica `ghcr.io/tiberio87/shri-tools:latest`: unire la
-  versione web in `main` la distribuisce a tutti.
-- `release.yml` compila ancora l'`.exe` Electron (`npm run dist`, che non esiste
-  più): va deciso cosa farne prima di unire in `main`.
+- Ramo principale: `master`. Un push esegue test e build; l'immagine
+  `ghcr.io/tiberio87/shri-web-tools` si pubblica solo con un tag `vX.Y.Z`.
+- `app/scene-detect.js` ("ported from a Python SceneManager") e
+  `app/screenshot-times.js` hanno origine incerta: il proprietario ha deciso di
+  usarli così come sono per ora e di valutarli più avanti. Non riscriverli senza
+  chiedere.
 - Regole di naming ufficiali: `docs/RULES.txt`. `docs/DEVELOPMENT.md` descrive
   l'app Electron ed è in parte superato (cita `ua-mode.js`, che non esiste).
 - Interfaccia, messaggi e documentazione in italiano.

@@ -1,10 +1,9 @@
 services:
-  shri-tools:
-    # L'immagine "latest" su ghcr.io è ancora la versione Electron:
-    # fino al rilascio della versione web l'immagine si costruisce da qui.
+  shri-web-tools:
+    # Nessuna immagine è ancora pubblicata: si costruisce da qui.
     build: .
-    image: shri-tools:web
-    container_name: shri-tools
+    image: shri-web-tools
+    container_name: shri-web-tools
     ports:
       - "8080:8080"
     volumes:
