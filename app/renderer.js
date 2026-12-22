@@ -40,6 +40,8 @@ import { createSceneManager } from './renderer/scene-manager.js';
 import { createTrackerAnalysis } from './renderer/tracker-analysis.js';
 import { createDupeCheckTools } from './renderer/dupe-check.js';
 import { createMkvTagger } from './renderer/mkv-tagger.js';
+import { initNavigation } from './renderer/navigation.js';
+import { createUploadOptions } from './renderer/upload-options.js';
 
 // ===== Module state & runtime flags =====
 let currentTorrentRequestId = null;
@@ -779,7 +781,7 @@ async function updateAppVersionLabel() {
   }
   const version = await window.api.getAppVersion();
   if (version) {
-    ui.appVersion.textContent = `(v. ${version})`;
+    ui.appVersion.textContent = `v${version}`;
   }
 }
 
@@ -880,7 +882,7 @@ function prepareTorrentStep() {
 
 function openTorrentModal() {
   if (!state.targetPath) {
-    setHint(ui.renameHint, 'Seleziona un file o una cartella.');
+    showToast('Scegli prima un file o una cartella.', 'warning');
     return;
   }
   openUploadWizard(1);
@@ -2215,7 +2217,9 @@ async function loadPath(targetPath) {
 }
 
 // ===== Upload wizard integration =====
+const uploadOptions = createUploadOptions({ loadSettings, saveSettings, showToast });
 const uploadKit = createUploadKit({
+  uploadOptions,
   buildMediaInfoShort: metadataTools.buildMediaInfoShort,
   computeBaseName: renameTools.computeBaseName,
   getAudioOverrides: renameTools.getAudioOverrides,
@@ -2246,6 +2250,7 @@ const uploadHistory = createUploadHistory({
   logDebug
 });
 uploadHistory.init();
+initNavigation({ onOpen: { storico: uploadHistory.open } });
 
 
 // ===== Scene detection (srrdb + predb) =====

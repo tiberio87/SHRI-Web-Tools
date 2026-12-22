@@ -234,23 +234,10 @@ export function createUploadHistory(deps) {
     selectedId = firstVisible?.id || null;
     renderList();
     renderDetail(entries.find((e) => e.id === selectedId) || null);
-    ui.uploadHistoryModal?.classList.remove('hidden');
-  }
-
-  function close() {
-    ui.uploadHistoryModal?.classList.add('hidden');
   }
 
   function init() {
-    ui.openHistoryBtn?.addEventListener('click', () => { open(); });
-    ui.closeHistoryBtn?.addEventListener('click', close);
     ui.clearHistoryBtn?.addEventListener('click', () => { clearAll(); });
-    ui.uploadHistoryModal?.addEventListener('click', (event) => {
-      if (event.target.classList.contains('modal-backdrop')) {
-        close();
-      }
-    });
-
     ui.historyFilters?.addEventListener('click', (event) => {
       const btn = event.target.closest('.history-filter');
       const group = event.target.closest('.history-filter-group');

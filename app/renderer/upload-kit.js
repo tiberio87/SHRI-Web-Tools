@@ -36,6 +36,7 @@ export function createUploadKit(deps) {
     getMissingRenameRequirements,
     getPathBaseName,
     loadSettings,
+    uploadOptions,
     metadataTools,
     logDebug,
     openWizardStep,
@@ -1766,7 +1767,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       return;
     }
     const summary = buildUploadSummaryData(form, settings);
-    const summaryHtml = buildUploadSummaryHtml(summary, settings);
+    const summaryHtml = buildUploadSummaryHtml(summary, uploadOptions.read());
     const confirmed = await openConfirmModal(
       summaryHtml,
       {
@@ -1805,6 +1806,16 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       form = { ...form, region: value };
     }
     const flagOverrides = readUploadConfirmFlags(settings);
+    // Le correzioni fatte nel riepilogo tornano nel pannello.
+    uploadOptions.apply({
+      unit3dAnonymous: flagOverrides.anonymous,
+      unit3dPersonalRelease: flagOverrides.personal,
+      unit3dModQueue: flagOverrides.modQueue,
+      unit3dInternal: flagOverrides.internal,
+      unit3dRefundable: flagOverrides.refundable,
+      unit3dFree: flagOverrides.free,
+      unit3dDoubleup: flagOverrides.doubleup
+    });
     if (ui.uploadToUnit3dBtn) {
       ui.uploadToUnit3dBtn.disabled = true;
     }
@@ -2323,7 +2334,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
 
   async function prepareUploadKitStep() {
     if (!state.targetPath) {
-      setHint(ui.renameHint, 'Seleziona un file o una cartella.');
+      showToast('Scegli prima un file o una cartella.', 'warning');
       return;
     }
     const settings = loadSettings();

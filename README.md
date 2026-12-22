@@ -64,6 +64,15 @@ Usando la stessa cartella `./data`, API key e password salvate con la cifratura 
 
 ---
 
+## Interfaccia
+
+- **A sinistra** le sezioni: Upload, Tag MKV, Storico; in basso Impostazioni, Tema, Esci.
+- **Accanto** i file del server, comuni a Upload e Tag MKV: il file scelto resta selezionato passando dall'una all'altra.
+- **Al centro** i controlli della sezione aperta.
+- **A destra**, in Upload, le opzioni: Anonimo, Personal release, Coda moderazione, Internal, Refundable, Double Upload, Free. Valgono finché non le cambi; **Salva come predefinite** le ripropone a ogni apertura. Restano modificabili anche nel riepilogo prima dell'upload.
+
+---
+
 ## Torrent e client
 
 - Il `.torrent` vale finché i file non cambiano. Se li rinomini o ne modifichi i tag dopo averlo creato, l'app chiede di rigenerarlo prima dell'upload.

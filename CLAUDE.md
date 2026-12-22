@@ -45,6 +45,10 @@ tests/
 
 - **Express 5** come unica nuova dipendenza runtime; crittografia con
   `node:crypto`; test con `node --test`. Nessun framework né bundler nel frontend.
+- Disposizione voluta dal proprietario: sezioni a sinistra, accanto i file, al
+  centro i controlli, a destra le opzioni di upload. Le viste sono nell'indirizzo
+  (`#upload`, `#mkv`, `#storico`); `data-in` nel markup dice in quali viste un
+  blocco è visibile.
 - Le risposte mantengono la forma attuale (`{ ok, error, ... }`), così i moduli
   in `app/renderer/` cambiano il meno possibile.
 
