@@ -1,0 +1,8 @@
+*
+!package.json
+!package-lock.json
+!LICENSE
+!entrypoint.sh
+!app
+!assets
+!server

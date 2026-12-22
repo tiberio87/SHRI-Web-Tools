@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SHRI - Tools</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="icon.png" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="web.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="title-block">
+        <h1>SHRI - Tools <span id="appVersion" class="app-version">(v. -)</span></h1>
+        <p>Toolkit automatizzato di rinomina e caricamento .torrent</p>
+      </div>
+      <div class="header-actions">
+        <div id="appHealth" data-phase="3" class="app-health" data-status="red" aria-label="Stato app">
+          <span class="app-health-dot" aria-hidden="true"></span>
+          <span class="app-health-label">Health Check</span>
+          <div id="appHealthTooltip" class="app-health-tooltip"></div>
+        </div>
+        <button id="openHistoryBtn" data-phase="3" class="secondary">Storico</button>
+        <button id="openSettingsBtn" class="secondary">Impostazioni</button>
+        <button id="logoutBtn" class="secondary" type="button">Esci</button>
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Attiva tema chiaro">
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20 14.5A7.5 7.5 0 1 1 9.5 4a6.5 6.5 0 1 0 10.5 10.5z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="updateBanner" class="update-banner hidden">
+      <span id="updateBannerText" class="update-banner-text"></span>
+      <button id="updateBannerDownload" class="update-banner-btn" type="button">Scarica</button>
+      <button id="updateBannerDismiss" class="update-banner-dismiss" type="button" aria-label="Chiudi">✕</button>
+    </div>
+
+    <div class="content-grid">
+      <nav class="section file-browser" id="fileBrowser" aria-label="File sul server">
+        <div class="section-header">
+          <h2>File</h2>
+          <div class="section-actions">
+            <button id="browserUp" class="secondary small" type="button" aria-label="Cartella superiore" title="Cartella superiore">↑</button>
+            <button id="browserRefresh" class="secondary small" type="button" aria-label="Aggiorna elenco" title="Aggiorna elenco">↻</button>
+          </div>
+        </div>
+        <div id="browserPath" class="browser-path"></div>
+        <input id="browserFilter" type="search" placeholder="Filtra per nome" aria-label="Filtra per nome" />
+        <ul id="browserList" class="browser-list"></ul>
+      </nav>
+      <div class="left-stack">
+        <section class="section" id="sourceSection">
+          <div class="section-header">
+            <h2>Sorgente</h2>
+          </div>
+          <div id="selectedPath" class="path">Scegli un video o una cartella dal pannello File.</div>
+          <div class="scan-row">
+            <div id="scanHint" class="hint scan-hint">
+              <span id="scanHintLabel" class="scan-hint-label"></span>
+              <span id="scanHintValue" class="scan-hint-value"></span>
+            </div>
+            <button id="resetSourceBtn" class="secondary small">Reset</button>
+          </div>
+        </section>
+
+        <section class="section rename-section">
+          <div class="section-header">
+            <h2>MediaInfo &amp; Dettagli</h2>
+            <div class="section-actions">
+              <div id="mediaInfoBadge" class="status status-slot hidden">Apri MediaInfo</div>
+            </div>
+          </div>
+          <div class="row format-row" id="formatRow">
+            <div class="field manual-field">
+              <label for="formatSelect">Formato</label>
+              <div class="dropdown down" id="formatDropdown">
+                <button id="formatSelectBtn" class="dropdown-trigger" type="button">Seleziona formato</button>
+                <div class="dropdown-menu" id="formatDropdownMenu">
+                  <button class="dropdown-item" type="button" data-value="WEB-DL">WEB-DL</button>
+                  <button class="dropdown-item" type="button" data-value="WEBRip">WEBRip</button>
+                  <button class="dropdown-item" type="button" data-value="Encode">Encode</button>
+                  <button class="dropdown-item" type="button" data-value="Remux">Remux</button>
+                  <button class="dropdown-item" type="button" data-value="Full Disc">Full Disc</button>
+                </div>
+                <input id="formatSelect" type="hidden" value="" />
+              </div>
+            </div>
+            <div class="field manual-field" id="sourceGroup">
+              <label for="sourceInput">Sorgente</label>
+              <div class="dropdown down" id="sourceDropdown">
+                <button id="sourceInputBtn" class="dropdown-trigger" type="button">Seleziona sorgente</button>
+                <div class="dropdown-menu" id="sourceDropdownMenu">
+                  <button class="dropdown-item" type="button" data-value="">Seleziona sorgente</button>
+                  <button class="dropdown-item" type="button" data-value="BluRay">BluRay</button>
+                  <button class="dropdown-item" type="button" data-value="UHD BluRay">UHD BluRay</button>
+                  <button class="dropdown-item" type="button" data-value="DVD5">DVD5</button>
+                  <button class="dropdown-item" type="button" data-value="DVD9">DVD9</button>
+                  <button class="dropdown-item" type="button" data-value="HDTV">HDTV (obsoleta)</button>
+                </div>
+                <input id="sourceInput" type="hidden" value="" />
+              </div>
+            </div>
+            <div class="field manual-field" id="serviceGroup">
+              <label for="serviceInput">Servizio</label>
+              <div class="dropdown down" id="serviceDropdown">
+                <button id="serviceInputBtn" class="dropdown-trigger" type="button">Seleziona servizio</button>
+                <div class="dropdown-menu" id="serviceDropdownMenu"></div>
+                <input id="serviceInput" type="hidden" value="" />
+              </div>
+            </div>
+            <div class="field manual-field">
+              <label for="editionInput">Edizione</label>
+              <input id="editionInput" type="text" placeholder="IMAX / Extended" />
+            </div>
+            <div class="field manual-field" id="regionWrapper">
+              <label for="regionInput">Regione</label>
+              <input id="regionInput" type="text" placeholder="EUR / USA / IT" />
+            </div>
+            <div class="field manual-field">
+              <label for="repackSelect">Repack</label>
+              <div class="dropdown down" id="repackDropdown">
+                <button id="repackSelectBtn" class="dropdown-trigger" type="button">Nessuno</button>
+                <div class="dropdown-menu">
+                  <button class="dropdown-item" type="button" data-value="">Nessuno</button>
+                  <button class="dropdown-item" type="button" data-value="REPACK">REPACK</button>
+                  <button class="dropdown-item" type="button" data-value="PROPER">PROPER</button>
+                  <button class="dropdown-item" type="button" data-value="RERIP">RERIP</button>
+                </div>
+                <input id="repackSelect" type="hidden" value="" />
+              </div>
+            </div>
+            <div class="field manual-field">
+              <label for="tagInput">Tag gruppo</label>
+              <div class="dropdown down" id="tagDropdown">
+                <button id="tagInputBtn" class="dropdown-trigger" type="button">Seleziona tag gruppo</button>
+                <div class="dropdown-menu" id="tagDropdownMenu"></div>
+                <input id="tagInput" type="hidden" value="" />
+              </div>
+            </div>
+          </div>
+          <div class="row format-suggest-row is-empty" id="formatSuggestRow">
+            <div id="formatSuggestText" class="hint"></div>
+            <button id="applyNameSuggestBtn" class="secondary small suggest-apply" type="button">
+              Reimposta automatico
+            </button>
+          </div>
+          <div class="row video-flags-row">
+            <div class="video-fields">
+              <div class="field">
+                <label for="resolutionInput">Risoluzione</label>
+                <div class="dropdown down" id="resolutionDropdown">
+                  <button id="resolutionSelectBtn" class="dropdown-trigger" type="button">Seleziona risoluzione</button>
+                  <div class="dropdown-menu" id="resolutionDropdownMenu">
+                    <button class="dropdown-item" type="button" data-value="">Seleziona risoluzione</button>
+                    <button class="dropdown-item" type="button" data-value="2160p">2160p</button>
+                    <button class="dropdown-item" type="button" data-value="1080p">1080p</button>
+                    <button class="dropdown-item" type="button" data-value="720p">720p</button>
+                    <button class="dropdown-item" type="button" data-value="576p">576p</button>
+                    <button class="dropdown-item" type="button" data-value="480p">480p</button>
+                  </div>
+                  <input id="resolutionInput" type="hidden" value="" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="videoCodecInput">Codec video</label>
+                <div class="dropdown down" id="videoCodecDropdown">
+                  <button id="videoCodecSelectBtn" class="dropdown-trigger" type="button">Seleziona codec</button>
+                  <div class="dropdown-menu" id="videoCodecDropdownMenu">
+                    <button class="dropdown-item" type="button" data-value="">Seleziona codec</button>
+                    <button class="dropdown-item" type="button" data-value="H.265">H.265</button>
+                    <button class="dropdown-item" type="button" data-value="x265">x265</button>
+                    <button class="dropdown-item" type="button" data-value="HEVC">HEVC</button>
+                    <button class="dropdown-item" type="button" data-value="H.264">H.264</button>
+                    <button class="dropdown-item" type="button" data-value="x264">x264</button>
+                    <button class="dropdown-item" type="button" data-value="AVC" data-conditional="avc-remux">AVC</button>
+                    <button class="dropdown-item" type="button" data-value="AV1">AV1</button>
+                  </div>
+                  <input id="videoCodecInput" type="hidden" value="" />
+                </div>
+              </div>
+            </div>
+            <div class="row flags-row">
+              <label class="checkbox"><input id="uhdCheckbox" type="checkbox" />UHD</label>
+              <label class="checkbox"><input id="hdrCheckbox" type="checkbox" />HDR</label>
+              <label class="checkbox"><input id="hdr10plusCheckbox" type="checkbox" />HDR10+</label>
+              <label class="checkbox"><input id="dvCheckbox" type="checkbox" />DV</label>
+              <label class="checkbox" id="threeDWrapper"><input id="threeDCheckbox" type="checkbox" />3D</label>
+              <label class="checkbox"><input id="hybridCheckbox" type="checkbox" />Hybrid</label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="originalLanguageInput">Lingua originale</label>
+              <input id="originalLanguageInput" type="text" placeholder="ENG / ITA / FRA" />
+            </div>
+            <div class="field">
+              <label for="languageTagInput">Tag lingua</label>
+              <input id="languageTagInput" type="text" placeholder="ITA - ENG" />
+            </div>
+            <div class="field">
+              <label for="audioCodecInput">Codec audio</label>
+              <div class="dropdown down" id="audioCodecDropdown">
+                <button id="audioCodecSelectBtn" class="dropdown-trigger" type="button">Seleziona codec</button>
+                <div class="dropdown-menu" id="audioCodecDropdownMenu">
+                  <button class="dropdown-item" type="button" data-value="">Seleziona codec</button>
+                  <button class="dropdown-item" type="button" data-value="DD+">DD+</button>
+                  <button class="dropdown-item" type="button" data-value="DD">DD</button>
+                  <button class="dropdown-item" type="button" data-value="DTS">DTS</button>
+                  <button class="dropdown-item" type="button" data-value="DTS-HD MA">DTS-HD MA</button>
+                  <button class="dropdown-item" type="button" data-value="TrueHD">TrueHD</button>
+                  <button class="dropdown-item" type="button" data-value="AAC">AAC</button>
+                  <button class="dropdown-item" type="button" data-value="FLAC">FLAC</button>
+                  <button class="dropdown-item" type="button" data-value="AC3">AC3</button>
+                  <button class="dropdown-item" type="button" data-value="EAC3">EAC3</button>
+                </div>
+                <input id="audioCodecInput" type="hidden" value="" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="audioChannelsInput">Canali</label>
+              <div class="dropdown down" id="audioChannelsDropdown">
+                <button id="audioChannelsSelectBtn" class="dropdown-trigger" type="button">Seleziona canali</button>
+                <div class="dropdown-menu" id="audioChannelsDropdownMenu">
+                  <button class="dropdown-item" type="button" data-value="">Seleziona canali</button>
+                  <button class="dropdown-item" type="button" data-value="7.1">7.1</button>
+                  <button class="dropdown-item" type="button" data-value="5.1">5.1</button>
+                  <button class="dropdown-item" type="button" data-value="2.0">2.0</button>
+                  <button class="dropdown-item" type="button" data-value="1.0">1.0</button>
+                </div>
+                <input id="audioChannelsInput" type="hidden" value="" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="audioMetaInput">Meta</label>
+              <input id="audioMetaInput" type="text" placeholder="Atmos / Auro3D" />
+            </div>
+          </div>
+          <div id="audioLangHint" class="hint">Lingue audio rilevate: -</div>
+        </section>
+
+        <section class="section">
+          <div class="section-header">
+            <h2>Metadata</h2>
+            <div class="section-actions">
+              <label class="checkbox inline" data-phase="2">
+                <input id="autoDetectToggle" type="checkbox" checked />Auto-detect
+              </label>
+              <button id="autoDetectBtn" data-phase="2" class="secondary">Rileva</button>
+            </div>
+          </div>
+          <div class="row metadata-row">
+            <div class="field">
+              <label for="imdbInput">IMDb ID (fallback)</label>
+              <input id="imdbInput" type="text" placeholder="tt1234567" />
+            </div>
+            <div class="field">
+              <label for="tvdbInput">TVDB ID (fallback)</label>
+              <input id="tvdbInput" type="text" placeholder="12345" />
+            </div>
+            <div class="field">
+              <label for="malInput">MAL ID (fallback)</label>
+              <input id="malInput" type="text" placeholder="12345" />
+            </div>
+            <div class="field manual-field">
+              <label for="typeSelect">Tipo</label>
+              <div class="inline-field-row">
+                <select id="typeSelect">
+                  <option value="movie">Film</option>
+                  <option value="tv-season">Serie TV (Stagione)</option>
+                  <option value="tv-episode">Serie TV (Episodio)</option>
+                  <option value="anime-season">Anime (Stagione)</option>
+                  <option value="anime-episode">Anime (Episodio)</option>
+                </select>
+                <div id="multiEpisodeToggleWrap" class="inline-toggle hidden">
+                  <label class="checkbox inline compact">
+                    <input id="multiEpisodeToggle" type="checkbox" />
+                    <span>Multi-episode files</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="titleInput">Titolo</label>
+              <input id="titleInput" type="text" placeholder="Titolo ufficiale" />
+            </div>
+            <div class="field">
+              <label for="yearInput">Anno</label>
+              <input id="yearInput" type="text" placeholder="2024" />
+            </div>
+            <div class="field checkbox-field">
+              <label>&nbsp;</label>
+              <label class="checkbox">
+                <input id="includeYear" type="checkbox" checked />
+                Includi anno
+              </label>
+            </div>
+          </div>
+          <div id="seasonEpisodeGroup" class="row">
+            <div class="field">
+              <label for="seasonInput">Stagione</label>
+              <input id="seasonInput" type="number" min="1" placeholder="1" />
+            </div>
+            <div class="field">
+              <label for="episodeInput">Episodio</label>
+              <input id="episodeInput" type="number" min="1" placeholder="1" />
+            </div>
+          </div>
+          <div id="episodeTitleGroup" class="row">
+            <div class="field">
+              <label for="episodeTitleInput">Titolo episodio</label>
+              <input id="episodeTitleInput" type="text" placeholder="Titolo episodio" />
+            </div>
+            <div class="field manual-field">
+              <label for="partInput">Parte</label>
+              <input id="partInput" type="text" placeholder="Part 1" />
+            </div>
+          </div>
+          <div class="fetch-line">
+            <div id="fetchBadge" class="badge hidden"></div>
+            <div id="fetchStatus" data-phase="2" class="hint"></div>
+          </div>
+        </section>
+
+        <section class="section" id="mkvTagsSection">
+          <div class="section-header">
+            <h2>MKV Tags</h2>
+            <div class="section-actions">
+              <button id="clearMkvTagsBtn" class="secondary small" type="button">Pulisci Tag</button>
+              <button id="loadMkvTracksBtn" class="secondary small" type="button">Carica tracce</button>
+              <button id="cancelMkvTagsBtn" class="secondary small hidden" type="button">Interrompi</button>
+              <button id="applyMkvTagsBtn" class="primary small" type="button">Applica Tag MKV</button>
+            </div>
+          </div>
+          <div class="row mkv-tags-row">
+            <div class="field">
+              <label for="mkvTagsMkvTitle">Titolo MKV</label>
+              <input id="mkvTagsMkvTitle" type="text" placeholder="Titolo del file MKV" />
+            </div>
+            <div class="field">
+              <label for="mkvTagsImdb">IMDb ID</label>
+              <input id="mkvTagsImdb" type="text" placeholder="tt1234567" />
+            </div>
+            <div class="field">
+              <label for="mkvTagsTmdb">TMDB</label>
+              <input id="mkvTagsTmdb" type="text" placeholder="movie/12345 o tv/12345" />
+            </div>
+            <div class="field">
+              <label for="mkvTagsTvdb">TVDB ID</label>
+              <input id="mkvTagsTvdb" type="text" placeholder="12345" />
+            </div>
+            <div class="field">
+              <label for="mkvTagsEncoder">Encoder</label>
+              <input id="mkvTagsEncoder" type="text" placeholder="SHRI" />
+            </div>
+          </div>
+          <div class="hint">Il titolo accetta <code>{episodio}</code> (S01E02) e <code>{nome}</code> (nome del file): l’anteprima è nell’elenco dei file.</div>
+          <div class="mkv-tracks-wrapper">
+            <table class="mkv-tracks-table">
+              <thead>
+                <tr>
+                  <th>N.</th>
+                  <th>Tipo</th>
+                  <th>Codec</th>
+                  <th>Lingua</th>
+                  <th>Titolo traccia</th>
+                  <th>Source</th>
+                </tr>
+              </thead>
+              <tbody id="mkvTagsTracksBody">
+                <tr><td colspan="6" class="mkv-tracks-empty">Carica le tracce per iniziare.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="mkvFilesWrapper" class="mkv-tracks-wrapper mkv-files-wrapper hidden">
+            <table class="mkv-tracks-table">
+              <thead>
+                <tr>
+                  <th><span class="visually-hidden">Includi</span></th>
+                  <th>File</th>
+                  <th>Titolo attuale</th>
+                  <th>Nuovo titolo</th>
+                  <th>Stato</th>
+                </tr>
+              </thead>
+              <tbody id="mkvFilesBody"></tbody>
+            </table>
+          </div>
+          <div id="mkvTagsLog" class="mkv-log hidden" role="status"></div>
+        </section>
+
+        <section class="section" id="trackerBbcodeSection" data-phase="3">
+          <div class="section-header">
+            <h2>Analisi e Modifica Torrent</h2>
+          </div>
+          <div class="tracker-url-row">
+            <input id="trackerUrlInput" type="text" placeholder="https://tracker.tld/torrents/123" />
+            <button id="trackerAnalyzeBtn" class="primary" type="button">Analizza</button>
+          </div>
+          <div class="hint">Incolla il link del torrent e premi Analizza per recuperare metadati e generare il BBCode.</div>
+          <div class="action-row">
+            <button id="bbcodePreviewBtn" class="secondary" type="button">Anteprima BBCode</button>
+            <button id="bbcodeDirectCopyBtn" class="secondary" type="button">Copia BBCode</button>
+          </div>
+        </section>
+      </div>
+
+      <aside class="right-stack">
+        <section class="section">
+          <div class="section-header">
+            <h2>Rinomina</h2>
+            <div class="section-actions">
+              <div id="renameBadge" class="status status-slot hidden"></div>
+            </div>
+          </div>
+          <div class="row">
+            <label class="checkbox"><input id="renameFileCheckbox" type="checkbox" checked />Rinomina file</label>
+            <label class="checkbox"><input id="renameFolderCheckbox" type="checkbox" checked />Rinomina cartella</label>
+          </div>
+          <div class="action-row">
+            <button id="applyRenameBtn" class="primary">Applica rinomina</button>
+            <button id="reopenLastUploadBtn" data-phase="3" class="secondary small hidden push-right" type="button">Riapri ultimo upload</button>
+            <button id="openUploadWizardBtn" data-phase="3" class="success torrent-button" type="button">Upload Wizard</button>
+          </div>
+          <div id="renameHint" class="hint"></div>
+        </section>
+
+        <section class="section">
+          <div class="section-header">
+            <h2>Titolo Upload</h2>
+          </div>
+          <div class="upload-title-line">
+            <input id="mainUploadTitleInput" class="preview" type="text" readonly value="-" />
+            <button
+              id="editMainUploadTitleBtn"
+              class="secondary small upload-title-edit"
+              type="button"
+              aria-label="Modifica titolo upload"
+              title="Modifica titolo"
+            ></button>
+            <button id="copyMainUploadTitleBtn" class="secondary small" type="button">Copia</button>
+          </div>
+          <div id="mainUploadTitleHint" class="hint"></div>
+          <div id="sceneIndicator" class="scene-indicator hidden">
+            <span class="scene-badge">SCENE</span>
+            <span id="sceneNameText" class="scene-name"></span>
+            <button id="openSceneNfoBtn" class="secondary small hidden" type="button">Apri NFO</button>
+          </div>
+        </section>
+
+        <section class="section plan-section">
+          <h2>Piano di rinomina</h2>
+          <div id="renamePlanList" class="plan-list"></div>
+          <div id="warningList" class="warning-list"></div>
+        </section>
+
+        <section class="section">
+          <h2>Rinomine recenti</h2>
+          <ul id="renameHistoryList" class="rename-history hint"></ul>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Impostazioni</h2>
+        <div class="modal-actions">
+          <button id="saveSettingsBtn" class="primary small">Salva impostazioni</button>
+          <button id="openAdvancedSettingsBtn" class="secondary small">Impostazioni avanzate</button>
+          <button id="closeSettingsBtn" class="secondary small">Chiudi</button>
+        </div>
+      </div>
+      <div class="settings-body">
+      <div class="settings-block" data-settings-scope="all">
+        <h3 class="settings-title">Generale</h3>
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="preferredLanguageSelect">Lingua preferita per i titoli da rinominare</label>
+            <select id="preferredLanguageSelect">
+              <option value="it-IT">Italiano</option>
+              <option value="en-US">Inglese</option>
+              <option value="">Originale</option>
+            </select>
+          </div>
+          <div class="field" data-phase="3">
+            <label for="settingsTorrentOutputInput">Cartella output job (torrent, screen, bbcode)</label>
+            <div class="input-with-action">
+              <input id="settingsTorrentOutputInput" type="text" placeholder="Seleziona cartella" />
+              <button id="browseTorrentOutputSettingsBtn" class="secondary small" type="button">Sfoglia</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="settings-block" data-settings-scope="all">
+        <h3 class="settings-title">Tracker &amp; Upload (Shareisland)</h3>
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="settingsAnnounceInput">PID announce (SHRI)</label>
+            <div class="input-with-action">
+              <input id="settingsAnnounceInput" type="password" placeholder="ILTUOPID" />
+              <button class="icon-button" type="button" data-target="settingsAnnounceInput" aria-label="Mostra announce URL">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
+                  <circle cx="12" cy="12" r="3.5"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="unit3dApiKeyInput">API Key</label>
+            <div class="input-with-icon">
+              <input id="unit3dApiKeyInput" type="password" placeholder="API key UNIT3D" />
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="unit3d" data-input="unit3dApiKeyInput" aria-label="Verifica chiave UNIT3D">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M5 12l4 4 10-10"></path>
+                </svg>
+              </button>
+              <button class="icon-button" type="button" data-target="unit3dApiKeyInput" aria-label="Mostra chiave UNIT3D">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
+                  <circle cx="12" cy="12" r="3.5"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="hint">Le chiavi restano sul server, cifrate: qui si vede solo se sono impostate. Serviranno per metadata (Fase 2) e upload (Fase 3).</div>
+        </div>
+      </div>
+      <div class="settings-block" data-settings-scope="all">
+        <h3 class="settings-title">Metadata API</h3>
+        <div class="row">
+          <div class="field">
+            <label for="omdbKeyInput">OMDb API Key</label>
+            <div class="input-with-icon">
+              <input id="omdbKeyInput" type="password" placeholder="Chiave OMDb" />
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="omdb" data-input="omdbKeyInput" aria-label="Verifica chiave OMDb">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M5 12l4 4 10-10"></path>
+                </svg>
+              </button>
+              <button class="icon-button" type="button" data-target="omdbKeyInput" aria-label="Mostra chiave OMDb">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
+                  <circle cx="12" cy="12" r="3.5"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="tmdbKeyInput">TMDb API Key</label>
+            <div class="input-with-icon">
+              <input id="tmdbKeyInput" type="password" placeholder="Chiave TMDb" />
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="tmdb" data-input="tmdbKeyInput" aria-label="Verifica chiave TMDb">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M5 12l4 4 10-10"></path>
+                </svg>
+              </button>
+              <button class="icon-button" type="button" data-target="tmdbKeyInput" aria-label="Mostra chiave TMDb">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
+                  <circle cx="12" cy="12" r="3.5"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="tvdbKeyInput">TVDB API Key</label>
+            <div class="input-with-icon">
+              <input id="tvdbKeyInput" type="password" placeholder="Chiave TVDB" />
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="tvdb" data-input="tvdbKeyInput" aria-label="Verifica chiave TVDB">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M5 12l4 4 10-10"></path>
+                </svg>
+              </button>
+              <button class="icon-button" type="button" data-target="tvdbKeyInput" aria-label="Mostra chiave TVDB">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
+                  <circle cx="12" cy="12" r="3.5"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="settings-block" data-settings-scope="all">
+        <h3 class="settings-title">Impostazioni di rinomina</h3>
+        <div class="row">
+          <label class="checkbox">
+            <input id="renameLangFoldersToggle" type="checkbox" checked />
+            Aggiungi tag lingua alle cartelle
+          </label>
+          <label class="checkbox">
+            <input id="renameLangFilesToggle" type="checkbox" checked />
+            Aggiungi tag lingua ai file
+          </label>
+        </div>
+        <div class="row">
+          <label class="checkbox">
+            <input id="renameOmitNoGroupToggle" type="checkbox" />
+            Ometti tag -NoGroup in file/cartelle
+          </label>
+        </div>
+      </div>
+      <div class="settings-block" data-phase="2" data-settings-scope="all">
+        <h3 class="settings-title">Screenshot & Image Host</h3>
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="screenshotsCountInput">Numero screenshot</label>
+            <input id="screenshotsCountInput" type="number" min="2" max="12" step="1" placeholder="6" />
+          </div>
+        </div>
+        <div class="row">
+          <label class="checkbox">
+            <input id="screenshotTonemapToggle" type="checkbox" checked />
+            Tonemapping screenshot HDR &rarr; SDR
+          </label>
+        </div>
+        <div class="row">
+          <label class="checkbox">
+            <input id="screenshotLibplaceboToggle" type="checkbox" />
+            Usa libplacebo per il tonemapping (colori corretti su Dolby Vision Profile 5, richiede GPU)
+          </label>
+        </div>
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="imageHostPrimarySelect">Host immagini preferito</label>
+            <select id="imageHostPrimarySelect">
+              <option value="imgbb">imgBB</option>
+              <option value="ptscreens">PTScreens</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="imageHostFallbackSelect">Host fallback</label>
+            <select id="imageHostFallbackSelect">
+              <option value="ptscreens">PTScreens</option>
+              <option value="imgbb">imgBB</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="imgbbKeyInput">imgBB API Key</label>
+            <div class="input-with-icon">
+              <input id="imgbbKeyInput" type="password" placeholder="Chiave imgBB" />
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="imgbb" data-input="imgbbKeyInput" aria-label="Verifica chiave imgBB">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M5 12l4 4 10-10"></path>
+                </svg>
+              </button>
+              <button class="icon-button" type="button" data-target="imgbbKeyInput" aria-label="Mostra chiave imgBB">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
+                  <circle cx="12" cy="12" r="3.5"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ptscreensKeyInput">PTScreens API Key</label>
+            <div class="input-with-icon">
+              <input id="ptscreensKeyInput" type="password" placeholder="Chiave PTScreens" />
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="ptscreens" data-input="ptscreensKeyInput" aria-label="Verifica chiave PTScreens">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M5 12l4 4 10-10"></path>
+                </svg>
+              </button>
+              <button class="icon-button" type="button" data-target="ptscreensKeyInput" aria-label="Mostra chiave PTScreens">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
+                  <circle cx="12" cy="12" r="3.5"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="settings-block" data-phase="3" data-settings-scope="all">
+        <h3 class="settings-title">Creazione torrent</h3>
+        <div class="row">
+          <div class="field">
+            <label for="settingsMkbrrWorkersInput">Workers mkbrr</label>
+            <input
+              id="settingsMkbrrWorkersInput"
+              type="number"
+              min="0"
+              step="1"
+              placeholder="1 (0=Auto)"
+            />
+          </div>
+        </div>
+      </div>
+      <div class="settings-block" data-phase="3" data-settings-scope="all">
+        <h3 class="settings-title">Client torrent</h3>
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="torrentClientSelect">Client</label>
+            <select id="torrentClientSelect">
+              <option value="qbit">qBittorrent</option>
+              <option value="transmission">Transmission</option>
+            </select>
+          </div>
+        </div>
+
+      <div id="qbitSettingsSection" class="client-section">
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="qbitHostInput">Host / IP</label>
+            <input id="qbitHostInput" type="text" placeholder="127.0.0.1" />
+          </div>
+          <div class="field">
+            <label for="qbitPortInput">Porta WebUI</label>
+            <input id="qbitPortInput" type="number" min="1" max="65535" placeholder="8080" />
+          </div>
+        </div>
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="qbitUsernameInput">Username</label>
+            <input id="qbitUsernameInput" type="text" placeholder="admin" />
+          </div>
+          <div class="field">
+            <label for="qbitPasswordInput">Password</label>
+            <div class="input-with-icon">
+              <input id="qbitPasswordInput" type="password" placeholder="Password" />
+              <button class="icon-button" type="button" data-target="qbitPasswordInput" aria-label="Mostra password qBittorrent">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
+                  <circle cx="12" cy="12" r="3.5"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="qbitSavePathInput">Save path (opzionale)</label>
+            <input id="qbitSavePathInput" type="text" placeholder="Es. D:\\Downloads" />
+          </div>
+          <div class="field">
+            <label for="qbitCategoriesInput">Categorie (una per riga, opzionale)</label>
+            <textarea id="qbitCategoriesInput" rows="3" placeholder="Es.&#10;Films&#10;Serie TV&#10;Anime"></textarea>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Mapping percorsi (locale &rarr; remoto)</label>
+            <div id="qbitPathMapList" class="path-map-list"></div>
+            <button id="qbitPathMapAddBtn" class="secondary small path-map-add" type="button">+ Aggiungi mapping</button>
+          </div>
+        </div>
+        <div class="row">
+          <div id="qbitMappingHint" class="hint">Usa il mapping solo se il client gira su un'altra macchina.</div>
+        </div>
+        <div class="row">
+          <label class="checkbox">
+            <input id="qbitHttpsToggle" type="checkbox" />
+            Usa HTTPS
+          </label>
+          <label class="checkbox">
+            <input id="qbitAllowSelfSignedToggle" type="checkbox" />
+            Consenti certificati HTTPS self-signed
+          </label>
+          <label class="checkbox">
+            <input id="qbitAutoStartToggle" type="checkbox" checked />
+            Avvia torrent automaticamente
+          </label>
+          <label class="checkbox">
+            <input id="qbitSkipCheckingToggle" type="checkbox" checked />
+            Salta il controllo hash (seed immediato)
+          </label>
+        </div>
+      </div>
+
+      <div id="transmissionSettingsSection" class="client-section hidden">
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="transmissionHostInput">Host / IP</label>
+            <input id="transmissionHostInput" type="text" placeholder="127.0.0.1" />
+          </div>
+          <div class="field">
+            <label for="transmissionPortInput">Porta RPC</label>
+            <input id="transmissionPortInput" type="number" min="1" max="65535" placeholder="9091" />
+          </div>
+        </div>
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="transmissionUsernameInput">Username (opzionale)</label>
+            <input id="transmissionUsernameInput" type="text" placeholder="admin" />
+          </div>
+          <div class="field">
+            <label for="transmissionPasswordInput">Password (opzionale)</label>
+            <div class="input-with-icon">
+              <input id="transmissionPasswordInput" type="password" placeholder="Password" />
+              <button class="icon-button" type="button" data-target="transmissionPasswordInput" aria-label="Mostra password Transmission">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
+                  <circle cx="12" cy="12" r="3.5"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="transmissionSavePathInput">Save path (opzionale)</label>
+            <input id="transmissionSavePathInput" type="text" placeholder="Es. /downloads" />
+          </div>
+        </div>
+        <div class="row">
+          <label class="checkbox">
+            <input id="transmissionHttpsToggle" type="checkbox" />
+            Usa HTTPS
+          </label>
+          <label class="checkbox">
+            <input id="transmissionAutoStartToggle" type="checkbox" checked />
+            Avvia torrent automaticamente
+          </label>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Mapping percorsi (locale &rarr; remoto)</label>
+            <div id="transmissionPathMapList" class="path-map-list"></div>
+            <button id="transmissionPathMapAddBtn" class="secondary small path-map-add" type="button">+ Aggiungi mapping</button>
+          </div>
+        </div>
+        <div class="row">
+          <div id="transmissionMappingHint" class="hint">Usa il mapping solo se il client gira su un'altra macchina.</div>
+        </div>
+      </div>
+      </div>
+      <div class="settings-footer">
+        <div class="settings-footer-left">
+          <button id="qbitTestBtn" data-phase="3" class="secondary small" type="button">Test connessione</button>
+          <button id="transmissionTestBtn" data-phase="3" class="secondary small hidden" type="button">Test connessione</button>
+          <div id="settingsHint" class="hint"></div>
+          <div id="qbitTestHint" class="hint"></div>
+          <div id="transmissionTestHint" class="hint hidden"></div>
+        </div>
+        <div class="settings-footer-right">
+          <button id="openRulesBtn" class="secondary small">Apri rules</button>
+          <button id="openDebugBtn" class="secondary small">Apri log</button>
+        </div>
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="advancedSettingsModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Impostazioni avanzate</h2>
+        <div class="modal-actions">
+          <button id="closeAdvancedSettingsBtn" class="secondary small">Chiudi</button>
+        </div>
+      </div>
+      <div class="advanced-settings-body" data-settings-scope="all">
+        <p class="hint">Usa questi override solo se l'istanza UNIT3D ha ID diversi da quelli di SHRI.</p>
+        <h3 class="settings-title">Rinomina</h3>
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="serviceListInput">Servizi personalizzati (uno per riga, es. Amazon=AMZN)</label>
+            <textarea id="serviceListInput" rows="3" placeholder="Es. Amazon=AMZN"></textarea>
+          </div>
+          <div class="field">
+            <label for="tagListInput">Aggiungi Tag gruppo (uno per riga)</label>
+            <textarea id="tagListInput" rows="3" placeholder="Es. iSlaNd"></textarea>
+            <div class="settings-checkbox settings-row">
+              <label class="checkbox">
+                <input id="autoTagDetectToggle" type="checkbox" checked />
+                Rilevazione autom. gruppi
+              </label>
+              <label class="checkbox">
+                <input id="autoNoGroupTagToggle" type="checkbox" checked />
+                Aggiunta autom. tag -NoGroup
+              </label>
+              <button id="openGroupDefaultsBtn" class="secondary small" type="button">Gruppi default</button>
+            </div>
+          </div>
+        </div>
+        <h3 class="settings-title">Override UNIT3D</h3>
+        <div class="row settings-grid">
+          <div class="field">
+            <label for="unit3dCategoryOverridesInput">Override Category ID UNIT3D (uno per riga, es. MOVIE=1)</label>
+            <textarea id="unit3dCategoryOverridesInput" rows="3" placeholder="Es. MOVIE=1"></textarea>
+          </div>
+          <div class="field">
+            <label for="unit3dTypeOverridesInput">Override Type ID UNIT3D (uno per riga, es. WEBDL=4)</label>
+            <textarea id="unit3dTypeOverridesInput" rows="3" placeholder="Es. WEBDL=4"></textarea>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="unit3dResolutionOverridesInput">Override Resolution ID UNIT3D (uno per riga, es. 2160p=2)</label>
+            <textarea id="unit3dResolutionOverridesInput" rows="3" placeholder="Es. 2160p=2"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bbcodeModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-wide">
+      <div class="modal-header">
+        <h3>BBCode generato</h3>
+        <div class="modal-actions">
+          <button id="bbcodeEditBtn" class="secondary small">Modifica</button>
+          <button id="bbcodeRenderPreviewBtn" class="secondary small">Anteprima</button>
+          <button id="bbcodeCopyBtn" class="primary small">Copia</button>
+          <button id="bbcodeCloseBtn" class="secondary small">Chiudi</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <textarea id="bbcodeTextarea" class="upload-desc-text" readonly></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div id="mediaInfoModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-wide">
+      <div class="modal-header">
+        <h2>MediaInfo</h2>
+        <button id="closeMediaInfoBtn" class="secondary">Chiudi</button>
+      </div>
+      <div id="mediaInfoPath" class="hint"></div>
+      <pre id="mediaInfoText" class="text-output">-</pre>
+    </div>
+  </div>
+
+  <div id="debugModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-wide">
+      <div class="modal-header">
+        <h2>Log debug</h2>
+        <div class="modal-actions">
+          <button id="clearDebugBtn" class="secondary">Pulisci</button>
+          <button id="closeDebugBtn" class="secondary">Chiudi</button>
+        </div>
+      </div>
+      <pre id="debugLogText" class="text-output">Nessun log.</pre>
+    </div>
+  </div>
+
+  <div id="rulesModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-wide">
+      <div class="modal-header">
+        <h2>Regole di rinomina</h2>
+        <button id="closeRulesBtn" class="secondary">Chiudi</button>
+      </div>
+      <div id="rulesContent" class="rules-content"></div>
+    </div>
+  </div>
+
+  <div id="groupDefaultsModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Gruppi default</h2>
+        <button id="closeGroupDefaultsBtn" class="secondary">Chiudi</button>
+      </div>
+      <div id="groupDefaultsHint" class="hint">
+        Questi gruppi servono solo per la rilevazione automatica. Nel menu a tendina compaiono
+        solo i tag che aggiungi nelle Impostazioni.
+        Seleziona i badge qui sotto per aggiungerli o rimuoverli dalla lista dei tuoi tag.
+      </div>
+      <div id="groupDefaultsList" class="group-list"></div>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="confirmTitle">Conferma</h2>
+      </div>
+      <div id="confirmMessage" class="confirm-text"></div>
+      <div class="confirm-actions">
+        <button id="confirmCancelBtn" class="secondary">Annulla</button>
+        <button id="confirmOkBtn" class="primary">Procedi</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="disambiguationModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content disambiguation-modal">
+      <div class="modal-header">
+        <h2>Titolo ambiguo — scegli il risultato corretto</h2>
+      </div>
+      <p class="disambiguation-intro">Sono stati trovati più titoli su TMDB. Seleziona quello corretto:</p>
+      <div id="disambiguationList" class="disambiguation-list"></div>
+      <div class="confirm-actions">
+        <button id="disambiguationCancelBtn" class="secondary">Usa il primo trovato</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="choiceModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="choiceModalTitle"></h2>
+      </div>
+      <div id="choiceMessage" class="confirm-text"></div>
+      <div id="choiceButtons" class="choice-buttons"></div>
+      <div class="confirm-actions">
+        <button id="choiceCancelBtn" class="secondary">Salta</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="postUploadModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Upload completato</h2>
+        <button id="closePostUploadBtn" class="secondary">Chiudi</button>
+      </div>
+        <div id="postUploadTorrentLink" class="post-upload-torrent-link hidden">
+          <a id="postUploadTorrentLinkAnchor" href="#" class="torrent-page-link">Apri pagina torrent sul tracker ↗</a>
+        </div>
+        <div class="post-upload-body">
+          <div class="hint">Scarica il .torrent ufficiale dal tracker oppure invialo al client.</div>
+          <div id="qbitCategoryRow" class="qbit-category-row hidden">
+            <label for="qbitCategorySelect">Categoria qBittorrent</label>
+            <select id="qbitCategorySelect"></select>
+          </div>
+          <div class="post-upload-actions">
+            <button id="downloadTrackerTorrentBtn" class="primary">Download tracker .torrent</button>
+            <button id="sendToClientBtn" class="success" type="button" disabled title="In arrivo">
+              Invia al client torrent
+            </button>
+          </div>
+          <div class="post-upload-secondary">
+            <button id="openTrackerOutputBtn" class="secondary" type="button">Apri cartella job</button>
+          </div>
+          <div id="postUploadHint" class="hint"></div>
+        </div>
+      </div>
+    </div>
+
+  <div id="uploadWizardModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-wide wizard-modal">
+      <div class="modal-header">
+        <h2>Upload Wizard</h2>
+        <div class="modal-actions">
+          <button id="closeUploadWizardBtn" class="secondary small">Chiudi</button>
+        </div>
+      </div>
+      <div id="uploadWizardSteps" class="wizard-steps">
+        <button class="wizard-step-btn active" type="button" data-step="0">Rules check</button>
+        <button class="wizard-step-btn" type="button" data-step="1">Genera .torrent</button>
+        <button class="wizard-step-btn" type="button" data-step="2">Revisione finale e Caricamento</button>
+      </div>
+      <div class="wizard-body">
+        <div id="uploadWizardTrack" class="wizard-track">
+          <section class="wizard-step" data-step="0">
+            <div class="wizard-rules-summary">
+              <div id="wizardRulesFolderBlock" class="wizard-rules-block hidden">
+                <div class="wizard-rules-path">
+                  <div id="wizardRulesFolderLabel" class="label">Cartella</div>
+                  <div id="wizardRulesFolderPath" class="preview">-</div>
+                </div>
+                <div id="wizardRulesFolderBadges" class="wizard-rules-badges"></div>
+                <div id="wizardRulesFolderHint" class="wizard-rules-hint hidden"></div>
+              </div>
+              <div id="wizardRulesFileBlock" class="wizard-rules-block">
+                <div class="wizard-rules-path">
+                  <div id="wizardRulesFileLabel" class="label">File</div>
+                  <div id="wizardRulesFilePath" class="preview">-</div>
+                </div>
+                <div id="wizardRulesFileBadges" class="wizard-rules-badges"></div>
+                <div id="wizardRulesFileHint" class="wizard-rules-hint hidden"></div>
+                <div id="wizardRulesFileNote" class="wizard-rules-note hidden"></div>
+              </div>
+              <div id="wizardDupeBlock" class="wizard-dupe-block hidden">
+                <div class="wizard-dupe-header">
+                  <div class="wizard-dupe-title">Verifica duplicati</div>
+                  <div id="wizardDupeStatus" class="wizard-dupe-status">-</div>
+                </div>
+                <div id="wizardDupeList" class="wizard-dupe-list"></div>
+                <div class="wizard-dupe-actions">
+                  <button id="wizardDupeMoreBtn" class="secondary small hidden" type="button">Mostra tutti</button>
+                </div>
+              </div>
+              <div class="wizard-rules-footer">
+                Questo step verifica la coerenza dei nomi con le rules in base ai dati rilevati e alle impostazioni
+                correnti. Sei comunque libero di procedere. Se devi correggere qualcosa rinomina i file nella
+                schermata principale e poi riapri il Wizard
+              </div>
+            </div>
+          </section>
+          <section class="wizard-step" data-step="1">
+            <h3>Genera .torrent</h3>
+            <div class="hint">Announce URL: usa il PID o l'URL completo nelle Impostazioni.</div>
+            <div class="row">
+              <div class="field">
+                <label for="torrentOutputInput">Cartella output job (torrent, screen, bbcode)</label>
+                <div class="input-with-action">
+                  <input id="torrentOutputInput" type="text" placeholder="Seleziona cartella" />
+                  <button id="browseTorrentOutputBtn" class="secondary small" type="button">Sfoglia</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="torrentNameInput">Nome file .torrent</label>
+                <input id="torrentNameInput" type="text" placeholder="Nome torrent" />
+              </div>
+            </div>
+            <div class="row">
+              <div class="field">
+                <label>Root name (reale)</label>
+                <div id="torrentRootName" class="preview">-</div>
+              </div>
+            </div>
+            <div class="progress-row hidden" id="torrentProgressRow">
+              <div class="progress-bar">
+                <div id="torrentProgressFill" class="progress-fill"></div>
+              </div>
+              <div id="torrentProgressText" class="progress-text">0%</div>
+            </div>
+            <div class="progress-stage hidden" id="torrentProgressStage">
+              <div class="spinner"></div>
+              <div class="progress-check" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 12l4 4 10-10"></path>
+                </svg>
+              </div>
+              <div id="torrentProgressStageText" class="progress-stage-text">Hashing...</div>
+            </div>
+            <pre id="torrentLog" class="torrent-log hidden"></pre>
+            <div class="confirm-actions">
+              <button id="generateTorrentBtn" class="primary">Genera .torrent</button>
+            </div>
+            <div id="torrentHint" class="hint"></div>
+            <div id="torrentGeneratorHint" class="hint hidden"></div>
+          </section>
+          <section class="wizard-step wizard-step-upload" data-step="2">
+            <div class="wizard-step-header">
+              <h3>Revisione finale e Caricamento</h3>
+              <div id="uploadIdsList" class="upload-ids">-</div>
+            </div>
+            <div class="wizard-step-body">
+              <div class="upload-kit-grid">
+                <section id="uploadMiSection" class="upload-section full collapsible collapsed">
+                  <div class="section-header">
+                    <div class="collapse-title">
+                      <h3>MediaInfo</h3>
+                    </div>
+                    <div class="section-actions">
+                      <button id="uploadMiShortBtn" class="tab-button" type="button">Short</button>
+                      <button id="uploadMiFullBtn" class="tab-button active" type="button">Full</button>
+                      <button id="copyUploadMiBtn" class="secondary small" type="button">Copia</button>
+                    </div>
+                  </div>
+                  <div class="collapsible-body">
+                    <pre id="uploadMiText" class="text-output text-output-compact">-</pre>
+                  </div>
+                </section>
+                <section id="uploadReleaseNotesSection" class="upload-section full">
+                  <div class="section-header">
+                    <h3>Release notes (opzionale)</h3>
+                  </div>
+                  <div class="field">
+                    <input id="uploadReleaseNotesInput" type="text" placeholder="Aggiungi note da inserire in release notes" />
+                  </div>
+                </section>
+                <section id="uploadEncodeExtrasSection" class="upload-section full hidden">
+                  <div class="section-header">
+                    <h3>Extra Encode (opzionale)</h3>
+                  </div>
+                  <div class="field">
+                    <label class="checkbox">
+                      <input id="uploadIncludeSourceToggle" type="checkbox" />
+                      Vuoi inserire la sorgente?
+                    </label>
+                    <input id="uploadSourceInput" type="text" placeholder="Es. Disclosure Day 2026 1080p EUR Blu-ray AVC TrueHD 7.1 Atmos-CYBER | (Thanks!)" />
+                  </div>
+                  <div class="field">
+                    <label class="checkbox">
+                      <input id="uploadIncludeComparisonToggle" type="checkbox" />
+                      Vuoi inserire la comparazione degli screen?
+                    </label>
+                    <input id="uploadComparisonInput" type="text" placeholder="URL comparazione, es. https://slow.pics/c/..." />
+                  </div>
+                  <div class="field">
+                    <label class="checkbox">
+                      <input id="uploadIncludeEncodeLogToggle" type="checkbox" />
+                      Vuoi inserire il log dell'encode?
+                    </label>
+                    <textarea id="uploadEncodeLogInput" rows="4" placeholder="Incolla il log x264/x265"></textarea>
+                  </div>
+                </section>
+                <section class="upload-section full">
+                  <div class="section-header">
+                    <h3>Screenshots</h3>
+                    <div class="section-actions">
+                      <button id="generateScreensBtn" class="primary small" type="button">Genera & Carica</button>
+                      <button id="manualCaptureBtn" class="secondary small" type="button">Cattura manuale</button>
+                      <button id="copyScreensBbcodeBtn" class="secondary small" type="button">Copia BBCode Screens</button>
+                    </div>
+                  </div>
+                  <div id="screensHint" class="hint"></div>
+                  <div id="screensProgressRow" class="progress-row screens-progress-row hidden">
+                    <div class="progress-bar">
+                      <div id="screensProgressFill" class="progress-fill"></div>
+                    </div>
+                    <div id="screensProgressText" class="progress-text">0%</div>
+                  </div>
+                  <div id="screensProgressStage" class="progress-stage screens-progress-stage hidden">
+                    <div class="spinner"></div>
+                    <div class="progress-check" aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        <path d="M5 12l4 4 10-10"></path>
+                      </svg>
+                    </div>
+                    <div id="screensProgressStageText" class="progress-stage-text">Preparazione...</div>
+                  </div>
+                  <div id="manualCapturePanel" class="manual-capture hidden">
+                    <div class="manual-capture-preview">
+                      <img id="manualCaptureImg" alt="Anteprima frame" />
+                      <div id="manualCaptureLoading" class="manual-capture-loading hidden">Caricamento frame...</div>
+                    </div>
+                    <input id="manualCaptureSlider" type="range" min="0" max="1000" value="0" step="1" />
+                    <div class="manual-capture-controls">
+                      <div class="manual-capture-steps">
+                        <button data-seek="-60" class="secondary small" type="button">-60s</button>
+                        <button data-seek="-10" class="secondary small" type="button">-10s</button>
+                        <button data-seek="-1" class="secondary small" type="button">-1s</button>
+                        <button data-seek="1" class="secondary small" type="button">+1s</button>
+                        <button data-seek="10" class="secondary small" type="button">+10s</button>
+                        <button data-seek="60" class="secondary small" type="button">+60s</button>
+                      </div>
+                      <div id="manualCaptureTime" class="manual-capture-time">00:00:00 / 00:00:00</div>
+                      <button id="manualCaptureShotBtn" class="primary small" type="button">Cattura questo frame</button>
+                    </div>
+                  </div>
+                  <div id="screensList" class="screens-list"></div>
+                </section>
+                <section id="uploadDescSection" class="upload-section full collapsible collapsed">
+                  <div class="section-header">
+                    <div class="collapse-title">
+                      <h3>Descrizione (BBCode)</h3>
+                    </div>
+                    <div class="section-actions">
+                      <button id="previewUploadDescBtn" class="secondary small">Preview</button>
+                      <button id="editUploadDescBtn" class="secondary small upload-title-edit" type="button" aria-label="Modifica BBCode" title="Modifica BBCode"></button>
+                      <button id="copyUploadDescBtn" class="secondary small">Copia BBCode</button>
+                    </div>
+                  </div>
+                  <div class="collapsible-body">
+                    <textarea id="uploadDescText" class="text-output text-output-compact" readonly spellcheck="false">-</textarea>
+                  </div>
+                </section>
+              </div>
+            </div>
+            <div class="upload-kit-footer">
+              <div class="upload-kit-footer-row upload-kit-footer-title-row">
+                <div class="upload-kit-footer-title">
+                  <div class="label">Titolo upload</div>
+                  <div class="upload-title-line">
+                    <input id="uploadTitleInput" class="preview" type="text" readonly value="-" />
+                    <button
+                      id="editUploadTitleBtn"
+                      class="secondary small upload-title-edit"
+                      type="button"
+                      aria-label="Modifica titolo upload"
+                      title="Modifica titolo"
+                    ></button>
+                    <button id="copyUploadTitleBtn" class="secondary small">Copia</button>
+                  </div>
+                  <div id="uploadTitleHint" class="hint"></div>
+                </div>
+              </div>
+              <div class="upload-kit-footer-row centered">
+                <button id="uploadToUnit3dBtn" class="primary">Carica sul tracker</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div class="wizard-footer">
+        <div id="wizardStepStatus" class="wizard-status">Step 1 di 3</div>
+        <div class="wizard-actions">
+          <button id="wizardPrevBtn" class="secondary small" type="button">Indietro</button>
+          <button id="wizardNextBtn" class="primary small" type="button">Avanti</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <div id="bbcodePreviewModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-wide">
+      <div class="modal-header">
+        <h2>Anteprima BBCode</h2>
+        <button id="closeBbcodePreviewBtn" class="secondary">Chiudi</button>
+      </div>
+      <div id="bbcodePreviewContent" class="bbcode-preview"></div>
+    </div>
+  </div>
+
+  <div id="healthCheckModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content health-check-modal">
+      <div class="modal-header">
+        <h2>Health Check</h2>
+        <button id="closeHealthCheckBtn" class="secondary">Chiudi</button>
+      </div>
+      <div id="healthCheckBody" class="health-check-body"></div>
+    </div>
+  </div>
+
+  <div id="uploadHistoryModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-wide history-modal">
+      <div class="modal-header">
+        <h2>Storico upload</h2>
+        <div class="history-header-actions">
+          <button id="clearHistoryBtn" class="secondary danger-outline" type="button">Svuota</button>
+          <button id="closeHistoryBtn" class="secondary" type="button">Chiudi</button>
+        </div>
+      </div>
+      <div class="history-body">
+        <div class="history-sidebar">
+          <div id="historyFilters" class="history-filters">
+            <div class="history-filter-group" data-filter="category">
+              <span class="history-filter-label">Categoria</span>
+              <button type="button" class="history-filter active" data-value="all">Tutti</button>
+              <button type="button" class="history-filter" data-value="MOVIE">Film</button>
+              <button type="button" class="history-filter" data-value="TV">Serie TV</button>
+            </div>
+            <div class="history-filter-group" data-filter="type">
+              <span class="history-filter-label">Tipo</span>
+              <button type="button" class="history-filter active" data-value="all">Tutti</button>
+              <button type="button" class="history-filter" data-value="WEBDL">WEB-DL</button>
+              <button type="button" class="history-filter" data-value="ENCODE">Encode</button>
+            </div>
+          </div>
+          <div id="historyList" class="history-list"></div>
+        </div>
+        <div id="historyDetail" class="history-detail">
+          <p id="historyEmpty" class="history-empty">Seleziona un upload per vederne i dettagli.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="boot.js"></script>
+</body>
+</html>

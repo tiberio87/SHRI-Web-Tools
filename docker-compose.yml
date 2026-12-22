@@ -1,0 +1,23 @@
+services:
+  shri-tools:
+    # L'immagine "latest" su ghcr.io è ancora la versione Electron:
+    # fino al rilascio della versione web l'immagine si costruisce da qui.
+    build: .
+    image: shri-tools:web
+    container_name: shri-tools
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+      - ./media:/media
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Etc/UTC}
+      - SHRI_USERNAME=${SHRI_USERNAME:-admin}
+      - SHRI_PASSWORD=${SHRI_PASSWORD:?imposta SHRI_PASSWORD nel file .env}
+      - SHRI_MEDIA_DIRS=${SHRI_MEDIA_DIRS:-/media}
+      - SHRI_TRUST_PROXY=${SHRI_TRUST_PROXY:-}
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

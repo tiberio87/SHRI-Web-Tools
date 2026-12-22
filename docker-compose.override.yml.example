@@ -1,0 +1,17 @@
+# Copia questo file in docker-compose.override.yml e personalizzalo:
+#   cp docker-compose.override.yml.example docker-compose.override.yml
+# Docker Compose lo fonde con docker-compose.yml. È ignorato da git.
+
+services:
+  shri-tools:
+    environment:
+      # UID e GID proprietari dei media (comandi: id -u, id -g)
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Rome
+      # Cartelle visibili nell'esploratore, separate da ":"
+      - SHRI_MEDIA_DIRS=/film:/serie
+
+    volumes:
+      - /mnt/nas/film:/film
+      - /mnt/nas/serie:/serie

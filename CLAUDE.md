@@ -1,0 +1,120 @@
+# SHRI-Tools Web
+
+Trasformazione di SHRI-Tools da app Electron a web app self-hosted per Docker.
+
+> **Stato: architettura approvata, Fase 1 completata.** La Fase 2 aspetta l'ok
+> del proprietario. Aggiornare questa riga e "Avanzamento" a ogni fase.
+
+## Vincoli (decisi dal proprietario)
+
+- Niente Electron né VNC: server Node.js + interfaccia nel browser.
+- Unico tracker: ShareIsland. Tutte le funzioni attuali vanno mantenute.
+- Riusare la logica esistente: handler `ipcMain` di `main.js` → API HTTP;
+  `window.api` di `preload.js` → client che le chiama.
+- Login obbligatorio. API key e password restano solo lato server.
+- Esploratore file limitato alle cartelle configurate; bloccare path traversal
+  e symlink che escono.
+- Non copiare codice da Upload-Assistant o upbrr: l'esperienza d'uso può
+  ispirarsi, codice, markup, CSS e testi no. Rispettare `LICENSE`: conservare
+  testo, header e attribuzioni; nessuna chiave offuscata va estratta o riusata.
+- Test per rinomina, titoli e tag, solo con file temporanei generati dal test.
+- **Mai upload veri senza chiederlo prima**, e mai toccare media reali. Nei test
+  tracker, host immagini e client torrent sono server finti locali.
+
+## Architettura
+
+```
+app/                 interfaccia, riusata (moduli ES, nessun bundler)
+  renderer/          logica di titoli, parsing e regole: resta qui, condivisa coi test
+  web-api.js         window.api sopra fetch + SSE; boot.js lo avvia prima di renderer.js
+  web.css            stili della versione web, sopra style.css
+  login.html
+server/              CommonJS
+  index.js           avvio; app.js crea l'app senza metterla in ascolto (per i test)
+  config.js          variabili d'ambiente, validate all'avvio
+  auth.js            login, sessioni, limite ai tentativi, controllo Origin
+  paths.js           UNICO punto che trasforma un percorso del client in uno reale
+  settings.js        settings.json + segreti cifrati
+  events.js          SSE: sostituisce webContents.send
+  routes/            sottili: validano e chiamano services/
+  services/          logica estratta da main.js, senza Electron né HTTP
+tests/
+```
+
+- **Express 5** come unica nuova dipendenza runtime; crittografia con
+  `node:crypto`; test con `node --test`. Nessun framework né bundler nel frontend.
+- L'interfaccia delle Fasi 2 e 3 è nascosta da `data-phase="2|3"` (regola in
+  `app/web.css`): a fine fase togliere gli attributi, non riscrivere il markup.
+- `main.js` non è più eseguibile: contiene solo gli handler ancora da migrare e
+  si svuota man mano: gli handler vengono *spostati* in
+  `server/services/`, non duplicati. `main` resta sulla versione Electron fino
+  al merge finale; `main.js` sparisce a fine Fase 3.
+- Le risposte mantengono la forma attuale (`{ ok, error, ... }`), così i moduli
+  in `app/renderer/` cambiano il meno possibile.
+
+## Regole di sicurezza
+
+- Ogni rotta richiede la sessione, tranne login, file della pagina di login e
+  `/healthz`. Senza password configurata il server non parte.
+- Password: hash scrypt in memoria, confronto a tempo costante. Cookie
+  `HttpOnly`, `SameSite=Strict`. Scritture solo JSON e con `Origin` valido.
+- Nessun percorso del client arriva a `fs` o a un processo senza `paths.js`:
+  `realpath`, poi confronto con le radici reali. Per una destinazione che non
+  esiste ancora si verifica la cartella padre. Ricontrollare subito prima di
+  scrivere.
+- Un nuovo nome è un solo componente: rifiutare `/`, `\`, `..`, NUL, nome vuoto
+  o oltre 255 byte. Le radici non si rinominano.
+- Il client **non** sceglie mai eseguibili, URL del tracker o chiavi: vengono
+  da ambiente e impostazioni del server, e se presenti nel payload si ignorano.
+- I segreti non tornano mai al browser. Il server manda un segnaposto fisso per
+  quelli impostati: segnaposto ricevuto = invariato, vuoto = cancella, altro =
+  nuovo valore. Mai nei log.
+
+## Rinomina
+
+- Anteprima calcolata dal server, con impronta del piano; l'applicazione
+  ricalcola il piano e rifiuta (409) se il disco è cambiato.
+- **Mai sovrascrivere.** Destinazioni esistenti *o duplicate nel piano* bloccano
+  tutto. La versione Electron avvisa soltanto sui duplicati: tre episodi con lo
+  stesso nome calcolato diventano un file solo e gli altri si perdono.
+- Se un'operazione fallisce si annullano quelle già fatte.
+- Ogni rinomina finisce in un registro persistente in `/data` prima di toccare
+  il disco. L'annullamento verifica che i file siano gli stessi e che il nome
+  originale sia libero.
+- I percorsi su Linux distinguono maiuscole e minuscole.
+
+## Tag MKV
+
+- `mkvmerge -J` per leggere, `mkvpropedit` per scrivere; codice d'uscita 1 =
+  riuscito con avvisi, 2 = errore.
+- Stagioni: anteprima per file, elaborazione in sequenza, avanzamento via SSE,
+  interruzione tra un file e l'altro, esito per ogni file.
+- Le modifiche alle tracce si applicano in blocco solo ai file con la stessa
+  struttura di tracce; gli altri vengono segnalati.
+- I tag cambiano il contenuto del file: avvisare se ha più hardlink (potrebbe
+  essere in seed). L'annullamento copre le rinomine, non i tag.
+
+## Comandi
+
+- Test: `npm test` (quelli sui tag richiedono `ffmpeg` e `mkvtoolnix`, altrimenti
+  sono saltati)
+- Avvio locale: `SHRI_PASSWORD=... SHRI_MEDIA_DIRS=/percorso SHRI_DATA_DIR=/percorso npm start`
+- Docker: `docker compose up -d --build` (password in `.env`)
+
+## Note sul repo
+
+- `.gitignore` ignora tutto tranne una whitelist: ogni nuova cartella o file in
+  radice va aggiunto lì, altrimenti non viene committato.
+- Un push su `main` pubblica `ghcr.io/tiberio87/shri-tools:latest`: unire la
+  versione web in `main` la distribuisce a tutti.
+- `release.yml` compila ancora l'`.exe` Electron (`npm run dist`, che non esiste
+  più): va deciso cosa farne prima di unire in `main`.
+- Regole di naming ufficiali: `docs/RULES.txt`. `docs/DEVELOPMENT.md` descrive
+  l'app Electron ed è in parte superato (cita `ua-mode.js`, che non esiste).
+- Interfaccia, messaggi e documentazione in italiano.
+
+## Avanzamento
+
+- [x] Fase 1: server, login, esploratore, rinomina con anteprima e annullamento, tag MKV
+- [ ] Fase 2: metadata, MediaInfo/BDInfo, screenshot, descrizione BBCode
+- [ ] Fase 3: torrent, duplicati, upload, qBittorrent/Transmission, analisi tracker, cronologia

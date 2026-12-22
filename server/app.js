@@ -1,0 +1,104 @@
+'use strict';
+
+// Costruisce l'applicazione senza metterla in ascolto, così i test possono usarla.
+const path = require('path');
+const express = require('express');
+const { createAuth } = require('./auth');
+const { createBusy } = require('./busy');
+const { AppError } = require('./errors');
+const { createEvents } = require('./events');
+const { createPathGuard } = require('./paths');
+const { createApiRoutes } = require('./routes/api');
+const { createFiles } = require('./services/files');
+const { createMkv } = require('./services/mkv');
+const { createRename } = require('./services/rename');
+const { createSettings } = require('./settings');
+
+const APP_DIR = path.join(__dirname, '../app');
+const ICONS_DIR = path.join(__dirname, '../assets/icons');
+
+const CSP = [
+  "default-src 'self'",
+  "img-src 'self' data: https:",
+  "style-src 'self' https://fonts.googleapis.com",
+  'font-src https://fonts.gstatic.com',
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'"
+].join('; ');
+
+function createApp(config, { log = console } = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy ? 1 : false);
+
+  const auth = createAuth(config);
+  const guard = createPathGuard(config.roots);
+  const events = createEvents();
+  const busy = createBusy();
+  const settings = createSettings({ ...config, log });
+  const files = createFiles({ guard });
+  const rename = createRename({ guard, dataDir: config.dataDir });
+  const mkv = createMkv({
+    guard,
+    tools: config.tools,
+    onProgress: (data) => events.send('mkv-progress', data)
+  });
+
+  app.use((_req, res, next) => {
+    res.set({
+      'Content-Security-Policy': CSP,
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'same-origin'
+    });
+    next();
+  });
+
+  app.get('/healthz', (_req, res) => res.json({ ok: true }));
+  app.use(auth.requireSafeWrite);
+
+  // Uniche risorse visibili senza login.
+  app.get('/login', (_req, res) => res.sendFile('login.html', { root: APP_DIR }));
+  for (const name of ['login.js', 'login.css']) {
+    app.get(`/${name}`, (_req, res) => res.sendFile(name, { root: APP_DIR }));
+  }
+  app.get('/icon.png', (_req, res) => res.sendFile('app.png', { root: ICONS_DIR }));
+  app.post('/api/login', express.json({ limit: '10kb' }), auth.login);
+
+  app.use(auth.requireSession);
+  app.post('/api/logout', auth.logout);
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+  app.use('/api', express.json({ limit: '2mb' }));
+  app.use(
+    '/api',
+    createApiRoutes({ guard, settings, files, rename, mkv, events, runExclusive: busy.runExclusive })
+  );
+  app.use(express.static(APP_DIR, { cacheControl: false }));
+  app.use((_req, res) => res.status(404).send('Pagina non trovata.'));
+
+  app.use((error, _req, res, _next) => {
+    if (error instanceof AppError) {
+      return res.status(error.status).json({ ok: false, error: error.message, ...error.extra });
+    }
+    if (error.status >= 400 && error.status < 500) {
+      return res.status(error.status).json({ ok: false, error: 'Richiesta non valida.' });
+    }
+    log.error('[server]', error);
+    return res.status(500).json({ ok: false, error: `Errore del server: ${error.code || error.message}` });
+  });
+
+  // Chiusura ordinata: finisce il file in corso, mai a metà di una scrittura.
+  app.locals.shutdown = async () => {
+    events.closeAll();
+    mkv.cancel();
+    await busy.idle();
+  };
+
+  return app;
+}
+
+module.exports = { createApp };

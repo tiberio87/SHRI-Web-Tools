@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accesso · SHRI - Tools</title>
+  <link rel="icon" href="/icon.png" />
+  <link rel="stylesheet" href="/login.css" />
+</head>
+<body>
+  <form id="loginForm">
+    <img src="/icon.png" alt="" width="56" height="56" />
+    <h1>SHRI - Tools</h1>
+    <label for="username">Nome utente</label>
+    <input id="username" autocomplete="username" required autofocus />
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required />
+    <p id="loginError" role="alert"></p>
+    <button type="submit">Accedi</button>
+  </form>
+  <script type="module" src="/login.js"></script>
+</body>
+</html>
