@@ -117,6 +117,9 @@ tests/
   sono saltati)
 - Avvio locale: `SHRI_PASSWORD=... SHRI_MEDIA_DIRS=/percorso SHRI_DATA_DIR=/percorso npm start`
 - Docker: `docker compose up -d --build` (password in `.env`)
+- Programmi dell'immagine: `docker/tools/*.json` (versione e SHA-256), aggiornati
+  dalle PR di `update-tools.yml`: `node docker/update-tool.js mkbrr`. Versione
+  nuova dell'app: solo il proprietario avvia `release.yml`.
 
 ## Note sul repo
 

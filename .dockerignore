@@ -4,5 +4,7 @@
 !LICENSE
 !entrypoint.sh
 !app
+!docker/download-tool.js
+!docker/tools
 !assets
 !server

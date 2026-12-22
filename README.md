@@ -35,6 +35,12 @@ Non c'è ancora un'immagine già pronta: `--build` la costruisce in locale.
 
 L'immagine contiene già FFmpeg, MKVToolNix, mkbrr e BDInfo: non serve installare altro. Funziona sia su processori Intel/AMD sia su ARM, compresi i Mac Apple Silicon.
 
+### Versioni e aggiornamenti
+
+- **mkbrr e BDInfo** hanno versione e impronta SHA-256 fissate in `docker/tools/`: un file diverso da quello atteso blocca la build. Ogni lunedì *Aggiorna programmi* controlla se ne è uscita una nuova e apre una pull request, dopo la quale partono test e build su entrambe le architetture.
+- **FFmpeg e MKVToolNix** arrivano da Debian e si aggiornano a ogni versione pubblicata.
+- **Nuova versione dell'app**: Actions -> *Nuova versione* -> Run workflow, con il numero (es. `6.0.0`). Aggiorna `package.json`, crea il tag, pubblica l'immagine e infine la release.
+
 ### Variabili
 
 | Variabile | Predefinito | Uso |

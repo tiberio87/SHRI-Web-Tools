@@ -13,6 +13,8 @@ BRAINSTORMING/
 !README.md
 !.dockerignore
 !Dockerfile
+!docker/
+!docker/**
 !docker-compose.yml
 !docker-compose.override.yml.example
 !entrypoint.sh

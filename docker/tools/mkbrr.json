@@ -1,0 +1,14 @@
+{
+  "repository": "autobrr/mkbrr",
+  "version": "1.30.0",
+  "assets": {
+    "x64": {
+      "name": "mkbrr_{version}_linux_x86_64.tar.gz",
+      "sha256": "d64d3783b1cd3c7a493aef33b26fa9ee623217cad373c084b6916909a3d5bf09"
+    },
+    "arm64": {
+      "name": "mkbrr_{version}_linux_arm64.tar.gz",
+      "sha256": "b522e60b2b304b3d77d6131ac4e586699422ff203d9349f0b75a2e685ad3cf3d"
+    }
+  }
+}

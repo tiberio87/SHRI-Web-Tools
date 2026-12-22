@@ -1,21 +1,12 @@
-# Programmi scaricati da GitHub, in una fase separata, per amd64 e arm64.
-# Senza mkbrr i torrent si creano con Node; senza BDInfo l'interfaccia lo segnala.
+# Programmi pubblicati su GitHub, in una fase separata, per amd64 e arm64.
+# Versioni e impronte stanno in docker/tools/.
 FROM node:24-trixie-slim AS tools
+COPY docker /docker
 RUN set -eu; \
-    case "$(dpkg --print-architecture)" in \
-        amd64) mkbrr_arch=x86_64; bdinfo_arch=x64 ;; \
-        arm64) mkbrr_arch=arm64; bdinfo_arch=arm64 ;; \
-        *) echo "Architettura non supportata"; exit 1 ;; \
-    esac; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl; \
-    mkdir -p /out/opt/bdinfo /out/usr/local/bin /tmp/mkbrr; \
-    tag="$(basename "$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/autobrr/mkbrr/releases/latest)")"; \
-    curl -fsSL --retry 3 -o /tmp/mkbrr.tar.gz "https://github.com/autobrr/mkbrr/releases/download/$tag/mkbrr_${tag#v}_linux_$mkbrr_arch.tar.gz"; \
-    tar -xzf /tmp/mkbrr.tar.gz -C /tmp/mkbrr; \
+    node /docker/download-tool.js mkbrr /tmp/mkbrr; \
+    node /docker/download-tool.js bdinfo /out/opt/bdinfo; \
+    mkdir -p /out/usr/local/bin; \
     install -m 755 "$(find /tmp/mkbrr -type f -name mkbrr | head -n 1)" /out/usr/local/bin/mkbrr; \
-    curl -fsSL --retry 3 -o /tmp/bdinfo.tar.gz "https://github.com/Audionut/BDInfoCLI-ng/releases/latest/download/bdinfo-linux-$bdinfo_arch.tar.gz"; \
-    tar -xzf /tmp/bdinfo.tar.gz -C /out/opt/bdinfo; \
     bin="$(find /out/opt/bdinfo -type f -name bdinfo | head -n 1)"; \
     test -n "$bin"; \
     chmod 755 "$bin"; \

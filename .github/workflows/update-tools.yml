@@ -1,0 +1,65 @@
+name: Aggiorna programmi
+
+# Una pull request per ogni programma di docker/tools con una versione nuova.
+# Serve l'opzione "Allow GitHub Actions to create and approve pull requests"
+# (Settings -> Actions -> General).
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+concurrency: update-tools
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [mkbrr, bdinfo]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TOOL: ${{ matrix.tool }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: update
+        run: node docker/update-tool.js "$TOOL"
+      - name: Apre o aggiorna la pull request
+        if: steps.update.outputs.version
+        env:
+          PREVIOUS: ${{ steps.update.outputs.previous }}
+          VERSION: ${{ steps.update.outputs.version }}
+          REPOSITORY: ${{ steps.update.outputs.repository }}
+        run: |
+          branch="aggiorna/$TOOL"
+          title="Aggiorna $TOOL a $VERSION"
+          body="$TOOL passa da $PREVIOUS a $VERSION. [Novità della versione](https://github.com/$REPOSITORY/releases/tag/v$VERSION).
+
+          Test e build su amd64 e arm64 partono da soli su questo ramo. L'immagine si aggiorna con la prossima versione dell'app."
+          # Già proposta, aperta o chiusa che sia: non si ripropone.
+          if [ "$(gh pr list --head "$branch" --state all --json title --jq "map(select(.title == \"$title\")) | length")" != 0 ]; then
+            echo "Pull request già presente"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -m "$title" -- docker/tools
+          git push --force origin "$branch"
+          open="$(gh pr list --head "$branch" --json number --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --title "$title" --body "$body"
+          else
+            gh pr create --base master --head "$branch" --title "$title" --body "$body"
+          fi
+          gh workflow run docker.yml --ref "$branch"

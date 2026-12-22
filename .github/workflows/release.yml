@@ -1,0 +1,50 @@
+name: Nuova versione
+
+# Avvio manuale: aggiorna package.json, crea il tag e fa partire docker.yml, che
+# prova e pubblica l'immagine e poi crea la release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Numero di versione, es. 6.0.0 oppure 6.0.0-beta.1'
+        required: true
+        type: string
+
+permissions:
+  actions: write
+  contents: write
+
+concurrency: release
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Controlla numero, tag e test
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-z]+(\.[0-9]+)?)?$ ]]; then
+            echo "::error::Versione non valida: usa per esempio 6.0.0"; exit 1
+          fi
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then
+            echo "::error::La versione $VERSION esiste già"; exit 1
+          fi
+          if [ -z "$(gh run list --workflow docker.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[].databaseId')" ]; then
+            echo "::error::I test di questo commit non sono ancora passati"; exit 1
+          fi
+      - name: Crea commit e tag
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          git diff --quiet || git commit -am "Versione $VERSION"
+          git tag "v$VERSION"
+          git push --atomic origin HEAD:master "v$VERSION"
+          gh workflow run docker.yml --ref "v$VERSION"

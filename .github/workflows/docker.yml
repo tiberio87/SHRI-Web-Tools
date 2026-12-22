@@ -8,6 +8,9 @@ on:
     branches: [master]
     tags: ['v*.*.*']
   pull_request:
+  # Lo avviano release.yml e update-tools.yml: i push fatti da un workflow non
+  # fanno partire altri workflow.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -59,6 +62,9 @@ jobs:
           context: .
           load: true
           tags: prova
+          # FFmpeg e MKVToolNix arrivano da Debian: per una versione da pubblicare
+          # si riscaricano, senza riusare quelli in cache.
+          no-cache: ${{ github.ref_type == 'tag' }}
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
       - run: |
@@ -87,6 +93,7 @@ jobs:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
+      contents: write
       packages: write
     steps:
       - uses: docker/login-action@v3
@@ -100,3 +107,12 @@ jobs:
           # Le versioni di prova (6.0.0-alpha.1) non diventano "latest".
           if [[ "$version" != *-* ]]; then tags+=(-t "$IMAGE:latest"); fi
           docker buildx imagetools create "${tags[@]}" "$IMAGE:$version-amd64" "$IMAGE:$version-arm64"
+      # Per ultima: l'app avvisa della nuova versione quando l'immagine c'è già.
+      - name: Crea la release su GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          options=(--verify-tag --generate-notes --title "$GITHUB_REF_NAME")
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" "${options[@]}"

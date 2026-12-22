@@ -1,0 +1,14 @@
+{
+  "repository": "Audionut/BDInfoCLI-ng",
+  "version": "1.0.8",
+  "assets": {
+    "x64": {
+      "name": "bdinfo-linux-x64.tar.gz",
+      "sha256": "2506edbb923f348a8da661cb43a2c9cd536a964007a62c4aabbd6404a6d8358d"
+    },
+    "arm64": {
+      "name": "bdinfo-linux-arm64.tar.gz",
+      "sha256": "ddc0e507d38252b1aa0e5cd79ca3d33fe8287eba6a6316475d16aabf4b639068"
+    }
+  }
+}
