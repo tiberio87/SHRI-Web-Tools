@@ -115,6 +115,7 @@ export function createFeedbackTools({ ui }) {
         cancel: ui.confirmCancelBtn ? ui.confirmCancelBtn.textContent : 'Annulla'
       };
     }
+    ui.confirmMessage.classList.toggle('plain', !options.html);
     if (options.html) {
       ui.confirmMessage.innerHTML = message;
     } else {

@@ -33,8 +33,6 @@ export const ui = {
   closeDebugBtn: document.getElementById('closeDebugBtn'),
   clearDebugBtn: document.getElementById('clearDebugBtn'),
   saveDebugBtn: document.getElementById('saveDebugBtn'),
-  selectFileBtn: document.getElementById('selectFileBtn'),
-  selectFolderBtn: document.getElementById('selectFolderBtn'),
   trackerOpenBtn: null,
   trackerModal: null,
   trackerCloseBtn: null,
@@ -329,9 +327,6 @@ export const ui = {
   healthCheckModal: document.getElementById('healthCheckModal'),
   healthCheckBody: document.getElementById('healthCheckBody'),
   closeHealthCheckBtn: document.getElementById('closeHealthCheckBtn'),
-  // MKV Tagger — settings
-  settingsMkvpropeditPathInput: document.getElementById('settingsMkvpropeditPathInput'),
-  browseMkvpropeditPathBtn: document.getElementById('browseMkvpropeditPathBtn'),
   // MKV Tagger — main section
   mkvTagsSection: document.getElementById('mkvTagsSection'),
   mkvTagsTracksBody: document.getElementById('mkvTagsTracksBody'),
@@ -343,5 +338,8 @@ export const ui = {
   clearMkvTagsBtn: document.getElementById('clearMkvTagsBtn'),
   loadMkvTracksBtn: document.getElementById('loadMkvTracksBtn'),
   applyMkvTagsBtn: document.getElementById('applyMkvTagsBtn'),
+  cancelMkvTagsBtn: document.getElementById('cancelMkvTagsBtn'),
+  mkvFilesWrapper: document.getElementById('mkvFilesWrapper'),
+  mkvFilesBody: document.getElementById('mkvFilesBody'),
   mkvTagsLog: document.getElementById('mkvTagsLog')
 };

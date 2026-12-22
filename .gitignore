@@ -9,7 +9,6 @@ BRAINSTORMING/
 !assets/
 !assets/**
 !main.js
-!preload.js
 !package.json
 !package-lock.json
 !README.md
@@ -21,3 +20,8 @@ BRAINSTORMING/
 !docs/
 !docs/**
 !CLAUDE.md
+!server/
+!server/**
+!tests/
+!tests/**
+!LICENSE

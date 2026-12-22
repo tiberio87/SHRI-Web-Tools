@@ -1,10 +1,8 @@
 // Rename builder: assemble tokens for file/folder names following rules.
 import {
   applyFolderRenamePath,
-  getParentPath,
   getPathBaseName,
   isSamePath,
-  normalizePathValue,
   pad2,
   sanitizeName,
   stripExtension
@@ -475,11 +473,11 @@ export function createRenameTools(deps) {
 
     const fileMap = new Map();
     for (const item of okResults) {
-      fileMap.set(normalizePathValue(item.from).toLowerCase(), item.to);
+      fileMap.set(item.from, item.to);
     }
 
     const expectedFolderFrom = payload?.renameFolder
-      ? (state.kind === 'dir' ? state.targetPath : getParentPath(state.targetPath))
+      ? state.targetPath
       : '';
     const folderResult = expectedFolderFrom
       ? okResults.find((item) => isSamePath(item.from, expectedFolderFrom))
@@ -491,7 +489,7 @@ export function createRenameTools(deps) {
       if (!value) {
         return value;
       }
-      const mapped = fileMap.get(normalizePathValue(value).toLowerCase());
+      const mapped = fileMap.get(value);
       return mapped || value;
     };
 
@@ -521,7 +519,8 @@ export function createRenameTools(deps) {
       ui.selectedPath.textContent = state.targetPath;
     }
     if (state.mainVideo) {
-      setHint(ui.scanHint, `File analizzato: ${state.mainVideo}`);
+      // Solo il valore: scanHint contiene anche l'etichetta.
+      setHint(ui.scanHintValue, getPathBaseName(state.mainVideo));
     }
   }
 

@@ -1,6 +1,15 @@
+// RESIDUO della versione Electron: NON eseguibile, serve solo come sorgente.
+// Contiene gli handler ancora da spostare in server/services/ (Fasi 2 e 3).
+// Quelli della Fase 1 sono già stati spostati; il file sparirà a fine Fase 3.
+
 // ===== Imports & globals =====
-// Electron main process: IPC + filesystem + media analysis + tracker API integration.
-const { app, BrowserWindow, dialog, ipcMain, Menu, shell, globalShortcut } = require('electron');
+const {
+  analyzeMedia,
+  collectVideoFiles,
+  getTotalSize,
+  isVideoFile,
+  pickMainVideo
+} = require('./server/services/media');
 const path = require('path');
 const os = require('os');
 const fs = require('fs/promises');
@@ -8,9 +17,7 @@ const fsSync = require('fs');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { buildUaScreenshotTimes, buildUaScreenshotTimesDebug } = require('./app/screenshot-times');
-const { loadStoredSecrets, saveStoredSecrets } = require('./app/secret-store');
 const { detectScene } = require('./app/scene-detect');
-const { selectExecutableFile } = require('./app/file-dialogs');
 
 function createFormData() {
   if (!global.FormData) {
@@ -29,21 +36,7 @@ function appendFormField(form, key, value) {
   }
   form.append(key, String(value));
 }
-const { mediaInfoFactory } = require('mediainfo.js');
-const { readFile } = require('fs/promises');
-
 // ===== Constants =====
-const VIDEO_EXTS = new Set([
-  '.mkv',
-  '.mp4',
-  '.ts',
-  '.m2ts',
-  '.vob',
-  '.avi',
-  '.mov',
-  '.iso'
-]);
-
 const MIN_PIECE_LENGTH = 16 * 1024;
 const MAX_PIECE_LENGTH = 4 * 1024 * 1024;
 const MAX_TORRENT_SIZE = 2 * 1024 * 1024;
@@ -51,9 +44,6 @@ const MAX_PIECES_TARGET = 100000;
 const TINY_GIF_BASE64 = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 // ===== Runtime state =====
-let mediaInfoInstance = null;
-let mediaInfoTextInstance = null;
-let analyzeMediaChain = Promise.resolve();
 let createTorrentModule = null;
 const transmissionSessions = new Map();
 const bdinfoJobs = new Map();
@@ -179,123 +169,6 @@ function runCommandWithTimeout(command, args, options = {}) {
       resolve({ ok: false, error, stdout: '', stderr: '', code: -1 });
     }
   });
-}
-
-// ===== MediaInfo helpers =====
-async function getMediaInfo() {
-  if (!mediaInfoInstance) {
-    mediaInfoInstance = await mediaInfoFactory({ format: 'object' });
-  }
-  return mediaInfoInstance;
-}
-
-async function getMediaInfoText() {
-  if (!mediaInfoTextInstance) {
-    mediaInfoTextInstance = await mediaInfoFactory({ format: 'text' });
-  }
-  return mediaInfoTextInstance;
-}
-
-async function analyzeMedia(filePath) {
-  // MediaInfo usa un'istanza WASM singleton non rientrante: serializza le
-  // chiamate per evitare deadlock quando arrivano richieste concorrenti
-  // (es. generazione screenshot automatica + probe cattura manuale).
-  const run = analyzeMediaChain.then(() => analyzeMediaInternal(filePath));
-  analyzeMediaChain = run.then(() => {}, () => {});
-  return run;
-}
-
-async function analyzeMediaInternal(filePath) {
-  const stats = await fs.stat(filePath);
-  const handle = await fs.open(filePath, 'r');
-  const size = stats.size;
-  try {
-    const mediaInfo = await getMediaInfo();
-    const result = await mediaInfo.analyzeData(
-      () => size,
-      async (chunkSize, offset) => {
-        const buffer = Buffer.alloc(chunkSize);
-        const { bytesRead } = await handle.read(buffer, 0, chunkSize, offset);
-        return buffer.subarray(0, bytesRead);
-      }
-    );
-    return result;
-  } finally {
-    await handle.close();
-  }
-}
-
-async function analyzeMediaText(filePath) {
-  const stats = await fs.stat(filePath);
-  const handle = await fs.open(filePath, 'r');
-  const size = stats.size;
-  try {
-    const mediaInfo = await getMediaInfoText();
-    const result = await mediaInfo.analyzeData(
-      () => size,
-      async (chunkSize, offset) => {
-        const buffer = Buffer.alloc(chunkSize);
-        const { bytesRead } = await handle.read(buffer, 0, chunkSize, offset);
-        return buffer.subarray(0, bytesRead);
-      }
-    );
-    return result;
-  } finally {
-    await handle.close();
-  }
-}
-
-/**
- * mediainfo.js (WASM) analizza il file tramite callback a blocchi e NON conosce
- * il nome del file: perciò l'output di testo NON contiene la riga "Complete name".
- * Il tracker (UNIT3D/Shareisland) mostra il nome file proprio da "Complete name":
- * senza di essa la sezione MediaInfo risulta "sconosciuto". Qui iniettiamo la riga
- * "Complete name" (solo il nome del file, non il percorso) nella sezione General,
- * subito dopo "Unique ID" come nel MediaInfo nativo, mantenendo l'allineamento.
- */
-function ensureMediaInfoCompleteName(text, filePath) {
-  if (typeof text !== 'string' || !text) {
-    return text;
-  }
-  if (/^[ \t]*Complete name[ \t]*:/m.test(text)) {
-    return text;
-  }
-  const name = String(filePath || '').split(/[\\/]/).pop();
-  if (!name) {
-    return text;
-  }
-  const lines = text.split(/\r?\n/);
-  let generalIdx = -1;
-  for (let i = 0; i < lines.length; i += 1) {
-    if (!lines[i].includes(' : ') && /^general\b/i.test(lines[i].trim())) {
-      generalIdx = i;
-      break;
-    }
-  }
-  if (generalIdx === -1) {
-    return text;
-  }
-  let colonCol = -1;
-  let insertAt = generalIdx + 1;
-  for (let i = generalIdx + 1; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (!line.includes(' : ')) {
-      break; // fine della sezione General
-    }
-    if (colonCol === -1) {
-      colonCol = line.indexOf(' : ') + 1;
-    }
-    if (/^[ \t]*Unique ID[ \t]*:/.test(line)) {
-      insertAt = i + 1;
-    }
-  }
-  if (colonCol === -1) {
-    colonCol = 41;
-  }
-  const label = 'Complete name';
-  const pad = Math.max(1, colonCol - label.length);
-  lines.splice(insertAt, 0, `${label}${' '.repeat(pad)}: ${name}`);
-  return lines.join('\n');
 }
 
 function getVideoTrack(mediaInfo) {
@@ -1284,85 +1157,7 @@ async function uploadWithFallback(filePath, primaryHost, fallbackHost, keys) {
   return { ok: false, host: primaryHost, error: errors.join(' | ') };
 }
 
-function isVideoFile(name) {
-  const ext = path.extname(name).toLowerCase();
-  if (!VIDEO_EXTS.has(ext)) {
-    return false;
-  }
-  const base = path.basename(name).toLowerCase();
-  if (base.includes('sample') && !base.includes('!sample')) {
-    return false;
-  }
-  return true;
-}
-
-async function listVideoFilesInDir(dirPath) {
-  const entries = await fs.readdir(dirPath, { withFileTypes: true });
-  return entries
-    .filter((entry) => entry.isFile() && isVideoFile(entry.name))
-    .map((entry) => path.join(dirPath, entry.name));
-}
-
-async function collectVideoFiles(rootPath, maxDepth = 3) {
-  const streamDir = path.join(rootPath, 'BDMV', 'STREAM');
-  if (fsSync.existsSync(streamDir)) {
-    const files = await listVideoFilesInDir(streamDir);
-    if (files.length) {
-      return files;
-    }
-  }
-
-  const videoTsDir = path.join(rootPath, 'VIDEO_TS');
-  if (fsSync.existsSync(videoTsDir)) {
-    const files = await listVideoFilesInDir(videoTsDir);
-    if (files.length) {
-      return files;
-    }
-  }
-
-  const results = [];
-  async function walk(dirPath, depth) {
-    if (depth < 0) {
-      return;
-    }
-    const entries = await fs.readdir(dirPath, { withFileTypes: true });
-    for (const entry of entries) {
-      const fullPath = path.join(dirPath, entry.name);
-      if (entry.isDirectory()) {
-        await walk(fullPath, depth - 1);
-      } else if (entry.isFile() && isVideoFile(entry.name)) {
-        results.push(fullPath);
-      }
-    }
-  }
-
-  await walk(rootPath, maxDepth);
-  return results;
-}
-
 // ===== Torrent creation helpers =====
-async function getTotalSize(targetPath) {
-  const stats = await fs.stat(targetPath);
-  if (stats.isFile()) {
-    return stats.size;
-  }
-  if (!stats.isDirectory()) {
-    return 0;
-  }
-  let total = 0;
-  const entries = await fs.readdir(targetPath, { withFileTypes: true });
-  for (const entry of entries) {
-    const fullPath = path.join(targetPath, entry.name);
-    if (entry.isDirectory()) {
-      total += await getTotalSize(fullPath);
-    } else if (entry.isFile()) {
-      const fileStats = await fs.stat(fullPath);
-      total += fileStats.size;
-    }
-  }
-  return total;
-}
-
 function calculatePieceLength(totalBytes) {
   if (!totalBytes) {
     return MIN_PIECE_LENGTH;
@@ -1460,145 +1255,6 @@ async function runMkbrrCreate({
       reject(new Error(message));
     });
   });
-}
-
-async function getMediaDurationSeconds(filePath) {
-  try {
-    const info = await analyzeMedia(filePath);
-    const tracks = info?.media?.track || [];
-    let best = 0;
-    for (const track of tracks) {
-      const dur = parseFloat(track?.Duration);
-      if (Number.isFinite(dur) && dur > best) {
-        best = dur;
-      }
-    }
-    return best;
-  } catch {
-    return 0;
-  }
-}
-
-async function pickMainVideoBySize(videoFiles) {
-  let best = null;
-  let bestSize = 0;
-  for (const filePath of videoFiles) {
-    try {
-      const stats = await fs.stat(filePath);
-      if (stats.size > bestSize) {
-        best = filePath;
-        bestSize = stats.size;
-      }
-    } catch {
-      // Skip unreadable files
-    }
-  }
-  return best;
-}
-
-async function pickMainVideo(videoFiles) {
-  if (!videoFiles.length) {
-    return null;
-  }
-  // Per i DVD (VOB in VIDEO_TS) non analizziamo i singoli VOB: sui DVD-Video il
-  // file di informazioni del titolo (VTS_xx_0.IFO) contiene i metadati aggregati
-  // (durata, risoluzione, tracce audio) ed è ciò che scansionano i tracker.
-  const isDvdVob = videoFiles.some(
-    (filePath) => /[\\/]VIDEO_TS[\\/]/i.test(filePath) || /\.vob$/i.test(filePath)
-  );
-  if (isDvdVob) {
-    const videoTsFile =
-      videoFiles.find((filePath) => /[\\/]VIDEO_TS[\\/]/i.test(filePath)) || videoFiles[0];
-    const videoTsDir = path.dirname(videoTsFile);
-    try {
-      const entries = await fs.readdir(videoTsDir, { withFileTypes: true });
-      const titleIfos = entries
-        .filter((entry) => entry.isFile() && /^VTS_\d+_0\.IFO$/i.test(entry.name))
-        .map((entry) => path.join(videoTsDir, entry.name));
-
-      if (titleIfos.length) {
-        // 1) Preferiamo l'IFO del titolo con durata (MediaInfo) maggiore.
-        let bestIfo = null;
-        let bestIfoDuration = 0;
-        for (const ifoPath of titleIfos) {
-          const duration = await getMediaDurationSeconds(ifoPath);
-          if (duration > bestIfoDuration) {
-            bestIfo = ifoPath;
-            bestIfoDuration = duration;
-          }
-        }
-        if (bestIfo) {
-          return bestIfo;
-        }
-
-        // 2) Se MediaInfo non espone la durata, scegliamo l'IFO del title set
-        //    i cui VOB sono complessivamente più grandi (il film principale).
-        const titleSizes = new Map();
-        for (const filePath of videoFiles) {
-          const match = path.basename(filePath).toUpperCase().match(/^VTS_(\d+)_\d+\.VOB$/);
-          if (!match) {
-            continue;
-          }
-          let size = 0;
-          try {
-            size = (await fs.stat(filePath)).size;
-          } catch {
-            // Skip unreadable files
-          }
-          titleSizes.set(match[1], (titleSizes.get(match[1]) || 0) + size);
-        }
-        let biggestTitle = null;
-        let biggestTitleSize = 0;
-        for (const [titleId, totalSize] of titleSizes) {
-          if (totalSize > biggestTitleSize) {
-            biggestTitle = titleId;
-            biggestTitleSize = totalSize;
-          }
-        }
-        if (biggestTitle) {
-          const targetIfoName = `VTS_${biggestTitle}_0.IFO`.toUpperCase();
-          const ifoForTitle = titleIfos.find(
-            (ifoPath) => path.basename(ifoPath).toUpperCase() === targetIfoName
-          );
-          if (ifoForTitle) {
-            return ifoForTitle;
-          }
-        }
-      }
-    } catch {
-      // Se non riusciamo a leggere la cartella IFO ripieghiamo sui VOB.
-    }
-
-    // 3) Fallback: nessun IFO utilizzabile, scegliamo tra i VOB del film
-    //    (menu esclusi) per durata e poi dimensione.
-    const isMenuVob = (filePath) => {
-      const base = path.basename(filePath).toUpperCase();
-      return base === 'VIDEO_TS.VOB' || /^VTS_\d+_0\.VOB$/.test(base);
-    };
-    const contentVobs = videoFiles.filter((filePath) => !isMenuVob(filePath));
-    const candidates = contentVobs.length ? contentVobs : videoFiles;
-    let best = null;
-    let bestDuration = 0;
-    let bestSize = 0;
-    for (const filePath of candidates) {
-      const duration = await getMediaDurationSeconds(filePath);
-      let size = 0;
-      try {
-        size = (await fs.stat(filePath)).size;
-      } catch {
-        // Skip unreadable files
-      }
-      if (duration > bestDuration || (duration === bestDuration && size > bestSize)) {
-        best = filePath;
-        bestDuration = duration;
-        bestSize = size;
-      }
-    }
-    if (best) {
-      return best;
-    }
-  }
-  return pickMainVideoBySize(videoFiles);
 }
 
 // ===== Metadata providers (OMDb/TMDb/TVDb/AniList) =====
@@ -2028,291 +1684,13 @@ async function tvdbFetchEpisodes(seriesId, token, language) {
   };
 }
 
-function buildRenamePlan(payload) {
-  const warnings = [];
-  const ops = [];
-
-  if (!payload || !payload.targetPath) {
-    warnings.push('Percorso mancante.');
-    return { ops, warnings };
-  }
-
-  const targetPath = payload.targetPath;
-  const baseName = payload.baseName || '';
-  const renameFiles = Boolean(payload.renameFiles);
-  const renameFolder = Boolean(payload.renameFolder);
-  const fileRenames = Array.isArray(payload.fileRenames) ? payload.fileRenames : [];
-  const folderName = payload.folderName || baseName;
-  const stats = fsSync.existsSync(targetPath) ? fsSync.statSync(targetPath) : null;
-
-  if (!stats) {
-    warnings.push('Percorso non trovato.');
-    return { ops, warnings };
-  }
-
-  if (stats.isFile()) {
-    if (renameFiles) {
-      const renameBase = fileRenames[0]?.baseName || baseName;
-      if (!renameBase) {
-        warnings.push('Nome base mancante per il file.');
-      } else {
-        const parsed = path.parse(targetPath);
-        const newFilePath = path.join(parsed.dir, `${renameBase}${parsed.ext}`);
-        if (path.resolve(newFilePath) !== path.resolve(targetPath)) {
-          ops.push({ from: targetPath, to: newFilePath, type: 'file' });
-        }
-      }
-    }
-
-    if (renameFolder && folderName) {
-      const parentDir = path.dirname(targetPath);
-      const parentParsed = path.parse(parentDir);
-      const newFolderPath = path.join(parentParsed.dir, folderName);
-      if (path.resolve(newFolderPath) !== path.resolve(parentDir)) {
-        ops.push({ from: parentDir, to: newFolderPath, type: 'folder' });
-      }
-    }
-  } else if (stats.isDirectory()) {
-    if (renameFiles) {
-      if (!fileRenames.length) {
-        warnings.push('Nessun file pronto per la rinomina.');
-      } else {
-        for (const item of fileRenames) {
-          if (!item?.path || !item?.baseName) {
-            warnings.push('Nome base mancante per uno dei file.');
-            continue;
-          }
-          const parsed = path.parse(item.path);
-          const newFilePath = path.join(parsed.dir, `${item.baseName}${parsed.ext}`);
-          if (path.resolve(newFilePath) !== path.resolve(item.path)) {
-            ops.push({ from: item.path, to: newFilePath, type: 'file' });
-          }
-        }
-      }
-    }
-
-    if (renameFolder && folderName) {
-      const dirParsed = path.parse(targetPath);
-      const newFolderPath = path.join(dirParsed.dir, folderName);
-      if (path.resolve(newFolderPath) !== path.resolve(targetPath)) {
-        ops.push({ from: targetPath, to: newFolderPath, type: 'folder' });
-      }
-    }
-  }
-
-  const collisions = ops.filter(
-    (op) => fsSync.existsSync(op.to) && path.resolve(op.to) !== path.resolve(op.from)
-  );
-  if (collisions.length) {
-    warnings.push('Uno o piu percorsi di destinazione esistono gia.');
-  }
-
-  const seenTargets = new Set();
-  const duplicateTargets = [];
-  for (const op of ops) {
-    const resolved = path.resolve(op.to);
-    if (seenTargets.has(resolved)) {
-      duplicateTargets.push(op.to);
-    } else {
-      seenTargets.add(resolved);
-    }
-  }
-  if (duplicateTargets.length) {
-    warnings.push('Alcuni file verrebbero rinominati sullo stesso nome.');
-  }
-
-  return { ops, warnings };
-}
-
-function createWindow() {
-  const iconPath = path.join(
-    __dirname,
-    'assets',
-    'icons',
-    process.platform === 'win32' ? 'app.ico' : 'app.png'
-  );
-  const win = new BrowserWindow({
-    width: 1600,
-    height: 960,
-    minWidth: 1280,
-    minHeight: 840,
-    autoHideMenuBar: true,
-    backgroundColor: '#111319',
-    icon: iconPath,
-    webPreferences: {
-      contextIsolation: true,
-      preload: path.join(__dirname, 'preload.js')
-    }
-  });
-
-  Menu.setApplicationMenu(null);
-  win.loadFile(path.join(__dirname, 'app', 'index.html'));
-}
-
-app.whenReady().then(() => {
-  createWindow();
-  const toggleDevTools = () => {
-    const win = BrowserWindow.getFocusedWindow();
-    if (!win) {
-      return;
-    }
-    if (win.webContents.isDevToolsOpened()) {
-      win.webContents.closeDevTools();
-    } else {
-      win.webContents.openDevTools({ mode: 'detach' });
-    }
-  };
-  globalShortcut.register('CommandOrControl+Shift+I', toggleDevTools);
-  globalShortcut.register('F12', toggleDevTools);
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
-  });
-});
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
-});
-
-app.on('will-quit', () => {
-  globalShortcut.unregisterAll();
-});
-
 // ===== IPC handlers =====
-ipcMain.handle('select-file', async () => {
-  const result = await dialog.showOpenDialog({
-    properties: ['openFile'],
-    filters: [
-      {
-        name: 'Video',
-        extensions: ['mkv', 'mp4', 'ts', 'm2ts', 'vob', 'avi', 'mov', 'iso']
-      }
-    ]
-  });
-  if (result.canceled || !result.filePaths.length) {
-    return null;
-  }
-  return result.filePaths[0];
-});
-
-ipcMain.handle('select-any-file', () => selectExecutableFile(dialog));
-
-ipcMain.handle('app-version', () => app.getVersion());
-
-ipcMain.on('secret-store:get', (event) => {
-  try {
-    event.returnValue = loadStoredSecrets();
-  } catch {
-    event.returnValue = {};
-  }
-});
-
-ipcMain.on('secret-store:set', (event, settings) => {
-  try {
-    event.returnValue = saveStoredSecrets(settings);
-  } catch {
-    event.returnValue = false;
-  }
-});
-
-ipcMain.handle('save-file', async (_event, { defaultName, content }) => {
-  const safeName = String(defaultName || 'export').replace(/[/\\:*?"<>|]/g, '_');
-  const { canceled, filePath } = await dialog.showSaveDialog({
-    defaultPath: safeName,
-    filters: [{ name: 'Text', extensions: ['txt'] }]
-  });
-  if (canceled || !filePath) return { saved: false };
-  await fs.writeFile(filePath, content, 'utf8');
-  return { saved: true, filePath };
-});
-
 ipcMain.handle('save-file-direct', async (_event, { filePath: targetPath, content }) => {
   const safe = String(targetPath || '').trim();
   if (!safe) return { saved: false };
   await fs.mkdir(path.dirname(safe), { recursive: true });
   await fs.writeFile(safe, content, 'utf8');
   return { saved: true, filePath: safe };
-});
-
-ipcMain.handle('mkv-get-tracks', async (_event, { filePath: mkvFile, mkvmergePath }) => {
-  const bin = String(mkvmergePath || 'mkvmerge').trim() || 'mkvmerge';
-  try {
-    const { stdout } = await runProcess(bin, ['-J', mkvFile]);
-    return { ok: true, data: JSON.parse(stdout) };
-  } catch (err) {
-    return { ok: false, error: String(err?.message || err) };
-  }
-});
-
-ipcMain.handle('mkv-clear-tags', async (_event, { filePath: mkvFile, mkvpropeditPath }) => {
-  const bin = String(mkvpropeditPath || 'mkvpropedit').trim() || 'mkvpropedit';
-  try {
-    // Rimuove tutti i tag globali e il titolo del file
-    await runProcess(bin, [mkvFile, '--tags', 'all:', '--edit', 'info', '--delete', 'title']);
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: String(err?.message || err) };
-  }
-});
-
-ipcMain.handle('mkv-apply-tags', async (_event, { filePath: mkvFile, mkvpropeditPath, xmlContent, title, tracks }) => {
-  const bin = String(mkvpropeditPath || 'mkvpropedit').trim() || 'mkvpropedit';
-  const tmpFiles = [];
-
-  function escXml(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  }
-
-  try {
-    // 1. Scrivi XML tag globali
-    const tmpXml = path.join(os.tmpdir(), `shri_tags_${Date.now()}.xml`);
-    tmpFiles.push(tmpXml);
-    await fs.writeFile(tmpXml, xmlContent, 'utf-8');
-
-    // 2. Titolo file MKV
-    if (title) {
-      await runProcess(bin, [mkvFile, '--edit', 'info', '--set', `title=${title}`]);
-    }
-
-    // 3. Proprietà tracce (language + name) — name solo se non vuoto
-    for (const t of (tracks || [])) {
-      if (!t.editSelector) continue;
-      const setArgs = [];
-      if (t.language) setArgs.push('--set', `language=${t.language}`);
-      if (t.trackTitle) setArgs.push('--set', `name=${t.trackTitle}`);
-      if (setArgs.length) await runProcess(bin, [mkvFile, '--edit', t.editSelector, ...setArgs]);
-    }
-
-    // 4. Applica tag globali (IMDB / TMDB / TVDB / Encoder)
-    await runProcess(bin, [mkvFile, '--tags', `all:${tmpXml}`]);
-
-    // 5. Applica Source per traccia via --tags track:N: (evita problemi UID 64-bit)
-    for (const t of (tracks || [])) {
-      if (!t.source || !t.trackNumber) continue;
-      const trackXml =
-        `<?xml version="1.0" encoding="UTF-8"?>\n` +
-        `<!DOCTYPE Tags SYSTEM "matroska-tags.dtd">\n` +
-        `<Tags>\n  <Tag>\n    <Targets/>\n` +
-        `    <Simple><Name>Source</Name><String>${escXml(t.source)}</String></Simple>\n` +
-        `  </Tag>\n</Tags>`;
-      const tmpTrackXml = path.join(os.tmpdir(), `shri_track_${t.trackNumber}_${Date.now()}.xml`);
-      tmpFiles.push(tmpTrackXml);
-      await fs.writeFile(tmpTrackXml, trackXml, 'utf-8');
-      await runProcess(bin, [mkvFile, '--tags', `track:${t.trackNumber}:${tmpTrackXml}`]);
-    }
-
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: String(err?.message || err) };
-  } finally {
-    for (const f of tmpFiles) {
-      await fs.unlink(f).catch(() => {});
-    }
-  }
 });
 
 ipcMain.handle('list-dir', async (_event, dirPath) => {
@@ -2934,79 +2312,6 @@ ipcMain.handle('reupload-screenshots', async (_event, payload) => {
   return { ok: results.some((r) => r.ok), images: results };
 });
 
-ipcMain.handle('select-folder', async () => {
-  const result = await dialog.showOpenDialog({
-    properties: ['openDirectory']
-  });
-  if (result.canceled || !result.filePaths.length) {
-    return null;
-  }
-  return result.filePaths[0];
-});
-
-ipcMain.handle('scan-path', async (_event, targetPath) => {
-  if (!targetPath) {
-    return null;
-  }
-
-  const stats = await fs.stat(targetPath);
-  let kind = 'file';
-  let videoFiles = [];
-  let mainVideo = null;
-
-  if (stats.isDirectory()) {
-    kind = 'dir';
-    videoFiles = await collectVideoFiles(targetPath);
-    mainVideo = await pickMainVideo(videoFiles);
-  } else {
-    videoFiles = [targetPath];
-    mainVideo = targetPath;
-  }
-
-  let mediaInfo = null;
-  if (mainVideo) {
-    try {
-      mediaInfo = await analyzeMedia(mainVideo);
-    } catch (error) {
-      mediaInfo = { error: String(error) };
-    }
-  }
-
-  // La dimensione totale distingue DVD5 (single layer) da DVD9 (dual layer):
-  // la calcoliamo solo per le strutture disco per non scandire cartelle enormi.
-  let totalSize = 0;
-  const isDiscDir =
-    kind === 'dir' &&
-    videoFiles.some((filePath) => /[\\/](VIDEO_TS|BDMV)[\\/]/i.test(filePath));
-  if (isDiscDir) {
-    try {
-      totalSize = await getTotalSize(targetPath);
-    } catch {
-      totalSize = 0;
-    }
-  }
-
-  return {
-    kind,
-    videoFiles,
-    mainVideo,
-    mediaInfo,
-    totalSize
-  };
-});
-
-ipcMain.handle('mediainfo-text', async (_event, filePath) => {
-  if (!filePath) {
-    return { text: '', error: 'Percorso file mancante.' };
-  }
-  try {
-    const text = await analyzeMediaText(filePath);
-    return { text: ensureMediaInfoCompleteName(text, filePath) };
-  } catch (error) {
-    return { text: '', error: String(error) };
-  }
-});
-
 ipcMain.handle('bdinfo-cancel', async (_event, payload) => {
   const requestId = String(payload?.requestId || '').trim();
   if (!requestId) {
@@ -3356,88 +2661,6 @@ ipcMain.handle('bdinfo-text', async (_event, payload) => {
   }
 });
 
-ipcMain.handle('read-services', async () => {
-  const servicesPath = path.join(__dirname, 'app', 'services.json');
-  try {
-    const raw = await readFile(servicesPath, 'utf-8');
-    return { ok: true, data: JSON.parse(raw) };
-  } catch (error) {
-    return { ok: false, data: [], error: String(error) };
-  }
-});
-
-ipcMain.handle('preview-rename', async (_event, payload) => {
-  return buildRenamePlan(payload);
-});
-
-// Rimappa un percorso attraverso le rinomine di cartella già eseguite, così che
-// un file/cartella figlio venga spostato sotto il nuovo nome del genitore.
-// Rende l'applicazione delle rinomine indipendente dall'ordine di esecuzione.
-function remapPathThroughFolders(inputPath, folderRenames) {
-  let result = inputPath;
-  for (const { from, to } of folderRenames) {
-    if (path.resolve(result) === path.resolve(from)) {
-      result = to;
-      continue;
-    }
-    const rel = path.relative(from, result);
-    if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
-      result = path.join(to, rel);
-    }
-  }
-  return result;
-}
-
-ipcMain.handle('apply-rename', async (_event, payload) => {
-  const plan = buildRenamePlan(payload);
-  if (!plan.ops.length) {
-    return { ok: false, warnings: plan.warnings, results: [] };
-  }
-
-  if (plan.warnings.some((warning) => warning.includes('esistono gia'))) {
-    return { ok: false, warnings: plan.warnings, results: [] };
-  }
-
-  // I file vanno sempre rinominati PRIMA delle cartelle che li contengono,
-  // altrimenti il loro percorso non esisterebbe più (errore "percorso non
-  // trovato"). Ordina: prima i file, poi le cartelle; a parità di tipo prima i
-  // percorsi più profondi. In più, rimappa ogni percorso attraverso le cartelle
-  // già rinominate, così l'operazione è corretta qualunque sia l'ordine.
-  const pathDepth = (value) => String(value || '').split(/[\\/]/).filter(Boolean).length;
-  const sortedOps = [...plan.ops].sort((a, b) => {
-    const rankA = a.type === 'folder' ? 1 : 0;
-    const rankB = b.type === 'folder' ? 1 : 0;
-    if (rankA !== rankB) {
-      return rankA - rankB;
-    }
-    return pathDepth(b.from) - pathDepth(a.from);
-  });
-
-  const results = [];
-  const completedFolderRenames = [];
-
-  for (const op of sortedOps) {
-    const actualFrom = remapPathThroughFolders(op.from, completedFolderRenames);
-    const actualTo = remapPathThroughFolders(op.to, completedFolderRenames);
-    try {
-      await fs.rename(actualFrom, actualTo);
-      results.push({ from: op.from, to: op.to, ok: true });
-      if (op.type === 'folder') {
-        completedFolderRenames.push({ from: op.from, to: op.to });
-      }
-    } catch (error) {
-      results.push({ from: op.from, to: op.to, ok: false, error: String(error) });
-    }
-  }
-
-  const failed = results.filter((result) => !result.ok);
-  return {
-    ok: failed.length === 0,
-    warnings: plan.warnings,
-    results
-  };
-});
-
 ipcMain.handle('create-torrent', async (_event, payload) => {
   try {
     const targetPath = payload?.targetPath || '';
@@ -3784,37 +3007,6 @@ ipcMain.handle('transmission-test', async (_event, payload) => {
     return { ok: false, error: error?.message || 'Errore Transmission.' };
   }
 });
-ipcMain.handle('open-external', async (_event, url) => {
-  if (typeof url !== 'string') {
-    return { ok: false, error: 'URL non valido.' };
-  }
-  const trimmed = url.trim();
-  if (!/^https?:\/\//i.test(trimmed)) {
-    return { ok: false, error: 'Schema non supportato.' };
-  }
-  try {
-    await shell.openExternal(trimmed);
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, error: String(error) };
-  }
-});
-
-ipcMain.handle('open-path', async (_event, targetPath) => {
-  if (typeof targetPath !== 'string' || !targetPath.trim()) {
-    return { ok: false, error: 'Percorso non valido.' };
-  }
-  try {
-    const result = await shell.openPath(targetPath);
-    if (result) {
-      return { ok: false, error: result };
-    }
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, error: String(error) };
-  }
-});
-
 async function enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, fallbackTitle = '') {
   if (!tmdbKey || !result?.tmdbId) {
     return;

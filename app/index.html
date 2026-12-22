@@ -2,13 +2,14 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.themoviedb.org https://www.omdbapi.com https://api4.thetvdb.com https://api.github.com; img-src 'self' data: https:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SHRI - Tools</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="icon.png" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="web.css" />
 </head>
 <body>
   <div class="app">
@@ -18,13 +19,14 @@
         <p>Toolkit automatizzato di rinomina e caricamento .torrent</p>
       </div>
       <div class="header-actions">
-        <div id="appHealth" class="app-health" data-status="red" aria-label="Stato app">
+        <div id="appHealth" data-phase="3" class="app-health" data-status="red" aria-label="Stato app">
           <span class="app-health-dot" aria-hidden="true"></span>
           <span class="app-health-label">Health Check</span>
           <div id="appHealthTooltip" class="app-health-tooltip"></div>
         </div>
-        <button id="openHistoryBtn" class="secondary">Storico</button>
+        <button id="openHistoryBtn" data-phase="3" class="secondary">Storico</button>
         <button id="openSettingsBtn" class="secondary">Impostazioni</button>
+        <button id="logoutBtn" class="secondary" type="button">Esci</button>
         <button id="themeToggle" class="theme-toggle" type="button" aria-label="Attiva tema chiaro">
           <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <circle cx="12" cy="12" r="4"></circle>
@@ -44,17 +46,24 @@
     </div>
 
     <div class="content-grid">
+      <nav class="section file-browser" id="fileBrowser" aria-label="File sul server">
+        <div class="section-header">
+          <h2>File</h2>
+          <div class="section-actions">
+            <button id="browserUp" class="secondary small" type="button" aria-label="Cartella superiore" title="Cartella superiore">↑</button>
+            <button id="browserRefresh" class="secondary small" type="button" aria-label="Aggiorna elenco" title="Aggiorna elenco">↻</button>
+          </div>
+        </div>
+        <div id="browserPath" class="browser-path"></div>
+        <input id="browserFilter" type="search" placeholder="Filtra per nome" aria-label="Filtra per nome" />
+        <ul id="browserList" class="browser-list"></ul>
+      </nav>
       <div class="left-stack">
         <section class="section" id="sourceSection">
           <div class="section-header">
             <h2>Sorgente</h2>
-            <div class="section-actions">
-              <button id="selectFileBtn" class="primary">Seleziona file</button>
-              <button id="selectFolderBtn" class="primary">Seleziona cartella</button>
-            </div>
           </div>
-          <div id="selectedPath" class="path">Seleziona un file/cartella o trascinalo qui.</div>
-          <div class="drop-hint">Rilascia qui</div>
+          <div id="selectedPath" class="path">Scegli un video o una cartella dal pannello File.</div>
           <div class="scan-row">
             <div id="scanHint" class="hint scan-hint">
               <span id="scanHintLabel" class="scan-hint-label"></span>
@@ -243,10 +252,10 @@
           <div class="section-header">
             <h2>Metadata</h2>
             <div class="section-actions">
-              <label class="checkbox inline">
+              <label class="checkbox inline" data-phase="2">
                 <input id="autoDetectToggle" type="checkbox" checked />Auto-detect
               </label>
-              <button id="autoDetectBtn" class="secondary">Rileva</button>
+              <button id="autoDetectBtn" data-phase="2" class="secondary">Rileva</button>
             </div>
           </div>
           <div class="row metadata-row">
@@ -320,7 +329,7 @@
           </div>
           <div class="fetch-line">
             <div id="fetchBadge" class="badge hidden"></div>
-            <div id="fetchStatus" class="hint"></div>
+            <div id="fetchStatus" data-phase="2" class="hint"></div>
           </div>
         </section>
 
@@ -330,10 +339,11 @@
             <div class="section-actions">
               <button id="clearMkvTagsBtn" class="secondary small" type="button">Pulisci Tag</button>
               <button id="loadMkvTracksBtn" class="secondary small" type="button">Carica tracce</button>
+              <button id="cancelMkvTagsBtn" class="secondary small hidden" type="button">Interrompi</button>
               <button id="applyMkvTagsBtn" class="primary small" type="button">Applica Tag MKV</button>
             </div>
           </div>
-          <div class="row">
+          <div class="row mkv-tags-row">
             <div class="field">
               <label for="mkvTagsMkvTitle">Titolo MKV</label>
               <input id="mkvTagsMkvTitle" type="text" placeholder="Titolo del file MKV" />
@@ -355,11 +365,12 @@
               <input id="mkvTagsEncoder" type="text" placeholder="SHRI" />
             </div>
           </div>
+          <div class="hint">Il titolo accetta <code>{episodio}</code> (S01E02) e <code>{nome}</code> (nome del file): l’anteprima è nell’elenco dei file.</div>
           <div class="mkv-tracks-wrapper">
             <table class="mkv-tracks-table">
               <thead>
                 <tr>
-                  <th>UID</th>
+                  <th>N.</th>
                   <th>Tipo</th>
                   <th>Codec</th>
                   <th>Lingua</th>
@@ -372,10 +383,24 @@
               </tbody>
             </table>
           </div>
-          <div id="mkvTagsLog" class="mkv-log hidden"></div>
+          <div id="mkvFilesWrapper" class="mkv-tracks-wrapper mkv-files-wrapper hidden">
+            <table class="mkv-tracks-table">
+              <thead>
+                <tr>
+                  <th><span class="visually-hidden">Includi</span></th>
+                  <th>File</th>
+                  <th>Titolo attuale</th>
+                  <th>Nuovo titolo</th>
+                  <th>Stato</th>
+                </tr>
+              </thead>
+              <tbody id="mkvFilesBody"></tbody>
+            </table>
+          </div>
+          <div id="mkvTagsLog" class="mkv-log hidden" role="status"></div>
         </section>
 
-        <section class="section" id="trackerBbcodeSection">
+        <section class="section" id="trackerBbcodeSection" data-phase="3">
           <div class="section-header">
             <h2>Analisi e Modifica Torrent</h2>
           </div>
@@ -405,8 +430,8 @@
           </div>
           <div class="action-row">
             <button id="applyRenameBtn" class="primary">Applica rinomina</button>
-            <button id="reopenLastUploadBtn" class="secondary small hidden push-right" type="button">Riapri ultimo upload</button>
-            <button id="openUploadWizardBtn" class="success torrent-button" type="button">Upload Wizard</button>
+            <button id="reopenLastUploadBtn" data-phase="3" class="secondary small hidden push-right" type="button">Riapri ultimo upload</button>
+            <button id="openUploadWizardBtn" data-phase="3" class="success torrent-button" type="button">Upload Wizard</button>
           </div>
           <div id="renameHint" class="hint"></div>
         </section>
@@ -439,6 +464,11 @@
           <div id="renamePlanList" class="plan-list"></div>
           <div id="warningList" class="warning-list"></div>
         </section>
+
+        <section class="section">
+          <h2>Rinomine recenti</h2>
+          <ul id="renameHistoryList" class="rename-history hint"></ul>
+        </section>
       </aside>
     </div>
   </div>
@@ -466,7 +496,7 @@
               <option value="">Originale</option>
             </select>
           </div>
-          <div class="field">
+          <div class="field" data-phase="3">
             <label for="settingsTorrentOutputInput">Cartella output job (torrent, screen, bbcode)</label>
             <div class="input-with-action">
               <input id="settingsTorrentOutputInput" type="text" placeholder="Seleziona cartella" />
@@ -490,17 +520,13 @@
               </button>
             </div>
           </div>
-          <div class="field">
-            <label for="unit3dBaseUrlInput">Base URL</label>
-            <input id="unit3dBaseUrlInput" type="text" placeholder="https://shareisland.org" />
-          </div>
         </div>
         <div class="row">
           <div class="field">
             <label for="unit3dApiKeyInput">API Key</label>
             <div class="input-with-icon">
               <input id="unit3dApiKeyInput" type="password" placeholder="API key UNIT3D" />
-              <button class="icon-button key-verify" type="button" data-service="unit3d" data-input="unit3dApiKeyInput" data-base="unit3dBaseUrlInput" aria-label="Verifica chiave UNIT3D">
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="unit3d" data-input="unit3dApiKeyInput" aria-label="Verifica chiave UNIT3D">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -515,7 +541,7 @@
           </div>
         </div>
         <div class="row">
-          <div class="hint">PID e API key sono usati per l’upload automatico.</div>
+          <div class="hint">Le chiavi restano sul server, cifrate: qui si vede solo se sono impostate. Serviranno per metadata (Fase 2) e upload (Fase 3).</div>
         </div>
       </div>
       <div class="settings-block" data-settings-scope="all">
@@ -525,7 +551,7 @@
             <label for="omdbKeyInput">OMDb API Key</label>
             <div class="input-with-icon">
               <input id="omdbKeyInput" type="password" placeholder="Chiave OMDb" />
-              <button class="icon-button key-verify" type="button" data-service="omdb" data-input="omdbKeyInput" aria-label="Verifica chiave OMDb">
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="omdb" data-input="omdbKeyInput" aria-label="Verifica chiave OMDb">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -542,7 +568,7 @@
             <label for="tmdbKeyInput">TMDb API Key</label>
             <div class="input-with-icon">
               <input id="tmdbKeyInput" type="password" placeholder="Chiave TMDb" />
-              <button class="icon-button key-verify" type="button" data-service="tmdb" data-input="tmdbKeyInput" aria-label="Verifica chiave TMDb">
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="tmdb" data-input="tmdbKeyInput" aria-label="Verifica chiave TMDb">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -559,7 +585,7 @@
             <label for="tvdbKeyInput">TVDB API Key</label>
             <div class="input-with-icon">
               <input id="tvdbKeyInput" type="password" placeholder="Chiave TVDB" />
-              <button class="icon-button key-verify" type="button" data-service="tvdb" data-input="tvdbKeyInput" aria-label="Verifica chiave TVDB">
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="tvdb" data-input="tvdbKeyInput" aria-label="Verifica chiave TVDB">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -593,7 +619,7 @@
           </label>
         </div>
       </div>
-      <div class="settings-block" data-settings-scope="all">
+      <div class="settings-block" data-phase="2" data-settings-scope="all">
         <h3 class="settings-title">Screenshot & Image Host</h3>
         <div class="row settings-grid">
           <div class="field">
@@ -634,7 +660,7 @@
             <label for="imgbbKeyInput">imgBB API Key</label>
             <div class="input-with-icon">
               <input id="imgbbKeyInput" type="password" placeholder="Chiave imgBB" />
-              <button class="icon-button key-verify" type="button" data-service="imgbb" data-input="imgbbKeyInput" aria-label="Verifica chiave imgBB">
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="imgbb" data-input="imgbbKeyInput" aria-label="Verifica chiave imgBB">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -651,7 +677,7 @@
             <label for="ptscreensKeyInput">PTScreens API Key</label>
             <div class="input-with-icon">
               <input id="ptscreensKeyInput" type="password" placeholder="Chiave PTScreens" />
-              <button class="icon-button key-verify" type="button" data-service="ptscreens" data-input="ptscreensKeyInput" aria-label="Verifica chiave PTScreens">
+              <button data-phase="2" class="icon-button key-verify" type="button" data-service="ptscreens" data-input="ptscreensKeyInput" aria-label="Verifica chiave PTScreens">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <path d="M5 12l4 4 10-10"></path>
                 </svg>
@@ -666,17 +692,9 @@
           </div>
         </div>
       </div>
-      <div class="settings-block" data-settings-scope="all">
+      <div class="settings-block" data-phase="3" data-settings-scope="all">
         <h3 class="settings-title">Creazione torrent</h3>
         <div class="row">
-          <div class="field">
-            <label for="settingsMkbrrPathInput">Percorso mkbrr (opzionale)</label>
-            <div class="input-with-action">
-              <input id="settingsMkbrrPathInput" type="text" placeholder="Seleziona l'eseguibile mkbrr" />
-              <button id="browseMkbrrPathBtn" class="secondary small" type="button">Sfoglia</button>
-            </div>
-            <div class="hint">Puoi scaricarlo <a href="https://github.com/autobrr/mkbrr/releases" data-external="https://github.com/autobrr/mkbrr/releases">QUI</a>.</div>
-          </div>
           <div class="field">
             <label for="settingsMkbrrWorkersInput">Workers mkbrr</label>
             <input
@@ -689,36 +707,7 @@
           </div>
         </div>
       </div>
-      <div class="settings-block" data-settings-scope="all">
-        <h3 class="settings-title">Tools</h3>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="ffmpegPathInput">Percorso FFmpeg</label>
-            <div class="input-with-action">
-              <input id="ffmpegPathInput" type="text" placeholder="Seleziona l'eseguibile ffmpeg" />
-              <button id="browseFfmpegBtn" class="secondary small" type="button">Sfoglia</button>
-            </div>
-            <div id="ffmpegHint" class="hint"></div>
-          </div>
-          <div class="field">
-            <label for="settingsBdinfoPathInput">Percorso BDInfo (opzionale)</label>
-            <div class="input-with-action">
-              <input id="settingsBdinfoPathInput" type="text" placeholder="Seleziona l'eseguibile BDInfoCLI" />
-              <button id="browseBdinfoPathBtn" class="secondary small" type="button">Sfoglia</button>
-            </div>
-            <div class="hint">Puoi scaricarlo <a href="https://github.com/Audionut/BDInfoCLI-ng/releases" data-external="https://github.com/Audionut/BDInfoCLI-ng/releases">QUI</a>.</div>
-          </div>
-          <div class="field">
-            <label for="settingsMkvpropeditPathInput">Percorso mkvpropedit (opzionale)</label>
-            <div class="input-with-action">
-              <input id="settingsMkvpropeditPathInput" type="text" placeholder="Seleziona l'eseguibile mkvpropedit" />
-              <button id="browseMkvpropeditPathBtn" class="secondary small" type="button">Sfoglia</button>
-            </div>
-            <div class="hint">Puoi scaricarlo <a href="https://mkvtoolnix.download/downloads.html" data-external="https://mkvtoolnix.download/downloads.html">QUI</a>.</div>
-          </div>
-        </div>
-      </div>
-      <div class="settings-block" data-settings-scope="all">
+      <div class="settings-block" data-phase="3" data-settings-scope="all">
         <h3 class="settings-title">Client torrent</h3>
         <div class="row settings-grid">
           <div class="field">
@@ -858,8 +847,8 @@
       </div>
       <div class="settings-footer">
         <div class="settings-footer-left">
-          <button id="qbitTestBtn" class="secondary small" type="button">Test connessione</button>
-          <button id="transmissionTestBtn" class="secondary small hidden" type="button">Test connessione</button>
+          <button id="qbitTestBtn" data-phase="3" class="secondary small" type="button">Test connessione</button>
+          <button id="transmissionTestBtn" data-phase="3" class="secondary small hidden" type="button">Test connessione</button>
           <div id="settingsHint" class="hint"></div>
           <div id="qbitTestHint" class="hint"></div>
           <div id="transmissionTestHint" class="hint hidden"></div>
@@ -1379,6 +1368,6 @@
     </div>
   </div>
 
-  <script type="module" src="renderer.js"></script>
+  <script type="module" src="boot.js"></script>
 </body>
 </html>

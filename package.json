@@ -1,47 +1,23 @@
 {
   "name": "shri-tools",
-  "version": "5.4.3",
+  "version": "6.0.0-alpha.1",
   "private": true,
-  "description": "SHRI tools",
+  "description": "SHRI - Tools: rinomina, tag MKV e upload su ShareIsland, dal browser",
   "author": {
     "name": "tiberio87",
     "email": "r0cks_7@proton.me"
   },
-  "main": "main.js",
+  "main": "server/index.js",
   "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder",
+    "start": "node server/index.js",
     "test": "node --test"
   },
   "dependencies": {
     "create-torrent": "^6.1.0",
+    "express": "^5.3.0",
     "mediainfo.js": "^0.3.7"
   },
-  "devDependencies": {
-    "electron": "^40.0.0",
-    "electron-builder": "^26.4.0"
-  },
-  "build": {
-    "appId": "com.exus.shri-tools",
-    "productName": "SHRI-Tools",
-    "portable": {},
-    "win": {
-      "icon": "assets/icons/app.ico",
-      "target": [
-        "portable"
-      ]
-    },
-    "linux": {
-      "icon": "assets/icons/app.png",
-      "category": "Utility",
-      "maintainer": "tiberio87 <r0cks_7@proton.me>"
-    },
-    "files": [
-      "assets/icons/**/*",
-      "app/**/*",
-      "main.js",
-      "preload.js",
-      "package.json"
-    ]
+  "engines": {
+    "node": ">=22.12"
   }
 }

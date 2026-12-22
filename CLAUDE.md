@@ -2,8 +2,8 @@
 
 Trasformazione di SHRI-Tools da app Electron a web app self-hosted per Docker.
 
-> **Stato: PROPOSTA, in attesa dell'ok del proprietario.** Nessun codice della
-> Fase 1 va scritto prima. Aggiornare questa riga e "Avanzamento" a ogni fase.
+> **Stato: architettura approvata, Fase 1 completata.** La Fase 2 aspetta l'ok
+> del proprietario. Aggiornare questa riga e "Avanzamento" a ogni fase.
 
 ## Vincoli (decisi dal proprietario)
 
@@ -21,15 +21,15 @@ Trasformazione di SHRI-Tools da app Electron a web app self-hosted per Docker.
 - **Mai upload veri senza chiederlo prima**, e mai toccare media reali. Nei test
   tracker, host immagini e client torrent sono server finti locali.
 
-## Architettura (proposta)
+## Architettura
 
 ```
 app/                 interfaccia, riusata (moduli ES, nessun bundler)
   renderer/          logica di titoli, parsing e regole: resta qui, condivisa coi test
-  web-api.js         nuovo: definisce window.api sopra fetch + SSE
-  file-browser.js    nuovo: sostituisce i dialog di sistema
+  web-api.js         window.api sopra fetch + SSE; boot.js lo avvia prima di renderer.js
+  web.css            stili della versione web, sopra style.css
   login.html
-server/              nuovo, CommonJS
+server/              CommonJS
   index.js           avvio; app.js crea l'app senza metterla in ascolto (per i test)
   config.js          variabili d'ambiente, validate all'avvio
   auth.js            login, sessioni, limite ai tentativi, controllo Origin
@@ -43,9 +43,12 @@ tests/
 
 - **Express 5** come unica nuova dipendenza runtime; crittografia con
   `node:crypto`; test con `node --test`. Nessun framework né bundler nel frontend.
-- `main.js` si svuota man mano: gli handler vengono *spostati* in
+- L'interfaccia delle Fasi 2 e 3 è nascosta da `data-phase="2|3"` (regola in
+  `app/web.css`): a fine fase togliere gli attributi, non riscrivere il markup.
+- `main.js` non è più eseguibile: contiene solo gli handler ancora da migrare e
+  si svuota man mano: gli handler vengono *spostati* in
   `server/services/`, non duplicati. `main` resta sulla versione Electron fino
-  al merge finale; `main.js` e `preload.js` spariscono a fine Fase 3.
+  al merge finale; `main.js` sparisce a fine Fase 3.
 - Le risposte mantengono la forma attuale (`{ ok, error, ... }`), così i moduli
   in `app/renderer/` cambiano il meno possibile.
 
@@ -93,9 +96,10 @@ tests/
 
 ## Comandi
 
-- Test: `npm test`
-- Oggi il repo contiene solo l'app Electron (`npm start`). Aggiungere qui i
-  comandi del server quando esistono.
+- Test: `npm test` (quelli sui tag richiedono `ffmpeg` e `mkvtoolnix`, altrimenti
+  sono saltati)
+- Avvio locale: `SHRI_PASSWORD=... SHRI_MEDIA_DIRS=/percorso SHRI_DATA_DIR=/percorso npm start`
+- Docker: `docker compose up -d --build` (password in `.env`)
 
 ## Note sul repo
 
@@ -103,12 +107,14 @@ tests/
   radice va aggiunto lì, altrimenti non viene committato.
 - Un push su `main` pubblica `ghcr.io/tiberio87/shri-tools:latest`: unire la
   versione web in `main` la distribuisce a tutti.
+- `release.yml` compila ancora l'`.exe` Electron (`npm run dist`, che non esiste
+  più): va deciso cosa farne prima di unire in `main`.
 - Regole di naming ufficiali: `docs/RULES.txt`. `docs/DEVELOPMENT.md` descrive
   l'app Electron ed è in parte superato (cita `ua-mode.js`, che non esiste).
 - Interfaccia, messaggi e documentazione in italiano.
 
 ## Avanzamento
 
-- [ ] Fase 1: server, login, esploratore, rinomina con anteprima e annullamento, tag MKV
+- [x] Fase 1: server, login, esploratore, rinomina con anteprima e annullamento, tag MKV
 - [ ] Fase 2: metadata, MediaInfo/BDInfo, screenshot, descrizione BBCode
 - [ ] Fase 3: torrent, duplicati, upload, qBittorrent/Transmission, analisi tracker, cronologia

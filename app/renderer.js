@@ -25,14 +25,15 @@ import { createUploadKit } from './renderer/upload-kit.js';
 import { createUploadHistory } from './renderer/upload-history.js';
 import { createMetadataTools, hasCjkChars } from './renderer/metadata.js';
 import { createRenameTools } from './renderer/rename.js';
-import { getParentPath, getPathBaseName, stripExtension } from './renderer/path-utils.js';
+import { applyFolderRenamePath, getParentPath, getPathBaseName, isSamePath, stripExtension } from './renderer/path-utils.js';
 import { createLogger } from './renderer/logger.js';
 import { createThemeTools } from './renderer/theme.js';
 import { createFeedbackTools } from './renderer/feedback.js';
 import { createServiceTagTools } from './renderer/service-tags.js';
 import { createSettingsTools } from './renderer/settings-tools.js';
 import { createRulesCheckTools } from './renderer/rules-check.js';
-import { setupSourceDragDrop } from './renderer/drag-drop.js';
+import { createFileBrowser } from './renderer/file-browser.js';
+import { createRenameHistory } from './renderer/rename-history.js';
 import { createRenameFlow } from './renderer/rename-flow.js';
 import { createAutoDetectFlow } from './renderer/auto-detect.js';
 import { createSceneManager } from './renderer/scene-manager.js';
@@ -1586,7 +1587,18 @@ const dupeCheck = createDupeCheckTools({
   logDebug
 });
 
-mkvTagger = createMkvTagger({ ui, loadSettings, saveSettings });
+mkvTagger = createMkvTagger({
+  ui,
+  loadSettings,
+  saveSettings,
+  openConfirmModal,
+  showToast,
+  guessEpisode: (filePath) => {
+    const name = getPathBaseName(filePath);
+    const guess = metadataTools.guessMetadataFromName(filePath) || {};
+    return { ...guess, episodeEnd: guess.episodeEnd || metadataTools.parseSeasonEpisodeRange(name).episodeEnd };
+  }
+});
 
 function setIfAuto(input, value) {
   const isCheckbox = input.type === 'checkbox';
@@ -1957,9 +1969,9 @@ async function loadBdInfoPlaylists(targetPath) {
 
   if (!bdinfoPath) {
     state.bdInfoLoading = false;
-    state.bdInfoError = 'Percorso BDInfo non configurato.';
+    state.bdInfoError = 'BDInfo sarà disponibile con la Fase 2.';
     state.bdInfoStage = 'error';
-    state.bdInfoStageText = 'BDInfo non configurato';
+    state.bdInfoStageText = 'BDInfo non disponibile';
     schedulePreview();
     return;
   }
@@ -2031,9 +2043,9 @@ async function fetchBdInfo(targetPath, playlistOverride = '') {
 
   if (!bdinfoPath) {
     state.bdInfoLoading = false;
-    state.bdInfoError = 'Percorso BDInfo non configurato.';
+    state.bdInfoError = 'BDInfo sarà disponibile con la Fase 2.';
     state.bdInfoStage = 'error';
-    state.bdInfoStageText = 'BDInfo non configurato';
+    state.bdInfoStageText = 'BDInfo non disponibile';
     schedulePreview();
     return;
   }
@@ -2106,7 +2118,7 @@ async function loadPath(targetPath) {
   state.lastAutoSuggestKey = '';
   formatAskedForPath = '';
   sourceAskedForPath = '';
-  state.targetPath = targetPath;
+  state.targetPath = scan.targetPath;
   state.kind = scan.kind;
   state.videoFiles = scan.videoFiles || [];
   state.mainVideo = scan.mainVideo;
@@ -2320,25 +2332,44 @@ if (ui.mainUploadTitleInput) {
 }
 
 // ===== Event bindings =====
-ui.selectFileBtn.addEventListener('click', async () => {
-  const filePath = await window.api.selectFile();
-  if (filePath) {
-    await loadPath(filePath);
-  }
-});
-
-ui.selectFolderBtn.addEventListener('click', async () => {
-  const folderPath = await window.api.selectFolder();
-  if (folderPath) {
-    await loadPath(folderPath);
-  }
-});
-
 ui.resetSourceBtn.addEventListener('click', () => {
   resetSource();
 });
 
-setupSourceDragDrop({ ui, showToast, loadPath });
+const fileBrowser = createFileBrowser({
+  container: document.getElementById('fileBrowser'),
+  listFiles: (path) => window.api.listFiles(path),
+  onSelect: loadPath,
+  showToast
+});
+
+const renameHistory = createRenameHistory({
+  list: document.getElementById('renameHistoryList'),
+  openConfirmModal,
+  showToast,
+  onUndone: async (entry) => {
+    const folder = entry.ops.find((op) => op.type === 'folder');
+    const affected = state.targetPath && entry.ops.some(
+      (op) => isSamePath(op.to, state.targetPath) || state.videoFiles.some((file) => isSamePath(file, folder
+        ? applyFolderRenamePath(op.to, folder.from, folder.to)
+        : op.to))
+    );
+    if (!affected) {
+      await fileBrowser.refresh();
+      return;
+    }
+    // La sorgente aperta ha cambiato percorso: si riapre con quello ripristinato.
+    const original = entry.ops.find((op) => isSamePath(op.to, state.targetPath))?.from || state.targetPath;
+    await fileBrowser.select(original);
+    await fileBrowser.refresh(original);
+  }
+});
+
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  await window.api.logout().catch(() => {});
+  window.location.assign('/login');
+});
+
 
 if (ui.applyNameSuggestBtn) {
   ui.applyNameSuggestBtn.addEventListener('click', () => {
@@ -2408,8 +2439,29 @@ ui.applyRenameBtn.addEventListener('click', async () => {
 
   const renameFiles = ui.renameFileCheckbox.checked && !isDiscStructure();
   const renameFolder = state.kind === 'dir' && ui.renameFolderCheckbox.checked;
-  const fileCount = renameFiles ? fileRenames.length : 0;
-  const folderCount = renameFolder && folderName ? 1 : 0;
+  const payload = {
+    targetPath: state.targetPath,
+    renameFiles,
+    renameFolder,
+    folderName: state.kind === 'dir' ? folderName : '',
+    fileRenames
+  };
+  // La conferma riguarda esattamente questo piano: planId lo identifica sul server.
+  const plan = await window.api.previewRename(payload);
+  if (plan.blocked) {
+    const reason = plan.warnings.join(' ');
+    setHint(ui.renameHint, `Rinomina bloccata. ${reason}`);
+    showToast('Rinomina bloccata: controlla gli avvisi nel piano.', 'error');
+    schedulePreview();
+    return;
+  }
+  if (!plan.ops.length) {
+    setHint(ui.renameHint, 'Nessuna rinomina necessaria.');
+    return;
+  }
+  payload.planId = plan.planId;
+  const fileCount = plan.ops.filter((op) => op.type === 'file').length;
+  const folderCount = plan.ops.length - fileCount;
   const parts = [];
   if (folderCount > 0) {
     parts.push(`${folderCount} ${folderCount === 1 ? 'cartella' : 'cartelle'}`);
@@ -2425,38 +2477,21 @@ ui.applyRenameBtn.addEventListener('click', async () => {
     return;
   }
 
-  const payload = {
-    targetPath: state.targetPath,
-    renameFiles,
-    renameFolder,
-    folderName: state.kind === 'dir' ? folderName : '',
-    fileRenames
-  };
-
   const result = await window.api.applyRename(payload);
   logDebug('applyRename result', result);
   if (result.ok) {
     setHint(ui.renameHint, 'Rinomina completata.');
     showToast('Rinomina completata.', 'success');
     renameTools.applyRenameResults(result, payload);
+    await mkvTagger.refreshPaths();
   } else {
-    // Applica comunque le rinomine riuscite, così lo stato resta allineato al
-    // disco ed evita errori di "percorso non trovato" nelle anteprime successive.
-    renameTools.applyRenameResults(result, payload);
-    const failed = (result.results || []).filter((item) => item && !item.ok);
-    let warning;
-    if (failed.length) {
-      const sample = failed[0];
-      const sampleName = getPathBaseName(sample.from);
-      const reason = String(sample.error || '').replace(/^Error:\s*/, '');
-      warning = `${failed.length} elemento/i non rinominati (es. ${sampleName}): ${reason}`;
-    } else {
-      warning = result.warnings.length ? result.warnings.join(' | ') : 'Errore nella rinomina.';
-    }
+    // Il server applica tutto o niente: i percorsi restano quelli di prima.
+    const warning = result.warnings.join(' ') || 'Errore nella rinomina.';
     setHint(ui.renameHint, warning);
     showToast(warning, 'error');
   }
   schedulePreview();
+  await Promise.all([fileBrowser.refresh(state.targetPath), renameHistory.refresh()]);
 });
 
 if (ui.generateTorrentBtn) {
@@ -2700,43 +2735,6 @@ if (ui.browseTorrentOutputSettingsBtn) {
   });
 }
 
-if (ui.browseFfmpegBtn) {
-  ui.browseFfmpegBtn.addEventListener('click', async () => {
-    const filePath = await window.api.selectAnyFile?.();
-    if (filePath && ui.ffmpegPathInput) {
-      ui.ffmpegPathInput.value = filePath;
-      updateFfmpegHint({ ffmpegPath: filePath });
-    }
-  });
-}
-
-if (ui.browseMkbrrPathBtn) {
-  ui.browseMkbrrPathBtn.addEventListener('click', async () => {
-    const filePath = await window.api.selectAnyFile?.();
-    if (filePath && ui.settingsMkbrrPathInput) {
-      ui.settingsMkbrrPathInput.value = filePath;
-    }
-  });
-}
-
-if (ui.browseBdinfoPathBtn) {
-  ui.browseBdinfoPathBtn.addEventListener('click', async () => {
-    const filePath = await window.api.selectAnyFile?.();
-    if (filePath && ui.settingsBdinfoPathInput) {
-      ui.settingsBdinfoPathInput.value = filePath;
-    }
-  });
-}
-
-if (ui.browseMkvpropeditPathBtn) {
-  ui.browseMkvpropeditPathBtn.addEventListener('click', async () => {
-    const filePath = await window.api.selectAnyFile?.();
-    if (filePath && ui.settingsMkvpropeditPathInput) {
-      ui.settingsMkvpropeditPathInput.value = filePath;
-    }
-  });
-}
-
 bindConfirmHandlers();
 mkvTagger.bind();
 
@@ -2810,6 +2808,12 @@ document.querySelectorAll('.icon-button[data-target]').forEach((button) => {
     return;
   }
   setSecretVisibility(input, button, false);
+  // Un segreto già salvato è solo un segnaposto: al focus si seleziona per sostituirlo.
+  input.addEventListener('focus', () => {
+    if (input.value.includes('•')) {
+      input.select();
+    }
+  });
   button.addEventListener('click', () => {
     const visible = input.type === 'password';
     setSecretVisibility(input, button, visible);
@@ -2908,10 +2912,15 @@ document.addEventListener('click', (event) => {
   }
 });
 
-ui.saveSettingsBtn.addEventListener('click', () => {
-  const settings = getSettings();
-  saveSettings(settings);
-  applySettingsToUI(settings);
+ui.saveSettingsBtn.addEventListener('click', async () => {
+  try {
+    await saveSettings(getSettings());
+  } catch (error) {
+    setHint(ui.settingsHint, error.message);
+    showToast(error.message, 'error');
+    return;
+  }
+  applySettingsToUI(loadSettings());
   setHint(ui.settingsHint, 'Impostazioni salvate.');
   showToast('Impostazioni salvate.', 'success');
   refreshSettingsSnapshot();
@@ -3002,12 +3011,6 @@ ui.originalLanguageInput.addEventListener('input', () => {
   }
   schedulePreview();
 });
-
-if (ui.ffmpegPathInput) {
-  ui.ffmpegPathInput.addEventListener('input', () => {
-    updateFfmpegHint({ ffmpegPath: ui.ffmpegPathInput.value.trim() });
-  });
-}
 
 if (ui.qbitSavePathInput) {
   ui.qbitSavePathInput.addEventListener('input', () => {

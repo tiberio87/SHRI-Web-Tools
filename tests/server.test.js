@@ -1,0 +1,172 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { createApp } = require('../server/app');
+const { createSettings, SECRET_PLACEHOLDER } = require('../server/settings');
+const { tempDir, write, tree } = require('./helpers/temp');
+
+const PASSWORD = 'password-di-test';
+const quiet = { info() {}, warn() {}, error() {} };
+
+async function start(t) {
+  const root = tempDir(t);
+  const dataDir = path.join(path.dirname(root), 'data');
+  fs.mkdirSync(dataDir);
+  const app = createApp(
+    { username: 'admin', password: PASSWORD, roots: [root], dataDir, trustProxy: false, secretKey: '', tools: { mkvmerge: '/manca', mkvpropedit: '/manca' } },
+    { log: quiet }
+  );
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  let cookie = '';
+  const request = (method, url, body, headers = {}) =>
+    fetch(base + url, {
+      method,
+      redirect: 'manual',
+      headers: { Origin: base, Cookie: cookie, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+  const login = async (password = PASSWORD, username = 'admin') => {
+    const response = await request('POST', '/api/login', { username, password });
+    if (response.ok) {
+      cookie = response.headers.get('set-cookie').split(';')[0];
+    }
+    return response;
+  };
+  return { root, dataDir, request, login, setCookie: (value) => { cookie = value; }, getCookie: () => cookie };
+}
+
+test('senza login si vede solo la pagina di accesso', async (t) => {
+  const { request } = await start(t);
+  for (const url of ['/', '/index.html', '/renderer.js', '/renderer/rename.js', '/services.json', '/style.css']) {
+    const response = await request('GET', url);
+    assert.equal(response.status, 302, url);
+    assert.equal(response.headers.get('location'), '/login');
+  }
+  for (const [method, url] of [['GET', '/api/settings'], ['GET', '/api/files'], ['GET', '/api/events'], ['POST', '/api/rename/apply'], ['POST', '/api/mkv/run'], ['GET', '/api/inesistente']]) {
+    assert.equal((await request(method, url, method === 'POST' ? {} : undefined)).status, 401, url);
+  }
+  assert.equal((await request('GET', '/login')).status, 200);
+  assert.equal((await request('GET', '/healthz')).status, 200);
+});
+
+test('login, cookie protetto e logout', async (t) => {
+  const { request, login, getCookie, setCookie } = await start(t);
+  assert.equal((await login('sbagliata')).status, 401);
+  assert.equal((await login(PASSWORD, 'altro')).status, 401);
+  const response = await login();
+  assert.match(response.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
+  assert.equal((await request('GET', '/')).status, 200);
+  assert.equal((await request('GET', '/api/session')).status, 200);
+  const old = getCookie();
+  await request('POST', '/api/logout', {});
+  setCookie(old);
+  assert.equal((await request('GET', '/api/session')).status, 401);
+});
+
+test('troppi tentativi bloccano anche la password giusta', async (t) => {
+  const { login } = await start(t);
+  const attempts = await Promise.all(Array.from({ length: 12 }, () => login('sbagliata')));
+  assert.equal(attempts.filter((response) => response.status === 429).length, 2);
+  assert.equal((await login()).status, 429);
+});
+
+test('rifiuta scritture da altri siti o non JSON', async (t) => {
+  const { request, login } = await start(t);
+  await login();
+  const status = async (headers) => (await request('POST', '/api/rename/preview', {}, headers)).status;
+  assert.equal(await status({ Origin: 'https://altro.example' }), 403);
+  assert.equal(await status({ Origin: 'null' }), 403);
+  assert.equal(await status({ 'Sec-Fetch-Site': 'cross-site' }), 403);
+  assert.equal(await status({ 'Content-Type': 'text/plain' }), 415);
+});
+
+test('i segreti non tornano mai al browser e sono cifrati su disco', async (t) => {
+  const { request, login, dataDir } = await start(t);
+  await login();
+  const put = async (body) => (await request('PUT', '/api/settings', body)).json();
+  const saved = await put({ tmdbKey: 'chiave-segreta', tagList: 'GRP' });
+  assert.equal(saved.settings.tmdbKey, SECRET_PLACEHOLDER);
+  assert.equal(saved.settings.omdbKey, '');
+  const text = await (await request('GET', '/api/settings')).text();
+  assert.doesNotMatch(text, /chiave-segreta/);
+  for (const name of ['secrets.json', 'settings.json']) {
+    const file = path.join(dataDir, name);
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /chiave-segreta/);
+    assert.equal(fs.statSync(file).mode & 0o077, 0);
+  }
+
+  const reread = () => createSettings({ dataDir, secretKey: '', log: quiet });
+  await put({ tmdbKey: SECRET_PLACEHOLDER, tagList: 'ALTRO' });
+  assert.equal(reread().getSecret('tmdbKey'), 'chiave-segreta');
+  assert.equal((await put({ tmdbKey: `${SECRET_PLACEHOLDER}x` })).ok, false);
+  await put({ tmdbKey: '' });
+  assert.equal(reread().getSecret('tmdbKey'), '');
+});
+
+test('il client non può cambiare tracker, programmi o chiavi sconosciute', async (t) => {
+  const { request, login } = await start(t);
+  await login();
+  const body = { unit3dBaseUrl: 'https://altro.example', ffmpegPath: '/bin/sh', torrentAnnounceUrl: 'https://x/y', sconosciuta: 1 };
+  const { settings } = await (await request('PUT', '/api/settings', body)).json();
+  assert.equal(settings.unit3dBaseUrl, 'https://shareisland.org');
+  assert.equal(settings.ffmpegPath, '');
+  assert.equal(settings.torrentAnnounceUrl, '');
+  assert.equal('sconosciuta' in settings, false);
+  assert.equal((await request('PUT', '/api/settings', { autoTagDetect: 'sì' })).status, 400);
+});
+
+test('importa i segreti salvati dalla versione Electron', (t) => {
+  const dataDir = tempDir(t);
+  const key = crypto.randomBytes(32);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const data = Buffer.concat([cipher.update('vecchia-chiave'), cipher.final()]);
+  const legacy = path.join(dataDir, '.config/shri-tools');
+  fs.mkdirSync(legacy, { recursive: true });
+  fs.writeFileSync(path.join(legacy, '.secret-key'), key);
+  fs.writeFileSync(
+    path.join(legacy, 'secrets.json'),
+    JSON.stringify({ tmdbKey: ['aesgcm', ...[iv, cipher.getAuthTag(), data].map((part) => part.toString('base64'))].join(':'), omdbKey: 'safe:xxxx' })
+  );
+  const settings = createSettings({ dataDir, secretKey: '', log: quiet });
+  assert.equal(settings.getSecret('tmdbKey'), 'vecchia-chiave');
+  assert.equal(settings.getSecret('omdbKey'), '');
+  assert.equal(createSettings({ dataDir, secretKey: '', log: quiet }).getSecret('tmdbKey'), 'vecchia-chiave');
+});
+
+test('rinomina via HTTP: anteprima, applicazione, cronologia, annullamento', async (t) => {
+  const { root, request, login } = await start(t);
+  write(root, { 'a.mkv': 'x' });
+  await login();
+  const post = async (url, body) => (await request('POST', `/api${url}`, body)).json();
+  const file = path.join(root, 'a.mkv');
+  const payload = { targetPath: file, renameFiles: true, fileRenames: [{ path: file, baseName: 'Nuovo' }] };
+  const { planId } = await post('/rename/preview', payload);
+  const applied = await post('/rename/apply', { ...payload, planId });
+  assert.deepEqual(tree(root), ['Nuovo.mkv']);
+  const { entries } = await (await request('GET', '/api/rename/history')).json();
+  assert.equal(entries[0].id, applied.id);
+  assert.equal((await post('/rename/undo', { id: applied.id })).ok, true);
+  assert.deepEqual(tree(root), ['a.mkv']);
+  assert.equal((await request('POST', '/api/media/scan', { path: '/etc/passwd' })).status, 403);
+  assert.equal((await request('GET', '/api/files?path=/etc')).status, 403);
+});
+
+test('gli eventi si interrompono al logout', async (t) => {
+  const { request, login } = await start(t);
+  await login();
+  const stream = await request('GET', '/api/events');
+  assert.match(stream.headers.get('content-type'), /event-stream/);
+  await request('POST', '/api/logout', {});
+  await stream.text(); // termina solo se il server chiude il flusso
+});

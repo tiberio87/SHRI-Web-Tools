@@ -1,126 +1,15 @@
-// Settings UI + localStorage persistence for app and upload configuration.
-import { ANNOUNCE_BASE, SETTINGS_STORAGE_KEY } from './constants.js';
-
-// Default settings for a clean install (merged with stored values).
-const _isLinux = typeof navigator !== 'undefined' && navigator.platform.startsWith('Linux');
-
-const DEFAULT_SETTINGS = {
-  omdbKey: '',
-  tmdbKey: '',
-  tvdbKey: '',
-  preferredLanguage: 'it-IT',
-  serviceList: '',
-  tagList: '',
-  autoTagDetect: true,
-  autoNoGroupTag: true,
-  renameLangInFolders: true,
-  renameLangInFiles: true,
-  renameOmitNoGroupInPaths: false,
-  bdinfoPath: _isLinux ? '/usr/local/bin/bdinfo' : '',
-  torrentPasskey: '',
-  torrentAnnounceUrl: '',
-  torrentOutputDir: '',
-  torrentMkbrrPath: _isLinux ? '/usr/local/bin/mkbrr' : '',
-  torrentMkbrrWorkers: 1,
-  torrentPrivate: true,
-  ffmpegPath: _isLinux ? '/usr/bin/ffmpeg' : '',
-  screenshotsCount: 6,
-  screenshotTonemap: true,
-  screenshotLibplacebo: false,
-  imageHostPrimary: 'imgbb',
-  imageHostFallback: 'ptscreens',
-  imgbbKey: '',
-  ptscreensKey: '',
-  unit3dBaseUrl: 'https://shareisland.org',
-  unit3dApiKey: '',
-  unit3dAnonymous: false,
-  unit3dPersonalRelease: false,
-  unit3dModQueue: false,
-  unit3dCategoryOverrides: '',
-  unit3dTypeOverrides: '',
-  unit3dResolutionOverrides: '',
-  torrentClient: 'qbit',
-  qbitHost: '',
-  qbitPort: '',
-  qbitUsername: '',
-  qbitPassword: '',
-  qbitHttps: false,
-  qbitAllowSelfSigned: false,
-  qbitSavePath: '',
-  qbitCategories: '',
-  qbitAutoStart: true,
-  qbitSkipChecking: true,
-  qbitPathMappings: [],
-  transmissionHost: '',
-  transmissionPort: '',
-  transmissionUsername: '',
-  transmissionPassword: '',
-  transmissionHttps: false,
-  transmissionSavePath: '',
-  transmissionAutoStart: true,
-  transmissionPathMappings: [],
-  mkvpropeditPath: _isLinux ? '/usr/bin/mkvpropedit' : '',
-  mkvTaggerEncoder: 'SHRI'
-};
-
-const SECRET_SETTING_KEYS = [
-  'omdbKey',
-  'tmdbKey',
-  'tvdbKey',
-  'imgbbKey',
-  'ptscreensKey',
-  'unit3dApiKey',
-  'qbitPassword',
-  'transmissionPassword',
-  'torrentPasskey'
-];
-
-const NON_SECRET_STORAGE_KEYS = Object.keys(DEFAULT_SETTINGS).filter(
-  (key) => !SECRET_SETTING_KEYS.includes(key)
-);
-
-function toNonSecretSettingsForStorage(settings) {
-  const source = settings && typeof settings === 'object' ? settings : {};
-  const stored = {};
-  for (const key of NON_SECRET_STORAGE_KEYS) {
-    if (Object.prototype.hasOwnProperty.call(source, key)) {
-      stored[key] = source[key];
-    }
-  }
-  return stored;
-}
+// Interfaccia delle impostazioni. I valori stanno sul server (server/settings.js):
+// i segreti già salvati arrivano solo come segnaposto.
+import { ANNOUNCE_BASE } from './constants.js';
 
 // Normalizza i mapping di percorso in un array di { local, remote }.
-// Supporta il vecchio formato a campo singolo (legacyLocal/legacyRemote) per
-// migrare le configurazioni esistenti alla nuova lista multipla.
-function normalizePathMappings(value, legacyLocal, legacyRemote) {
-  let list = [];
-  if (Array.isArray(value)) {
-    list = value;
-  } else if (typeof value === 'string' && value.trim()) {
-    try {
-      const parsed = JSON.parse(value);
-      if (Array.isArray(parsed)) {
-        list = parsed;
-      }
-    } catch {
-      list = [];
-    }
-  }
-  const cleaned = list
+function normalizePathMappings(value) {
+  return (Array.isArray(value) ? value : [])
     .map((item) => ({
       local: String(item?.local || '').trim(),
       remote: String(item?.remote || '').trim()
     }))
     .filter((item) => item.local || item.remote);
-  if (!cleaned.length) {
-    const local = String(legacyLocal || '').trim();
-    const remote = String(legacyRemote || '').trim();
-    if (local || remote) {
-      cleaned.push({ local, remote });
-    }
-  }
-  return cleaned;
 }
 
 export function createSettingsTools({
@@ -166,96 +55,14 @@ export function createSettingsTools({
   }
 
   function loadSettings() {
-    try {
-      const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (!raw) {
-        return mergeSettings({}, getStoredSecrets());
-      }
-      const parsed = JSON.parse(raw);
-      const secrets = extractSecretSettings(parsed);
-      if (Object.keys(secrets).length && window.api?.setStoredSecrets) {
-        window.api.setStoredSecrets(secrets);
-      }
-      const sanitized = stripSecretSettings(parsed);
-      if (sanitized.hadSecrets) {
-        localStorage.setItem(
-          SETTINGS_STORAGE_KEY,
-          JSON.stringify(toNonSecretSettingsForStorage(sanitized.settings))
-        );
-      }
-      return mergeSettings(sanitized.settings, getStoredSecrets());
-    } catch {
-      return mergeSettings({}, getStoredSecrets());
-    }
+    const settings = window.api.getSettings();
+    settings.qbitPathMappings = normalizePathMappings(settings.qbitPathMappings);
+    settings.transmissionPathMappings = normalizePathMappings(settings.transmissionPathMappings);
+    return settings;
   }
 
   function saveSettings(settings) {
-    const sanitized = stripSecretSettings(settings);
-    const nonSecretSettings = {
-      ...DEFAULT_SETTINGS,
-      ...(sanitized.settings && typeof sanitized.settings === 'object' ? sanitized.settings : {})
-    };
-    localStorage.setItem(
-      SETTINGS_STORAGE_KEY,
-      JSON.stringify(toNonSecretSettingsForStorage(nonSecretSettings))
-    );
-    if (window.api?.setStoredSecrets) {
-      window.api.setStoredSecrets(extractSecretSettings(settings));
-    }
-  }
-
-  function mergeSettings(settings = {}, secrets = {}) {
-    const merged = { ...DEFAULT_SETTINGS, ...settings, ...secrets };
-    merged.qbitPathMappings = normalizePathMappings(
-      merged.qbitPathMappings,
-      merged.qbitPathMapLocal,
-      merged.qbitPathMapRemote
-    );
-    merged.transmissionPathMappings = normalizePathMappings(
-      merged.transmissionPathMappings,
-      merged.transmissionPathMapLocal,
-      merged.transmissionPathMapRemote
-    );
-    delete merged.qbitPathMapLocal;
-    delete merged.qbitPathMapRemote;
-    delete merged.transmissionPathMapLocal;
-    delete merged.transmissionPathMapRemote;
-    return merged;
-  }
-
-  function getStoredSecrets() {
-    if (!window.api?.getStoredSecrets) {
-      return {};
-    }
-    return window.api.getStoredSecrets() || {};
-  }
-
-  function extractSecretSettings(settings = {}) {
-    const secretSettings = {};
-    for (const key of SECRET_SETTING_KEYS) {
-      if (String(settings?.[key] || '').trim()) {
-        secretSettings[key] = String(settings[key]).trim();
-      }
-    }
-    return secretSettings;
-  }
-
-  function stripSecretSettings(settings = {}) {
-    const {
-      omdbKey,
-      tmdbKey,
-      tvdbKey,
-      imgbbKey,
-      ptscreensKey,
-      unit3dApiKey,
-      qbitPassword,
-      transmissionPassword,
-      torrentPasskey,
-      ...rest
-    } = settings || {};
-    return { settings: rest, hadSecrets: Boolean(
-      omdbKey || tmdbKey || tvdbKey || imgbbKey || ptscreensKey || unit3dApiKey || qbitPassword || transmissionPassword || torrentPasskey
-    ) };
+    return window.api.saveSettings(settings);
   }
 
   function updateFfmpegHint(settings) {
@@ -709,9 +516,6 @@ export function createSettingsTools({
     if (ui.settingsMkbrrPathInput) {
       ui.settingsMkbrrPathInput.value = settings.torrentMkbrrPath || '';
     }
-    if (ui.settingsMkvpropeditPathInput) {
-      ui.settingsMkvpropeditPathInput.value = settings.mkvpropeditPath || '';
-    }
     if (ui.settingsMkbrrWorkersInput) {
       const workers = Number.isFinite(settings.torrentMkbrrWorkers)
         ? settings.torrentMkbrrWorkers
@@ -805,7 +609,6 @@ export function createSettingsTools({
       torrentOutputDir: ui.settingsTorrentOutputInput?.value.trim() || '',
       torrentMkbrrPath: ui.settingsMkbrrPathInput?.value.trim() || '',
       torrentMkbrrWorkers: mkbrrWorkers,
-      mkvpropeditPath: ui.settingsMkvpropeditPathInput?.value.trim() || '',
     };
   }
 

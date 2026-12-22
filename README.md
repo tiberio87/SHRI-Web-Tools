@@ -2,19 +2,84 @@
 
 [![Build & Push Docker Image](https://github.com/tiberio87/SHRI-Tools/actions/workflows/docker.yml/badge.svg?branch=main)](https://github.com/tiberio87/SHRI-Tools/actions/workflows/docker.yml) [![Build & Release](https://github.com/tiberio87/SHRI-Tools/actions/workflows/release.yml/badge.svg)](https://github.com/tiberio87/SHRI-Tools/actions/workflows/release.yml)
 
-[![Node.js](https://img.shields.io/badge/node-20%2B-5FA04E?logo=node.js&logoColor=white)](https://nodejs.org/downloads) [![Electron](https://img.shields.io/badge/electron-40%2B-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/) [![Docker Image](https://img.shields.io/badge/docker-ghcr.io%2Ftiberio87%2Fshri--tools-2496ED?logo=docker&logoColor=white)](https://github.com/tiberio87/SHRI-Tools/pkgs/container/shri-tools) [![Release](https://img.shields.io/github/v/release/tiberio87/SHRI-Tools?display_name=tag&logo=github)](https://github.com/tiberio87/SHRI-Tools/releases) [![License: SHRITPL v1.0](https://img.shields.io/badge/License-SHRITPL%20v1.0-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-22%2B-5FA04E?logo=node.js&logoColor=white)](https://nodejs.org/downloads) [![Docker Image](https://img.shields.io/badge/docker-ghcr.io%2Ftiberio87%2Fshri--tools-2496ED?logo=docker&logoColor=white)](https://github.com/tiberio87/SHRI-Tools/pkgs/container/shri-tools) [![Release](https://img.shields.io/github/v/release/tiberio87/SHRI-Tools?display_name=tag&logo=github)](https://github.com/tiberio87/SHRI-Tools/releases) [![License: SHRITPL v1.0](https://img.shields.io/badge/License-SHRITPL%20v1.0-blue.svg)](LICENSE)
 
-Applicazione desktop (Electron) per la gestione completa delle release su tracker **Unit3D**: rinomina file/cartelle secondo le rules del tracker, generazione BBCode, upload integrato e analisi di torrent gia` pubblicati.
+Applicazione web self-hosted per preparare le release per **ShareIsland**: rinomina di file e cartelle secondo le rules, tag MKV e, nelle prossime fasi, descrizione BBCode e upload. Gira in Docker e si usa dal browser.
+
+> **Versione web in sviluppo (6.0.0-alpha).** L'ultima versione desktop resta nella pagina [Releases](../../releases/latest).
+
+| Fase | Funzioni | Stato |
+|---|---|---|
+| 1 | Login, esploratore file, rinomina con anteprima e annullamento, tag MKV su file singoli e stagioni | Disponibile |
+| 2 | Ricerca metadata, BDInfo, release Scene, screenshot, descrizione BBCode | Da fare |
+| 3 | Torrent, duplicati, upload, qBittorrent e Transmission, analisi tracker, cronologia | Da fare |
 
 ---
 
-## Installazione (utente finale)
+## Avvio con Docker
 
-Scarica l'ultima versione dalla pagina [Releases](../../releases/latest) e lancia il file `.exe` — nessuna installazione richiesta, e` un eseguibile portabile.
+```bash
+git clone https://github.com/tiberio87/SHRI-Tools.git
+cd SHRI-Tools
+cp docker-compose.override.yml.example docker-compose.override.yml
+```
+
+1. In `docker-compose.override.yml` indica le cartelle dei media e il tuo `PUID`/`PGID` (comandi `id -u` e `id -g`).
+2. Crea un file `.env` con la password di accesso, almeno 8 caratteri:
+
+   ```
+   SHRI_PASSWORD=una-password-lunga
+   ```
+
+3. Avvia:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+4. Apri `http://localhost:8080`. Il nome utente predefinito è `admin`.
+
+L'immagine `ghcr.io/tiberio87/shri-tools:latest` contiene ancora la versione Electron: per ora la versione web si costruisce in locale.
+
+### Variabili
+
+| Variabile | Predefinito | Uso |
+|---|---|---|
+| `SHRI_PASSWORD` | obbligatoria | Password di accesso. In alternativa `SHRI_PASSWORD_FILE` indica un file che la contiene |
+| `SHRI_USERNAME` | `admin` | Nome utente |
+| `SHRI_MEDIA_DIRS` | `/media` | Cartelle visibili, separate da `:` (percorsi nel container) |
+| `PUID`, `PGID` | `1000` | Utente con cui l'app legge e scrive i media |
+| `TZ` | `Etc/UTC` | Fuso orario |
+| `SHRI_TRUST_PROXY` | vuota | `1` solo dietro un reverse proxy |
+| `SHRI_TOOLS_SECRET_KEY` | vuota | Chiave di cifratura dei segreti. Se manca viene generata in `/data` |
+
+### Sicurezza
+
+- L'app non fornisce HTTPS. Fuori dalla rete locale mettila dietro un reverse proxy con HTTPS e imposta `SHRI_TRUST_PROXY=1`.
+- L'esploratore vede solo le cartelle configurate. I collegamenti che portano fuori sono mostrati ma non si possono aprire.
+- API key e password restano sul server, cifrate in `/data`. Il browser sa solo se sono impostate.
+- Riavviando il container bisogna rifare il login.
+
+### Passare dalla versione Electron
+
+Usando la stessa cartella `./data`, API key e password salvate con la cifratura interna vengono importate al primo avvio. Le altre impostazioni vanno reinserite, perché erano nel profilo del browser di Electron.
+
+---
+
+## Tag MKV
+
+Apri un file `.mkv` o la cartella di una stagione, poi **Carica tracce**. Per ogni file vedi il titolo attuale, quello nuovo e l'esito.
+
+- Il titolo accetta `{episodio}` (`S01E02`) e `{nome}` (nome del file).
+- Le modifiche alle tracce valgono per i file con la stessa struttura; gli altri ricevono solo titolo e ID e vengono segnalati.
+- I tag esistenti vengono sostituiti, comprese le statistiche delle tracce scritte da mkvmerge.
+- **I tag cambiano il contenuto del file:** se è in seed, il torrent non è più valido. L'annullamento riguarda le rinomine, non i tag.
 
 ---
 
 ## Funzioni principali
+
+Elenco completo, comprese quelle che nella versione web arrivano con le Fasi 2 e 3.
 
 ### 1. Rinomina file/cartelle
 - Auto-detect di titolo, anno, stagione, episodio dal nome file e dai metadata.
@@ -96,7 +161,6 @@ Dalla versione 5.0 le impostazioni sono riorganizzate in sezioni tematiche che s
 
 ### Tracker & Upload (Shareisland / Unit3D)
 - **PID announce**: passkey per la generazione del `.torrent`.
-- **Base URL**: URL del tracker di destinazione.
 - **API key**: necessaria per upload, analisi e dupe check.
 - **Upload anonimo** / **Personal release** / **Coda moderazione**: flag upload.
 
@@ -116,15 +180,8 @@ Dalla versione 5.0 le impostazioni sono riorganizzate in sezioni tematiche che s
 - **imgBB key** / **PTScreens key**: API key per l'upload degli screenshot.
 
 ### Creazione torrent
-- **mkbrr path** / **mkbrr workers**: eseguibile e parallelismo per l'hashing.
+- **mkbrr workers**: parallelismo per l'hashing.
 - **Torrent privato**: flag private nel `.torrent`.
-
-### Tools
-- **Percorso FFmpeg**: necessario per la generazione degli screenshot.
-- **Percorso BDInfo**: eseguibile BDInfo (per dischi Blu-ray).
-- **Percorso mkvpropedit**: MKVToolNix per i tag MKV.
-
-I pulsanti **Sfoglia** per mkbrr, FFmpeg, BDInfo e mkvpropedit mostrano tutti i file su macOS e Linux, inclusi gli eseguibili senza estensione. Su Windows resta predefinito il filtro `.exe`, con la possibilità di scegliere tutti i file. Su macOS e Linux seleziona il binario dello strumento e assicurati che abbia i permessi di esecuzione.
 
 ### Client torrent
 **qBittorrent**
@@ -147,168 +204,23 @@ I pulsanti **Sfoglia** per mkbrr, FFmpeg, BDInfo e mkvpropedit mostrano tutti i 
 
 ---
 
-## Test
+## Sviluppo
+
+Servono Node.js 22.12+ e, per i tag MKV, [MKVToolNix](https://mkvtoolnix.download).
+
+```bash
+npm install
+```
+
+```bash
+SHRI_PASSWORD=password-di-prova SHRI_MEDIA_DIRS="$PWD/media" SHRI_DATA_DIR="$PWD/data" npm start
+```
 
 ```bash
 npm test
 ```
 
-I test includono la compatibilita` dei parametri di seed immediato con le versioni WebAPI di qBittorrent.
-
----
-
-## Avvio in modalita` sviluppo
-
-Richiede [Node.js](https://nodejs.org) 20+ e [Git](https://git-scm.com).
-
-```bash
-git clone https://github.com/tiberio87/SHRI-Tools.git
-cd SHRI-Tools
-npm install
-npm start
-```
-
-### Build dell'eseguibile (`.exe` portabile)
-
-```bash
-npm run dist
-```
-
-Il file viene generato in `dist/SHRI-Tools <versione>.exe`.
-
-> Le release ufficiali vengono compilate automaticamente da **GitHub Actions** ad ogni nuovo tag `v*.*.*` e allegate direttamente alla pagina Releases.
-
----
-
-## Esecuzione con Docker
-
-Il repository include una configurazione Docker per eseguire l'app Electron in un container Ubuntu 22.04 con:
-- **TigerVNC** (`Xtigervnc` + `fluxbox`) — accesso GUI via client VNC sulla porta `5901`;
-- **noVNC** — accesso GUI via browser sulla porta `6080` (nessuna installazione richiesta);
-- **Fluxbox senza wallpaper** — la configurazione `background: unset` viene impostata automaticamente in `/data/.fluxbox/overlay`, evitando i popup `fbsetbg`/`xmessage` anche quando il volume `/data` e' gia' esistente;
-- `ffmpeg`, `mkvtoolnix` installati via apt;
-- `mkbrr` e `bdinfo` scaricati automaticamente durante il build come binari di sistema;
-- percorsi degli strumenti preconfigurati automaticamente al primo avvio su Linux.
-
-### Build e avvio
-
-**Opzione consigliata — immagine pre-buildata (nessun build locale)**
-
-```bash
-docker compose pull && docker compose up -d
-```
-
-L'immagine ufficiale viene pubblicata automaticamente su **GitHub Container Registry** ad ogni release: `ghcr.io/tiberio87/shri-tools:latest`.
-
-**Opzione alternativa — build locale**
-
-```bash
-docker compose build && docker compose up -d
-```
-
-Per fermare il container:
-
-```bash
-docker compose down
-```
-
-### Accesso alla GUI
-
-**Opzione 1 — Browser (consigliata, nessun client richiesto)**
-
-Apri `http://localhost:6080/vnc.html` e clicca **Connect**.
-
-**Opzione 2 — Client VNC**
-
-Connettiti a `localhost:5901` (o `<host>:5901` da un'altra macchina) con qualsiasi client VNC. Non è richiesta password.
-
-> **Sicurezza:** l'accesso VNC non è autenticato. Usare solo in rete locale o privata. Non esporre le porte `5901`/`6080` su Internet senza un layer di autenticazione (es. reverse proxy con auth, tunnel SSH).
-
-### Personalizzazione (volumi, porte, PUID/PGID)
-
-Il file `docker-compose.yml` è tracciato da git: **non modificarlo direttamente**, altrimenti ogni `git pull` potrebbe generare conflitti.
-
-Per personalizzare la configurazione usa il meccanismo di override nativo di Docker Compose:
-
-```bash
-cp docker-compose.override.yml.example docker-compose.override.yml
-```
-
-Poi modifica `docker-compose.override.yml` con le tue impostazioni. Il file è già in `.gitignore` quindi le tue modifiche non interferiranno mai con gli aggiornamenti futuri. Docker Compose lo fonde automaticamente con `docker-compose.yml` ad ogni `docker compose up`.
-
-#### PUID / PGID
-
-Per evitare che i file creati nei volumi siano di proprietà di `root` sull'host, imposta `PUID` e `PGID` con i tuoi UID/GID:
-
-```bash
-# Trova i tuoi ID
-id -u && id -g
-```
-
-Nel file `docker-compose.override.yml`:
-
-```yaml
-services:
-  shri-tools:
-    environment:
-      - PUID=1000   # sostituisci con il tuo UID
-      - PGID=1000   # sostituisci con il tuo GID
-```
-
-#### Timezone (TZ)
-
-Per avere log e orari coerenti con il tuo fuso orario, imposta la variabile `TZ` nel file `docker-compose.override.yml`:
-
-```yaml
-services:
-  shri-tools:
-    environment:
-      - TZ=Europe/Rome
-```
-
-#### Volumi personalizzati
-
-| Host (default) | Container | Contenuto |
-|---|---|---|
-| `./data` | `/data` | impostazioni Electron e dati sensibili |
-| `./media` | `/media` | file video sorgente da processare |
-| `./output` | `/output` | directory output job (torrent, screenshot, ecc.) |
-
-Per usare percorsi diversi (es. NAS) nel file `docker-compose.override.yml`:
-
-```yaml
-services:
-  shri-tools:
-    volumes:
-      - ./data:/data
-      - /mnt/nas/video:/media
-      - /mnt/nas/output:/output
-```
-
-### Configurazione percorsi nell'app
-
-Al primo avvio i percorsi degli strumenti vengono precompilati automaticamente. In **Impostazioni** trovi:
-
-| Strumento | Percorso |
-|---|---|
-| FFmpeg | `/usr/bin/ffmpeg` |
-| BDInfo | `/usr/local/bin/bdinfo` |
-| mkbrr | `/usr/local/bin/mkbrr` |
-| mkvpropedit | `/usr/bin/mkvpropedit` |
-
-La cartella output torrent va impostata a `/output` (mappata sul volume host).
-
-### Persistenza dati
-
-Le impostazioni Electron vengono salvate in `/data` (volume `./data`), quindi sono persistenti tra i riavvii del container. Le API key e le password vengono archiviate in una store separata cifrata; se l'ambiente supporta `safeStorage`, Electron usa quello, altrimenti usa un fallback cifrato persistito nel volume.
-
-I segreti non vengono richiesti a ogni avvio finché resta presente il volume `./data`. Se vuoi ripartire da zero basta svuotare la cartella `./data` sull'host.
-
-Se preferisci controllare esplicitamente la chiave di cifratura del fallback, puoi impostare `SHRI_TOOLS_SECRET_KEY` nel container.
-
-### Nota sul sandbox Electron
-
-Nel container l'app viene avviata con `--no-sandbox --disable-gpu`, perché il processo Electron gira come utente root nell'immagine Docker e il rendering GPU non è disponibile in ambiente VNC. Questo è normale per un deployment containerizzato.
+I test usano solo file temporanei. Quelli sui tag MKV richiedono anche `ffmpeg` e vengono saltati se manca.
 
 ---
 
@@ -336,7 +248,7 @@ Per gli screenshot, il log riporta in dettaglio: durata video, framerate, calcol
 
 ## Note
 
-- Le impostazioni sono salvate in `localStorage` del profilo Electron — un reset dei dati dell'app equivale a un reset delle impostazioni.
+- Impostazioni, segreti e registro delle rinomine stanno in `/data`.
 - La qualita` dei suggerimenti dipende dalla qualita` dei nomi file e dei metadata disponibili.
 
 ---

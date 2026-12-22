@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRenameTools } from '../app/renderer/rename.js';
+import { createMetadataTools } from '../app/renderer/metadata.js';
+import { applyFolderRenamePath, isSamePath, sanitizeName } from '../app/renderer/path-utils.js';
+import { buildMkvTitle, collectTrackEdits, formatEpisodeToken, pickReferenceLayout } from '../app/renderer/mkv-titles.js';
+
+const metadata = createMetadataTools({ state: {}, ui: {}, logDebug() {} });
+
+const BASE = {
+  type: 'movie',
+  title: 'Il Film: parte 2',
+  year: '2020',
+  includeYear: true,
+  languageTag: 'ITA - ENG',
+  resolution: '1080p',
+  hdrTokens: [],
+  audioCodec: 'DD+',
+  audioChannels: '5.1',
+  videoCodec: 'H.264',
+  tag: 'GRP',
+  allowNoGroupTag: true
+};
+
+function tools(state = {}, form = BASE) {
+  return createRenameTools({
+    state: { videoFiles: [], episodeMap: {}, ...state },
+    ui: { selectedPath: {} },
+    getFormState: () => form,
+    guessMetadataFromName: metadata.guessMetadataFromName,
+    parseSeasonEpisodeRange: metadata.parseSeasonEpisodeRange,
+    episodeKey: metadata.episodeKey,
+    setHint() {},
+    languageCodesPattern: 'ITA|ENG',
+    getServiceCodes: () => ['NF', 'AMZN']
+  });
+}
+
+const title = (form) => tools().computeBaseName({ ...BASE, ...form }, { tokenStyle: 'title' });
+const file = (form) => tools().computeBaseName({ ...BASE, ...form }, { separatorStyle: 'dots' });
+
+test('titolo: ordine dei campi per ogni formato', () => {
+  assert.equal(title({ format: 'WEB-DL', service: 'NF' }), 'Il Film parte 2 2020 ITA - ENG 1080p NF WEB-DL DD+ 5.1 H.264-GRP');
+  assert.equal(title({ format: 'Encode', source: 'BluRay', videoCodec: 'x264' }), 'Il Film parte 2 2020 ITA - ENG 1080p BluRay DD+ 5.1 x264-GRP');
+  assert.equal(
+    title({ format: 'Remux', source: 'UHD BluRay', resolution: '2160p', hdrTokens: ['DV', 'HDR10+'], videoCodec: 'HEVC', audioCodec: 'TrueHD', audioChannels: '7.1', audioMeta: 'Atmos', uhd: true }),
+    'Il Film parte 2 2020 ITA - ENG 2160p UHD BluRay REMUX DV HDR10+ HEVC TrueHD 7.1 Atmos-GRP'
+  );
+  assert.equal(
+    title({ format: 'Full Disc', source: 'BluRay', region: 'EUR', videoCodec: 'AVC', audioCodec: 'DTS-HD MA' }),
+    'Il Film parte 2 2020 1080p EUR Blu-ray AVC DTS-HD MA 5.1-GRP'
+  );
+});
+
+test('titolo: UHD mai per le release WEB', () => {
+  assert.doesNotMatch(title({ format: 'WEB-DL', service: 'NF', resolution: '2160p', uhd: true }), /UHD/);
+  assert.match(title({ format: 'Encode', source: 'BluRay', resolution: '2160p', uhd: true }), /2160p UHD BluRay/);
+});
+
+test('titolo: episodi, multi-episodio e stagioni', () => {
+  const tv = { format: 'WEB-DL', service: 'NF', includeYear: false, season: '1' };
+  assert.match(title({ ...tv, type: 'tv-episode', episode: '2', episodeTitle: 'Pilota' }), /^Il Film parte 2 S01E02 Pilota ITA/);
+  assert.match(title({ ...tv, type: 'tv-episode', episode: '2', episodeEnd: '3', episodeTitle: 'Pilota' }), /S01E02E03 ITA/);
+  assert.match(title({ ...tv, type: 'tv-season' }), /^Il Film parte 2 S01 ITA/);
+});
+
+test('nome file: punti, DDP e HDR10Plus', () => {
+  assert.equal(
+    file({ format: 'WEB-DL', service: 'NF', hdrTokens: ['HDR10+'] }),
+    'Il.Film.parte.2.2020.ITA-ENG.1080p.NF.WEB-DL.DDP.5.1.HDR10Plus.H.264-GRP'
+  );
+});
+
+test('NoGroup solo se consentito', () => {
+  assert.match(title({ format: 'WEB-DL', tag: 'NoGroup' }), /-NoGroup$/);
+  assert.doesNotMatch(title({ format: 'WEB-DL', tag: 'NoGroup', allowNoGroupTag: false }), /NoGroup/);
+});
+
+test('stagione: un nome per ogni episodio, in ordine, con avviso se manca il numero', () => {
+  const names = ['Serie.S01E10.1080p.NF.mkv', 'Serie.S01E02.1080p.NF.mkv', 'Serie.1x03.1080p.NF.mkv', 'Speciale.mkv'];
+  const form = { ...BASE, type: 'tv-season', title: 'Serie', includeYear: false, format: 'WEB-DL', season: '1' };
+  const result = tools(
+    { kind: 'dir', targetPath: '/m/Serie', videoFiles: names.map((name) => `/m/Serie/${name}`), mainVideo: `/m/Serie/${names[0]}` },
+    form
+  ).buildRenameTargets();
+  assert.equal(result.folderName, 'Serie.S01.ITA-ENG.1080p.NF.WEB-DL.DDP.5.1.H.264-GRP');
+  assert.deepEqual(result.fileRenames.slice(0, 3).map((item) => item.baseName.slice(0, 12)), ['Serie.S01E02', 'Serie.S01E03', 'Serie.S01E10']);
+  assert.deepEqual(result.warnings, ['Stagione/episodio mancante per Speciale.mkv']);
+});
+
+test('dopo la rinomina lo stato punta ai nuovi percorsi', () => {
+  const state = { kind: 'dir', targetPath: '/m/s', videoFiles: ['/m/s/a.mkv', '/m/s/A.mkv'], mainVideo: '/m/s/a.mkv' };
+  const shared = { episodeMap: {}, ...state };
+  createRenameTools({ state: shared, ui: { selectedPath: {} }, setHint() {} }).applyRenameResults(
+    { results: [{ from: '/m/s/a.mkv', to: '/m/s/1.mkv', ok: true }, { from: '/m/s/A.mkv', to: '/m/s/2.mkv', ok: true }, { from: '/m/s', to: '/m/S01', ok: true }] },
+    { renameFolder: true }
+  );
+  assert.equal(shared.targetPath, '/m/S01');
+  assert.deepEqual(shared.videoFiles, ['/m/S01/1.mkv', '/m/S01/2.mkv']);
+  assert.equal(shared.mainVideo, '/m/S01/1.mkv');
+});
+
+test('percorsi: confronto esatto e prefissi', () => {
+  assert.equal(isSamePath('/m/a', '/m/A'), false);
+  assert.equal(applyFolderRenamePath('/m/ab/x', '/m/a', '/m/z'), '/m/ab/x');
+  assert.equal(applyFolderRenamePath('/m/a/x', '/m/a', '/m/z'), '/m/z/x');
+  assert.equal(sanitizeName('../a:b?/c'), '._ab_c');
+});
+
+test('titolo MKV: modello con segnaposto', () => {
+  const info = { season: '1', episode: '2' };
+  assert.equal(formatEpisodeToken(info), 'S01E02');
+  assert.equal(formatEpisodeToken({ ...info, episodeEnd: '3' }), 'S01E02E03');
+  assert.equal(formatEpisodeToken({ season: '1' }), '');
+  assert.deepEqual(buildMkvTitle('Serie (2020) - {episodio}', '/m/x.mkv', info), { title: 'Serie (2020) - S01E02', missingEpisode: false });
+  assert.deepEqual(buildMkvTitle('Serie - {episodio}', '/m/x.mkv', {}), { title: 'Serie', missingEpisode: true });
+  assert.equal(buildMkvTitle('{nome}', '/m/A $& B.mkv', {}).title, 'A $& B');
+  assert.equal(buildMkvTitle('Film', '/m/x.mkv', {}).missingEpisode, false);
+});
+
+test('tracce: riferimento più comune e solo i campi cambiati', () => {
+  assert.equal(pickReferenceLayout([{ layout: 'a' }, { layout: 'b' }, { layout: 'b' }, { error: 'x' }]), 'b');
+  assert.equal(pickReferenceLayout([{ error: 'x' }]), null);
+  const original = [{ number: 1, language: 'und', name: '' }, { number: 2, language: 'ita', name: 'Vecchio' }];
+  const edited = [{ ...original[0], source: '' }, { ...original[1], name: '', source: 'WEB-DL' }];
+  assert.deepEqual(collectTrackEdits(original, edited), [{ number: 2, name: '', source: 'WEB-DL' }]);
+});
