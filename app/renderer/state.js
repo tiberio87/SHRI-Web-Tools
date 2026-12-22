@@ -17,6 +17,7 @@ export const state = {
   bdInfoRequestId: '',
   bdInfoPlaylists: [],
   bdInfoSelectedPlaylist: '',
+  bdInfoScannedPlaylist: '',
   bdInfoProgressTotal: 0,
   bdInfoProgressDone: 0,
   bdInfoShowAllPlaylists: false,

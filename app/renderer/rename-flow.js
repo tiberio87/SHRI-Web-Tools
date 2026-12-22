@@ -1,4 +1,6 @@
 // Rename flow: build rename plan, preview, and apply for file/folder or tracker analysis.
+import { getBdInfoCandidates } from './parsing-tools.js';
+
 export function createRenameFlow({
   ui,
   state,
@@ -575,12 +577,7 @@ export function createRenameFlow({
 
         const listBody = document.createElement('div');
         listBody.className = 'bdinfo-playlist-body';
-        const sorted = state.bdInfoPlaylists
-          .slice()
-          .filter((item) =>
-            Number.isFinite(item?.durationSeconds) ? item.durationSeconds >= 600 : true
-          )
-          .sort((a, b) => (b.durationSeconds || 0) - (a.durationSeconds || 0));
+        const sorted = getBdInfoCandidates();
         const showAll = Boolean(state.bdInfoShowAllPlaylists);
         const visible = showAll ? sorted : sorted.slice(0, 5);
         const parsed = state.bdInfoParsed;

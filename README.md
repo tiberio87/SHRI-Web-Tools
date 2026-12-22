@@ -61,7 +61,7 @@ L'immagine contiene già FFmpeg, MKVToolNix, mkbrr e BDInfo: non serve installar
 - L'esploratore vede solo le cartelle configurate. I collegamenti che portano fuori sono mostrati ma non si possono aprire.
 - API key e password restano sul server, cifrate in `/data`. Il browser sa solo se sono impostate.
 - **Upload**: parte solo dopo la conferma nel riepilogo e non viene mai ritentato da solo. Senza risposta dal tracker, controlla sul sito prima di riprovare.
-- **Screenshot**: quando apri *Revisione finale e Caricamento* vengono creati e caricati subito sull'host immagini scelto, se la sua chiave è impostata. Senza chiave non parte nulla.
+- **Screenshot**: quando apri l'*Upload Wizard* vengono creati e caricati subito sull'host immagini scelto, se la sua chiave è impostata. Senza chiave non parte nulla. L'upload si sblocca solo con almeno 3 screenshot pronti, come chiedono le regole del tracker.
 - Verificare una chiave imgBB o PTScreens carica un'immagine di prova di un pixel: gli host non offrono altro modo.
 - Riavviando il container bisogna rifare il login.
 
@@ -108,7 +108,7 @@ Scegli un file `.mkv` o la cartella di una stagione (**Usa**), poi **Carica trac
 - Parsing MediaInfo/BDInfo per codec, audio, HDR e sorgente.
 - Rilevamento automatico del tag servizio streaming dal nome originale (NF, AMZN, HMAX, ATVP, DSNP, Paramount+, TIMvision, Rakuten TV, Pluto TV, MUBI, ecc.) — il tag viene sempre preservato nel nome rinominato anche se non selezionato manualmente.
 - **Popup disambiguazione formato**: quando il formato non è rilevabile dal nome file o da MediaInfo, compare un popup che chiede di selezionare il formato corretto (WEB-DL, WEBRip, Encode, Remux, Full Disc). Se si seleziona Encode viene chiesta anche la sorgente (BluRay, UHD BluRay, WEBRip, DVD, HDTV). Il popup compare anche per contenuti rilevati come Encode che potrebbero essere WEB-DL (es. NF/HMAX).
-- **Full Disc Blu-ray/DVD**: naming dedicato, regione obbligatoria, gestione della traccia audio italiana e rilevamento del tag gruppo dal nome cartella. Distinzione automatica della sorgente **DVD5/DVD9**.
+- **Full Disc Blu-ray/DVD**: naming dedicato, regione obbligatoria, gestione della traccia audio italiana e rilevamento del tag gruppo dal nome cartella. Distinzione automatica della sorgente **DVD5/DVD9**. Per i Blu-ray l'Upload Wizard si apre solo dopo la scansione BDInfo della playlist selezionata.
 - **Tag UHD** applicato nel titolo solo per i formati da disco in 2160p.
 - **Ordinamento dei tag lingua audio** in base alla qualità della traccia.
 - **Rinomina automatica dei singoli episodi** all'interno delle cartelle di stagioni serie TV.

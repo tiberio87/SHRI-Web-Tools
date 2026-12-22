@@ -29,6 +29,36 @@ function isBdmvStructure() {
   );
 }
 
+// Playlist da proporre, dalla più lunga. Quelle brevi (menu, trailer) si
+// nascondono, a meno che il disco contenga solo quelle.
+function getBdInfoCandidates() {
+  const all = (state.bdInfoPlaylists || [])
+    .slice()
+    .sort((a, b) => (b.durationSeconds || 0) - (a.durationSeconds || 0));
+  const long = all.filter((item) => !Number.isFinite(item?.durationSeconds) || item.durationSeconds >= 600);
+  return long.length ? long : all;
+}
+
+// Motivo per cui un Blu-ray non può ancora proseguire verso l'upload, oppure ''.
+function getBdInfoBlocker() {
+  if (!isBdmvStructure()) {
+    return '';
+  }
+  if (state.bdInfoLoading) {
+    return 'BDInfo in corso: attendi la fine della scansione.';
+  }
+  if (state.bdInfoError) {
+    return `BDInfo non riuscito: ${state.bdInfoError}`;
+  }
+  if (!String(state.bdInfoRaw || '').trim()) {
+    return 'Full Disc: scansiona prima la playlist principale con BDInfo.';
+  }
+  if (state.bdInfoSelectedPlaylist !== state.bdInfoScannedPlaylist) {
+    return `Hai selezionato ${state.bdInfoSelectedPlaylist} ma il BDInfo è di ${state.bdInfoScannedPlaylist}: scansiona la playlist selezionata.`;
+  }
+  return '';
+}
+
 function getDiscSourceHint(width, height) {
   const files = Array.isArray(state.videoFiles) ? state.videoFiles : [];
   const hasVideoTs = files.some((filePath) => /[\\\/]VIDEO_TS[\\\/]/i.test(filePath || ''));
@@ -574,5 +604,7 @@ export {
   extractTokensPresent,
   isDiscStructure,
   isBdmvStructure,
+  getBdInfoBlocker,
+  getBdInfoCandidates,
   getDiscSourceHint
 };

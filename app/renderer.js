@@ -19,7 +19,9 @@ import {
   detectFormatFromMediaInfo,
   extractTokensPresent,
   isDiscStructure,
-  isBdmvStructure
+  isBdmvStructure,
+  getBdInfoBlocker,
+  getBdInfoCandidates
 } from './renderer/parsing-tools.js';
 import { createUploadKit } from './renderer/upload-kit.js';
 import { createUploadHistory } from './renderer/upload-history.js';
@@ -377,6 +379,7 @@ function resetSource() {
   state.bdInfoRequestId = '';
   state.bdInfoPlaylists = [];
   state.bdInfoSelectedPlaylist = '';
+  state.bdInfoScannedPlaylist = '';
   state.bdInfoProgressTotal = 0;
   state.bdInfoProgressDone = 0;
   state.bdInfoShowAllPlaylists = false;
@@ -621,8 +624,9 @@ function setWizardStep(index) {
     // La generazione screenshot in background parte entrando nell'Upload Wizard
     // (step Rules Check), non alla selezione del file: così non va in conflitto
     // con la rinomina file/cartella (FFmpeg terrebbe occupato il file) ed evita
-    // lavoro inutile per chi usa solo il tool di rinomina.
-    if (state.mainVideo && !isDiscStructure()) {
+    // lavoro inutile per chi usa solo il tool di rinomina. Per i Blu-ray qui il
+    // BDInfo c'è già, quindi si sa da quale file prenderli.
+    if (state.mainVideo) {
       uploadKit.autoGenerateScreens?.().catch((err) => {
         logDebug('screens: auto-generazione fallita', { error: err?.message || String(err) });
       });
@@ -650,6 +654,12 @@ function openUploadWizard(step = 0) {
   }
   if (!state.targetPath) {
     showToast('Carica un file o una cartella per avviare il wizard.', 'warning');
+    return;
+  }
+  const bdInfoBlocker = getBdInfoBlocker();
+  if (bdInfoBlocker) {
+    showToast(bdInfoBlocker, 'warning');
+    ui.renamePlanList?.querySelector('.bdinfo-actions')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     return;
   }
   const form = getFormState();
@@ -1946,14 +1956,9 @@ async function loadBdInfoPlaylists(targetPath) {
   const listHasSelected = selected && state.bdInfoPlaylists.some((item) => item.playlist === selected);
   if (!state.bdInfoPlaylists.length) {
     state.bdInfoSelectedPlaylist = '';
+    state.bdInfoScannedPlaylist = '';
   } else if (!listHasSelected) {
-    const sorted = state.bdInfoPlaylists
-      .slice()
-      .filter((item) =>
-        Number.isFinite(item?.durationSeconds) ? item.durationSeconds >= 600 : true
-      )
-      .sort((a, b) => (b.durationSeconds || 0) - (a.durationSeconds || 0));
-    state.bdInfoSelectedPlaylist = sorted[0]?.playlist || '';
+    state.bdInfoSelectedPlaylist = getBdInfoCandidates()[0]?.playlist || '';
   }
   if (!result?.ok) {
     state.bdInfoError = result?.error || 'Errore BDInfo.';
@@ -2031,6 +2036,7 @@ async function fetchBdInfo(targetPath, playlistOverride = '') {
     state.bdInfoStageText = state.bdInfoError;
   } else {
     state.bdInfoRaw = result?.text || '';
+    state.bdInfoScannedPlaylist = state.bdInfoSelectedPlaylist;
     state.bdInfoError = '';
     state.bdInfoParsed = null;
     state.bdInfoProgress = 1;
@@ -2091,6 +2097,7 @@ async function loadPath(targetPath) {
   state.bdInfoRequestId = '';
   state.bdInfoPlaylists = [];
   state.bdInfoSelectedPlaylist = '';
+  state.bdInfoScannedPlaylist = '';
   state.bdInfoProgressTotal = 0;
   state.bdInfoProgressDone = 0;
   state.bdInfoShowAllPlaylists = false;

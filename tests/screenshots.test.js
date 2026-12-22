@@ -48,6 +48,21 @@ test('screenshot: serie completa su un host finto', { skip }, async (t) => {
   assert.deepEqual({ ...progress.at(-1) }, { requestId: 'r1', progress: 1, stage: 'done', current: 3, total: 3 });
 });
 
+test('screenshot: un fotogramma illeggibile non fa perdere gli altri', { skip }, async (t) => {
+  const { runTool } = require('../server/services/process');
+  let broken = (args) => args.at(-1).endsWith('_02.png');
+  const { screenshots, video, dir } = setup(t, {
+    run: (command, args, options) =>
+      broken(args) ? Promise.resolve({ code: 1, stdout: '', stderr: 'settore illeggibile' }) : runTool(command, args, options)
+  });
+  const payload = { videoPath: video, screensOutputDir: dir, screensJobTitle: 'Film', primaryHost: 'imgbb', count: 4 };
+  const partial = await screenshots.generate(await screenshots.parseGenerate(payload));
+  assert.equal(partial.ok, true);
+  assert.equal(partial.images.length, 3);
+  broken = (args) => args.at(-1).endsWith('.png');
+  assert.deepEqual(await screenshots.generate(await screenshots.parseGenerate(payload)), { ok: false, error: 'settore illeggibile' });
+});
+
 test('screenshot: analisi, anteprima e cattura manuale', { skip }, async (t) => {
   const { screenshots, uploads, video, dir } = setup(t);
   const probe = await screenshots.probe({ videoPath: video });

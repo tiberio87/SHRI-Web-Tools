@@ -85,7 +85,12 @@ jobs:
         if: github.ref_type == 'tag'
         run: |
           docker tag prova "$IMAGE:${GITHUB_REF_NAME#v}-${{ matrix.arch }}"
-          docker push "$IMAGE:${GITHUB_REF_NAME#v}-${{ matrix.arch }}"
+          # ghcr.io ogni tanto rifiuta uno strato già caricato ("unknown blob"): si riprova.
+          for attempt in 1 2 3; do
+            docker push "$IMAGE:${GITHUB_REF_NAME#v}-${{ matrix.arch }}" && exit 0
+            sleep $((attempt * 15))
+          done
+          exit 1
 
   # Un solo nome per entrambe le architetture: Docker sceglie quella giusta.
   publish:

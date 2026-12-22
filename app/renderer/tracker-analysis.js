@@ -355,6 +355,7 @@ export function createTrackerAnalysis({
     state.bdInfoRequestId = '';
     state.bdInfoPlaylists = [];
     state.bdInfoSelectedPlaylist = '';
+    state.bdInfoScannedPlaylist = '';
     state.bdInfoProgressTotal = 0;
     state.bdInfoProgressDone = 0;
     state.bdInfoShowAllPlaylists = false;

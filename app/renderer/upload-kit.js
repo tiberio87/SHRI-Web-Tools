@@ -10,7 +10,8 @@ import {
 import { renderBbcodePreview } from './bbcode.js';
 import { applyPathMappings } from './path-utils.js';
 import { getParentPath } from './path-utils.js';
-import { isDiscStructure } from './parsing-tools.js';
+import { getBdInfoBlocker, isDiscStructure } from './parsing-tools.js';
+import { MIN_SCREENSHOTS, findStreamFile, getScreenshotsBlocker, pickDvdVob } from './screens-source.js';
 import {
   formatLangName,
   getAudioTracks,
@@ -237,16 +238,6 @@ export function createUploadKit(deps) {
       });
     }
     return files;
-  }
-
-  function buildStreamPath(rootPath, streamFile) {
-    const base = String(rootPath || '');
-    if (!base || !streamFile) {
-      return '';
-    }
-    const sep = base.includes('\\') ? '\\' : '/';
-    const trimmed = base.replace(/[\\/]+$/, '');
-    return `${trimmed}${sep}BDMV${sep}STREAM${sep}${streamFile}`;
   }
 
   function detectBdInfoSkipFrame(rawText) {
@@ -1751,12 +1742,19 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     }
     let form = getFormState();
     const useBdInfo = shouldUseBdInfo(form);
-    if (useBdInfo && state.bdInfoLoading) {
-      showToast('BDInfo in corso: attendi la scansione.', 'warning');
+    const bdInfoBlocker = getBdInfoBlocker();
+    if (bdInfoBlocker) {
+      showToast(bdInfoBlocker, 'warning');
       return;
     }
     if (useBdInfo && !getBdInfoSummaryText()) {
       showToast('Per i Full Disc serve il BDInfo: seleziona una playlist e avvia la scansione.', 'warning');
+      return;
+    }
+    const screensBlocker = getScreenshotsBlocker(state.screenshots, screensBusy);
+    if (screensBlocker) {
+      showToast(screensBlocker, 'warning');
+      ui.screensHint?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
     if (isFullDisc(form) && !form.region) {
@@ -2643,6 +2641,9 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
   function resolveScreensSource(form) {
     let videoPath = state.mainVideo || state.videoFiles[0] || '';
     let skipFrame = '';
+    if (/\.ifo$/i.test(videoPath)) {
+      videoPath = pickDvdVob(state.videoFiles, videoPath) || videoPath;
+    }
     const seekMode = 'fast';
     if (isFullDisc(form) && state.bdInfoRaw) {
       const files = parseBdInfoFiles(state.bdInfoRaw, state.bdInfoSelectedPlaylist);
@@ -2656,12 +2657,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
             }
             return (b.size || 0) - (a.size || 0);
           })[0];
-        const streamDir = state.mainVideo ? getParentPath(state.mainVideo) : '';
-        const discRoot = state.bdInfoTarget || getParentPath(streamDir);
-        const streamSep = streamDir.includes('\\') ? '\\' : '/';
-        const candidate = streamDir
-          ? `${streamDir.replace(/[\\/]+$/, '')}${streamSep}${longest.file}`
-          : buildStreamPath(discRoot, longest.file);
+        const candidate = findStreamFile(state.videoFiles, longest.file);
         if (candidate) {
           videoPath = candidate;
           logDebug('screens: source', {
@@ -2732,7 +2728,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       const payload = {
         videoPath,
         ffmpegPath: settings.ffmpegPath,
-        count: settings.screenshotsCount >= 2 ? settings.screenshotsCount : 6,
+        count: settings.screenshotsCount >= MIN_SCREENSHOTS ? settings.screenshotsCount : 6,
         tonemap: settings.screenshotTonemap !== false,
         libplacebo: settings.screenshotLibplacebo === true,
         primaryHost: settings.imageHostPrimary || 'imgbb',
@@ -2799,7 +2795,13 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
           }))
         });
         ui.screensHint.textContent = `Screenshot caricati: ${okImages.length}/${state.screenshots.length}`;
-        showToast?.(`Generazione screenshot completata: ${okImages.length}/${state.screenshots.length}`, 'success');
+        const failedShot = state.screenshots.find((s) => !s.ok);
+        showToast?.(
+          failedShot
+            ? `Screenshot caricati solo in parte: ${okImages.length}/${state.screenshots.length}. ${failedShot.error || ''}`
+            : `Generazione screenshot completata: ${okImages.length}/${state.screenshots.length}`,
+          failedShot ? 'warning' : 'success'
+        );
         refreshUploadDescription();
         setScreensProgress(1);
         setScreensStage('done');
@@ -2823,7 +2825,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         logDebug?.('screens: error', { error: result?.error || 'unknown' });
         ui.screensHint.textContent = result?.error || 'Errore durante la generazione.';
         setScreensStage('error', { error: result?.error });
-        showToast?.('Errore durante la generazione degli screenshot.', 'error');
+        showToast?.(`Screenshot non riusciti: ${result?.error || 'errore sconosciuto'}`, 'error');
       }
       if (!isCurrentRun()) return;
       renderScreensList();
@@ -2835,8 +2837,9 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         showToast?.('Errore durante la generazione degli screenshot.', 'error');
       }
     } finally {
-      // Un IPC vecchio non deve sbloccare una generazione successiva.
-      if (isCurrentRun()) {
+      // Una richiesta vecchia non deve sbloccare una generazione successiva. Il
+      // percorso non conta: può cambiare per una rinomina mentre si genera.
+      if (runSeq === screensGenerationSeq) {
         screensBusy = false;
         screensProgressRequestId = '';
         if (ui.generateScreensBtn) {

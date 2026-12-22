@@ -561,7 +561,7 @@ export function createSettingsTools({
       autoTagDetect: Boolean(ui.autoTagDetectToggle?.checked),
       autoNoGroupTag: Boolean(ui.autoNoGroupTagToggle?.checked),
       ffmpegPath: ui.ffmpegPathInput?.value.trim() || '',
-      screenshotsCount: Math.max(2, parseInt(ui.screenshotsCountInput?.value || '6', 10) || 6),
+      screenshotsCount: Math.max(3, parseInt(ui.screenshotsCountInput?.value || '6', 10) || 6),
       screenshotTonemap: Boolean(ui.screenshotTonemapToggle?.checked),
       screenshotLibplacebo: Boolean(ui.screenshotLibplaceboToggle?.checked),
       imageHostPrimary: ui.imageHostPrimarySelect?.value || 'imgbb',

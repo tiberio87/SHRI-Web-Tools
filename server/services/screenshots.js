@@ -183,12 +183,21 @@ function createScreenshots({ resolveVideo, jobs, tools, getSecret, onProgress = 
       const images = [];
       let useTonemap = video.isHdr && tonemap;
       let tonemapped = false;
+      let captureError = null;
       for (const [index, time] of times.entries()) {
         const number = index + 1;
         const filePath = path.join(dir, `${deriveScreenshotBase(title)}_${String(number).padStart(2, '0')}.png`);
-        const shot = await withTonemapFallback(useTonemap, (withTonemap) =>
-          captureTo(filePath, videoPath, time, { ...video, ...options, tonemap: withTonemap })
-        );
+        let shot;
+        try {
+          shot = await withTonemapFallback(useTonemap, (withTonemap) =>
+            captureTo(filePath, videoPath, time, { ...video, ...options, tonemap: withTonemap })
+          );
+        } catch (error) {
+          // Un punto illeggibile non deve far perdere gli altri screenshot.
+          debug(`[screens:extract:fail] #${number} ${error.message}`);
+          captureError = error;
+          continue;
+        }
         if (shot.tonemapError) {
           debug(`[screens:tonemap:fail] #${number} ${shot.tonemapError}`);
           useTonemap = false;
@@ -200,6 +209,10 @@ function createScreenshots({ resolveVideo, jobs, tools, getSecret, onProgress = 
         debug(image.ok ? `[screens:upload:ok] #${number} ${image.displayUrl}` : `[screens:upload:fail] #${number} ${image.error}`);
         images.push(image);
         progress({ progress: number / times.length, stage: 'upload', current: number, total: times.length, host });
+      }
+
+      if (!images.length && captureError) {
+        throw captureError;
       }
 
       const urls = images
