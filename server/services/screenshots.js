@@ -29,7 +29,13 @@ function lastLines(text, count = 3) {
   return text.trim().split(/\r?\n/).slice(-count).join(' ');
 }
 
+const NO_FRAME = 'Nessun fotogramma in questo punto del video.';
+
 function friendlyError(message) {
+  // Oltre la fine del video alcune versioni di FFmpeg danno errore, altre un risultato vuoto.
+  if (/nothing was written into output file|received no packets/i.test(message)) {
+    return NO_FRAME;
+  }
   const codec = message.match(/no decoder found for:\s*(\S+)/i)?.[1];
   return codec ? `Codec non supportato da FFmpeg: ${codec.toUpperCase()}.` : message;
 }
@@ -93,9 +99,8 @@ function createScreenshots({ resolveVideo, jobs, tools, getSecret, onProgress = 
       ],
       CAPTURE_TIMEOUT_MS
     );
-    // Oltre la fine del video FFmpeg esce senza errori e senza immagine.
     if (!(await fs.stat(filePath).catch(() => null))?.size) {
-      throw new AppError(422, 'Nessun fotogramma in questo punto del video.');
+      throw new AppError(422, NO_FRAME);
     }
   }
 
@@ -251,7 +256,7 @@ function createScreenshots({ resolveVideo, jobs, tools, getSecret, onProgress = 
         { binary: true }
       );
       if (!output.length) {
-        throw new AppError(422, 'Nessun fotogramma in questo punto del video.');
+        throw new AppError(422, NO_FRAME);
       }
       return output;
     });

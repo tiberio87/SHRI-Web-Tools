@@ -209,3 +209,21 @@
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   }
 }
+
+/* Con l'esploratore la colonna è più stretta: i campi vanno a capo invece di
+   uscire. !important batte le varianti .with-region / .no-source / .no-service. */
+.format-row {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important;
+}
+
+/* Senza minmax(0, …) i campi larghi allargano la griglia oltre lo schermo. */
+@media (max-width: 600px) {
+  .upload-kit-grid,
+  #screensList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .upload-kit-grid .section-header {
+    flex-wrap: wrap;
+  }
+}
