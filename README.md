@@ -66,10 +66,11 @@ Usando la stessa cartella `./data`, API key e password salvate con la cifratura 
 
 ## Interfaccia
 
-- **A sinistra** le sezioni: Upload, Tag MKV, Storico; in basso Impostazioni, Tema, Esci.
+- **A sinistra** le sezioni: Upload, Tag MKV, Analisi, Storico; in basso Impostazioni, Tema, Esci.
 - **Accanto** i file del server, comuni a Upload e Tag MKV: il file scelto resta selezionato passando dall'una all'altra.
 - **Al centro** i controlli della sezione aperta.
 - **A destra**, in Upload, le opzioni: Anonimo, Personal release, Coda moderazione, Internal, Refundable, Double Upload, Free. Valgono finché non le cambi; **Salva come predefinite** le ripropone a ogni apertura. Restano modificabili anche nel riepilogo prima dell'upload.
+- **Impostazioni** è una pagina divisa per categorie. Le modifiche valgono dopo **Salva impostazioni**; un punto sull'icona segnala quelle non salvate.
 
 ---
 
@@ -89,7 +90,7 @@ Apri un file `.mkv` o la cartella di una stagione, poi **Carica tracce**. Per og
 - Il titolo accetta `{episodio}` (`S01E02`) e `{nome}` (nome del file).
 - Le modifiche alle tracce valgono per i file con la stessa struttura; gli altri ricevono solo titolo e ID e vengono segnalati.
 - I tag esistenti vengono sostituiti, comprese le statistiche delle tracce scritte da mkvmerge.
-- **I tag cambiano il contenuto del file:** se è in seed, il torrent non è più valido. L'annullamento riguarda le rinomine, non i tag.
+- **I tag cambiano il contenuto del file:** se è in seed, il torrent non è più valido. Né i tag né le rinomine si possono annullare dall'interfaccia: controlla l'anteprima.
 
 ---
 
@@ -151,7 +152,7 @@ Apri un file `.mkv` o la cartella di una stagione, poi **Carica tracce**. Per og
 - Supporto HDR con **tonemapping HDR → SDR** (abilitabile/disabilitabile dalle Impostazioni) e fallback senza tonemap se necessario.
 - Upload su imgBB o PTScreens con fallback automatico.
 - I file screenshot vengono nominati automaticamente con il titolo e l'anno del contenuto (es. `Cast_Away_1996_01.png`, `The_Flash_2022_01.png`).
-- **Pannello log diagnostico** (Impostazioni -> Apri log) per analizzare ogni fase: durata rilevata, calcolo tempi, esito cattura e upload per ogni screen.
+- **Pannello log diagnostico** (Impostazioni -> Generale -> Log diagnostico) per analizzare ogni fase: durata rilevata, calcolo tempi, esito cattura e upload per ogni screen.
 
 ---
 
@@ -207,7 +208,7 @@ Dalla versione 5.0 le impostazioni sono riorganizzate in sezioni tematiche che s
 - Save path, Auto-start.
 - Mapping percorsi multipli locale/remoto.
 
-### Impostazioni avanzate
+### Gruppi, servizi e ID personalizzati
 - **Lista servizi**: elenco personalizzato servizi streaming per il dropdown.
 - **Lista tag gruppo**: elenco personalizzato tag gruppo.
 - **Auto-detect tag gruppo** / **Auto-NoGroup** / **Auto-apply suggerimenti**.
@@ -238,7 +239,7 @@ I test usano solo file temporanei. Quelli sui tag e sugli screenshot vengono sal
 
 ## Diagnostica
 
-In caso di problemi aprire **Impostazioni -> Apri log** per visualizzare il pannello di debug.
+In caso di problemi aprire **Impostazioni -> Generale -> Log diagnostico** per visualizzare il pannello di debug.
 
 ---
 

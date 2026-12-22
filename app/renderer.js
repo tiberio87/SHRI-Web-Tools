@@ -25,7 +25,7 @@ import { createUploadKit } from './renderer/upload-kit.js';
 import { createUploadHistory } from './renderer/upload-history.js';
 import { createMetadataTools, hasCjkChars } from './renderer/metadata.js';
 import { createRenameTools } from './renderer/rename.js';
-import { applyFolderRenamePath, getParentPath, getPathBaseName, isSamePath, stripExtension } from './renderer/path-utils.js';
+import { getParentPath, getPathBaseName, stripExtension } from './renderer/path-utils.js';
 import { createLogger } from './renderer/logger.js';
 import { createThemeTools } from './renderer/theme.js';
 import { createFeedbackTools } from './renderer/feedback.js';
@@ -33,14 +33,13 @@ import { createServiceTagTools } from './renderer/service-tags.js';
 import { createSettingsTools } from './renderer/settings-tools.js';
 import { createRulesCheckTools } from './renderer/rules-check.js';
 import { createFileBrowser } from './renderer/file-browser.js';
-import { createRenameHistory } from './renderer/rename-history.js';
 import { createRenameFlow } from './renderer/rename-flow.js';
 import { createAutoDetectFlow } from './renderer/auto-detect.js';
 import { createSceneManager } from './renderer/scene-manager.js';
 import { createTrackerAnalysis } from './renderer/tracker-analysis.js';
 import { createDupeCheckTools } from './renderer/dupe-check.js';
 import { createMkvTagger } from './renderer/mkv-tagger.js';
-import { initNavigation } from './renderer/navigation.js';
+import { initNavigation, showSettingsPage } from './renderer/navigation.js';
 import { createUploadOptions } from './renderer/upload-options.js';
 
 // ===== Module state & runtime flags =====
@@ -149,6 +148,7 @@ function truncateMiddle(value, maxLength = 78) {
 }
 
 function setSelectedPath(pathValue) {
+  document.querySelector('.app').dataset.source = pathValue ? state.kind : '';
   if (!ui.selectedPath) {
     return;
   }
@@ -575,22 +575,14 @@ function getAutoMatchWarnings(payload, data) {
 
 function refreshSettingsSnapshot() {
   settingsSnapshot = JSON.stringify(getSettings());
-  settingsDirty = false;
+  updateSettingsDirtyFlag();
 }
 
+// Le modifiche restano nei campi finché non si salvano, anche cambiando sezione.
 function updateSettingsDirtyFlag() {
   settingsDirty = JSON.stringify(getSettings()) !== settingsSnapshot;
-}
-
-function openSettings() {
-  refreshSettingsSnapshot();
-  ui.settingsModal.classList.remove('hidden');
-  closeAdvancedSettings();
-}
-
-function closeSettings() {
-  ui.settingsModal.classList.add('hidden');
-  closeAdvancedSettings();
+  ui.saveSettingsBtn.disabled = !settingsDirty;
+  document.querySelector('.rail-link[data-view="impostazioni"]').classList.toggle('has-changes', settingsDirty);
 }
 
 function setWizardStep(index) {
@@ -677,34 +669,6 @@ function closeUploadWizard() {
     return;
   }
   ui.uploadWizardModal.classList.add('hidden');
-}
-
-function openAdvancedSettings() {
-  if (!ui.advancedSettingsModal) {
-    return;
-  }
-  ui.advancedSettingsModal.classList.remove('hidden');
-}
-
-function closeAdvancedSettings() {
-  if (!ui.advancedSettingsModal) {
-    return;
-  }
-  ui.advancedSettingsModal.classList.add('hidden');
-}
-
-async function requestCloseSettings() {
-  if (!settingsDirty) {
-    closeSettings();
-    return;
-  }
-  const proceed = await openConfirmModal('Hai modifiche non salvate. Vuoi chiudere senza salvare?');
-  if (!proceed) {
-    return;
-  }
-  applySettingsToUI(loadSettings());
-  refreshSettingsSnapshot();
-  closeSettings();
 }
 
 function openMediaInfoModal() {
@@ -1546,7 +1510,6 @@ const {
   updateQbitMappingHint,
   initPathMapUi,
   updateClientSections,
-  updateSettingsVisibility,
   applySettingsToUI,
   getSettings,
   openHealthCheckModal
@@ -2250,7 +2213,16 @@ const uploadHistory = createUploadHistory({
   logDebug
 });
 uploadHistory.init();
-initNavigation({ onOpen: { storico: uploadHistory.open } });
+initNavigation({
+  onOpen: { storico: uploadHistory.open, impostazioni: showSettingsPage },
+  onLeave: {
+    impostazioni: () => {
+      if (settingsDirty) {
+        showToast('Hai modifiche alle impostazioni non salvate.', 'warning');
+      }
+    }
+  }
+});
 
 
 // ===== Scene detection (srrdb + predb) =====
@@ -2337,27 +2309,6 @@ const fileBrowser = createFileBrowser({
   showToast
 });
 
-const renameHistory = createRenameHistory({
-  list: document.getElementById('renameHistoryList'),
-  openConfirmModal,
-  showToast,
-  onUndone: async (entry) => {
-    const folder = entry.ops.find((op) => op.type === 'folder');
-    const affected = state.targetPath && entry.ops.some(
-      (op) => isSamePath(op.to, state.targetPath) || state.videoFiles.some((file) => isSamePath(file, folder
-        ? applyFolderRenamePath(op.to, folder.from, folder.to)
-        : op.to))
-    );
-    if (!affected) {
-      await fileBrowser.refresh();
-      return;
-    }
-    // La sorgente aperta ha cambiato percorso: si riapre con quello ripristinato.
-    const original = entry.ops.find((op) => isSamePath(op.to, state.targetPath))?.from || state.targetPath;
-    await fileBrowser.select(original);
-    await fileBrowser.refresh(original);
-  }
-});
 
 document.getElementById('logoutBtn').addEventListener('click', async () => {
   await window.api.logout().catch(() => {});
@@ -2485,7 +2436,7 @@ ui.applyRenameBtn.addEventListener('click', async () => {
     showToast(warning, 'error');
   }
   schedulePreview();
-  await Promise.all([fileBrowser.refresh(state.targetPath), renameHistory.refresh()]);
+  await fileBrowser.refresh(state.targetPath);
 });
 
 if (ui.generateTorrentBtn) {
@@ -2566,9 +2517,6 @@ if (ui.generateTorrentBtn) {
 
 ui.cancelTorrentBtn.addEventListener('click', () => window.api.cancelTorrent(currentTorrentRequestId));
 
-ui.openSettingsBtn.addEventListener('click', openSettings);
-ui.closeSettingsBtn.addEventListener('click', requestCloseSettings);
-
 // Health Check modal
 ui.appHealth.addEventListener('click', () => openHealthCheckModal());
 if (ui.closeHealthCheckBtn) {
@@ -2584,48 +2532,14 @@ if (ui.healthCheckModal) {
   });
 }
 
-if (ui.openAdvancedSettingsBtn) {
-  ui.openAdvancedSettingsBtn.addEventListener('click', openAdvancedSettings);
+for (const type of ['input', 'change', 'click']) {
+  ui.settingsPage.addEventListener(type, updateSettingsDirtyFlag);
 }
-if (ui.closeAdvancedSettingsBtn) {
-  ui.closeAdvancedSettingsBtn.addEventListener('click', closeAdvancedSettings);
-}
-ui.settingsModal.addEventListener('click', (event) => {
-  if (event.target.classList.contains('modal-backdrop')) {
-    requestCloseSettings();
+window.addEventListener('beforeunload', (event) => {
+  if (settingsDirty) {
+    event.preventDefault();
   }
 });
-ui.settingsModal.addEventListener('input', (event) => {
-  if (!event.target.closest('.settings-body')) {
-    return;
-  }
-  updateSettingsDirtyFlag();
-});
-ui.settingsModal.addEventListener('change', (event) => {
-  if (!event.target.closest('.settings-body')) {
-    return;
-  }
-  updateSettingsDirtyFlag();
-});
-if (ui.advancedSettingsModal) {
-  ui.advancedSettingsModal.addEventListener('click', (event) => {
-    if (event.target.classList.contains('modal-backdrop')) {
-      closeAdvancedSettings();
-    }
-  });
-  ui.advancedSettingsModal.addEventListener('input', (event) => {
-    if (!event.target.closest('.advanced-settings-body')) {
-      return;
-    }
-    updateSettingsDirtyFlag();
-  });
-  ui.advancedSettingsModal.addEventListener('change', (event) => {
-    if (!event.target.closest('.advanced-settings-body')) {
-      return;
-    }
-    updateSettingsDirtyFlag();
-  });
-}
 
 if (ui.openUploadWizardBtn) {
   ui.openUploadWizardBtn.addEventListener('click', () => openUploadWizard());
@@ -2889,12 +2803,10 @@ ui.saveSettingsBtn.addEventListener('click', async () => {
   try {
     await saveSettings(getSettings());
   } catch (error) {
-    setHint(ui.settingsHint, error.message);
     showToast(error.message, 'error');
     return;
   }
   applySettingsToUI(loadSettings());
-  setHint(ui.settingsHint, 'Impostazioni salvate.');
   showToast('Impostazioni salvate.', 'success');
   refreshSettingsSnapshot();
 });
@@ -3100,6 +3012,7 @@ if (ui.torrentClientSelect) {
 // ===== App bootstrap =====
 const initialSettings = loadSettings();
 applySettingsToUI(initialSettings);
+refreshSettingsSnapshot();
 applyTheme(loadTheme());
 updateAutoDetectControls();
 updateVisibility();

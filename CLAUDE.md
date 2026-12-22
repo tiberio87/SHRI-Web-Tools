@@ -47,7 +47,7 @@ tests/
   `node:crypto`; test con `node --test`. Nessun framework né bundler nel frontend.
 - Disposizione voluta dal proprietario: sezioni a sinistra, accanto i file, al
   centro i controlli, a destra le opzioni di upload. Le viste sono nell'indirizzo
-  (`#upload`, `#mkv`, `#storico`); `data-in` nel markup dice in quali viste un
+  (`#upload`, `#mkv`, `#analisi`, `#storico`, `#impostazioni/<pagina>`); `data-in` nel markup dice in quali viste un
   blocco è visibile.
 - Le risposte mantengono la forma attuale (`{ ok, error, ... }`), così i moduli
   in `app/renderer/` cambiano il meno possibile.
@@ -93,6 +93,8 @@ tests/
   tutto. La versione Electron avvisa soltanto sui duplicati: tre episodi con lo
   stesso nome calcolato diventano un file solo e gli altri si perdono.
 - Se un'operazione fallisce si annullano quelle già fatte.
+- L'interfaccia non mostra più le rinomine passate (scelta del proprietario): il
+  registro e `/api/rename/undo` restano solo lato server.
 - Ogni rinomina finisce in un registro persistente in `/data` prima di toccare
   il disco. L'annullamento verifica che i file siano gli stessi e che il nome
   originale sia libero.

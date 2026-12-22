@@ -31,13 +31,22 @@
   grid-template-columns: var(--rail-width) var(--browser-width) minmax(0, 1fr);
 }
 
-.app[data-view="storico"] {
+.app[data-view="storico"],
+.app[data-view="analisi"] {
   grid-template-columns: var(--rail-width) minmax(0, 1fr);
+}
+
+.app[data-view="impostazioni"] {
+  grid-template-columns: var(--rail-width) 230px minmax(0, 1fr);
 }
 
 /* data-in elenca le viste in cui un blocco è visibile. */
 .app[data-view="upload"] [data-in]:not([data-in~="upload"]),
 .app[data-view="mkv"] [data-in]:not([data-in~="mkv"]),
+.app[data-view="analisi"] [data-in]:not([data-in~="analisi"]),
+.app[data-view="impostazioni"] [data-in]:not([data-in~="impostazioni"]),
+/* Senza un torrent analizzato i dati mostrati sarebbero quelli del file scelto in Upload. */
+.app[data-view="analisi"]:not([data-source="tracker"]) .workspace-body > [data-in~="upload"],
 .app[data-view="storico"] [data-in]:not([data-in~="storico"]) {
   display: none;
 }
@@ -176,7 +185,7 @@ body:not(.light) .theme-switch .icon-moon {
 }
 
 .workspace-body > .section {
-  flex-shrink: 0;
+  flex: none;
   width: 100%;
   max-width: 1080px;
   margin: 0 auto;
@@ -290,6 +299,276 @@ body:not(.light) .theme-switch .icon-moon {
   body:has(#uploadWizardModal:not(.hidden)) .options-actions {
     visibility: hidden;
   }
+}
+
+/* Nell'analisi il risultato viene prima dei dettagli. */
+.app[data-view="analisi"] .workspace-body > [data-in~="upload"] {
+  order: 2;
+}
+
+.app[data-view="analisi"] .workspace-body > .plan-section {
+  order: 1;
+}
+
+/* ===== Impostazioni ===== */
+.workspace-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rail-link.has-changes {
+  position: relative;
+}
+
+.rail-link.has-changes::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 22px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 16px 12px;
+  overflow-y: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+
+.settings-nav h2 {
+  margin: 14px 10px 6px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.settings-nav h2:first-child {
+  margin-top: 0;
+}
+
+.settings-nav a {
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.settings-nav a:hover {
+  background: var(--surface-inline);
+  color: var(--text);
+}
+
+.settings-nav a[aria-current] {
+  background: var(--surface-inline);
+  box-shadow: inset 3px 0 0 var(--accent);
+  color: var(--text);
+}
+
+.settings-nav a:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.settings-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.settings-card.off-page,
+.settings-card.hidden {
+  display: none;
+}
+
+.settings-card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-card h2,
+.settings-card header p {
+  margin: 0;
+}
+
+.settings-card h2 {
+  font-size: 14px;
+}
+
+.settings-card header p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.settings-card-actions,
+.settings-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-card-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 20px 24px;
+  padding: 18px;
+}
+
+.setting {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.setting.wide,
+.settings-tools {
+  grid-column: 1 / -1;
+}
+
+.setting > button {
+  align-self: flex-start;
+}
+
+.setting-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 18px;
+}
+
+.setting-head label,
+.setting-label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.info-tip {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1;
+  cursor: help;
+}
+
+.info-tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: -60px;
+  z-index: 30;
+  width: 220px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-modal);
+  box-shadow: 0 8px 20px var(--shadow);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  visibility: hidden;
+}
+
+.info-tip:hover::after,
+.info-tip:focus::after {
+  visibility: visible;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+
+.switch input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: var(--scroll-thumb);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch input::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.15s;
+}
+
+.switch input:checked {
+  background: var(--accent-strong);
+}
+
+.switch input:checked::before {
+  left: 21px;
+}
+
+.switch input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.switch-state {
+  font-size: 13px;
+}
+
+.switch-state::before {
+  content: "Disattivo";
+  color: var(--muted);
+}
+
+.switch input:checked + .switch-state::before {
+  content: "Attivo";
+  color: var(--text);
 }
 
 /* ===== Esploratore ===== */
@@ -427,28 +706,6 @@ body:not(.light) .theme-switch .icon-moon {
   color: var(--toast-error);
 }
 
-/* ===== Rinomine recenti ===== */
-.rename-history {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.rename-history-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.rename-history-names {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 /* ===== Schermi stretti: una colonna e scorrimento della pagina ===== */
 @media (max-width: 1200px) {
   body {
@@ -497,6 +754,30 @@ body:not(.light) .theme-switch .icon-moon {
   .file-browser,
   .options-panel {
     border-width: 0 0 1px;
+  }
+
+  .settings-nav {
+    flex-direction: row;
+    flex-shrink: 0;
+    overflow-x: auto;
+    padding: 8px;
+    border-width: 0 0 1px;
+  }
+
+  .settings-nav h2 {
+    display: none;
+  }
+
+  .settings-nav a {
+    white-space: nowrap;
+  }
+
+  .settings-nav a[aria-current] {
+    box-shadow: inset 0 -3px 0 var(--accent);
+  }
+
+  .settings-card > header {
+    flex-wrap: wrap;
   }
 
   .workspace-body {
@@ -558,4 +839,17 @@ body:not(.light) .theme-switch .icon-moon {
 
 .workspace-body .video-flags-row {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* La tinta di style.css è trasparente: sotto serve un fondo pieno. */
+.toast.toast-success {
+  background: linear-gradient(var(--toast-success-bg), var(--toast-success-bg)), var(--surface-modal);
+}
+
+.toast.toast-warning {
+  background: linear-gradient(var(--toast-warning-bg), var(--toast-warning-bg)), var(--surface-modal);
+}
+
+.toast.toast-error {
+  background: linear-gradient(var(--toast-error-bg), var(--toast-error-bg)), var(--surface-modal);
 }

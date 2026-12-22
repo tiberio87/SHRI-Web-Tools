@@ -378,15 +378,6 @@ export function createSettingsTools({
     ui.appHealth.setAttribute('aria-label', `Stato app: ${report.status}`);
   }
 
-  function updateSettingsVisibility() {
-    document.querySelectorAll('[data-settings-scope]').forEach((block) => {
-      block.classList.remove('hidden');
-    });
-    if (ui.openAdvancedSettingsBtn) {
-      ui.openAdvancedSettingsBtn.classList.remove('hidden');
-    }
-  }
-
   function applySettingsToUI(settings) {
     const preferredLanguage = Object.prototype.hasOwnProperty.call(settings, 'preferredLanguage')
       ? settings.preferredLanguage
@@ -533,7 +524,6 @@ export function createSettingsTools({
     loadServiceDefaults().then(() => updateServiceOptions(settings));
     updateTagOptions(settings);
     updateAppHealthStatus(settings);
-    updateSettingsVisibility(settings);
     schedulePreview();
   }
 
@@ -621,7 +611,6 @@ export function createSettingsTools({
     buildAppHealthStatus,
     updateAppHealthStatus,
     openHealthCheckModal,
-    updateSettingsVisibility,
     applySettingsToUI,
     getSettings
   };

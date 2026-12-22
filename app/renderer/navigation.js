@@ -1,28 +1,55 @@
-// Viste dell'app. La vista sta nell'indirizzo (#upload, #mkv, #storico): il
-// tasto indietro e il ricaricamento della pagina la mantengono.
+// Viste dell'app. La vista sta nell'indirizzo (#upload, #mkv, #impostazioni/client…):
+// il tasto indietro e il ricaricamento della pagina la mantengono.
 const DEFAULT_VIEW = 'upload';
+const DEFAULT_SETTINGS_PAGE = 'generale';
 
-export function initNavigation({ onOpen = {} } = {}) {
+function setTitle({ title, subtitle }) {
+  document.getElementById('viewTitle').textContent = title;
+  document.getElementById('viewSubtitle').textContent = subtitle;
+}
+
+function markCurrent(links, current) {
+  for (const link of links) {
+    if (link === current) {
+      link.setAttribute('aria-current', 'page');
+      link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  }
+}
+
+export function initNavigation({ onOpen = {}, onLeave = {} } = {}) {
   const app = document.querySelector('.app');
   const links = [...document.querySelectorAll('.rail-link[data-view]')];
+  let current = '';
 
   function show() {
-    const requested = window.location.hash.slice(1);
+    const [requested, detail] = window.location.hash.slice(1).split('/');
     const link = links.find((item) => item.dataset.view === requested) || links.find((item) => item.dataset.view === DEFAULT_VIEW);
     const { view } = link.dataset;
-    app.dataset.view = view;
-    document.getElementById('viewTitle').textContent = link.dataset.title;
-    document.getElementById('viewSubtitle').textContent = link.dataset.subtitle;
-    for (const item of links) {
-      if (item === link) {
-        item.setAttribute('aria-current', 'page');
-      } else {
-        item.removeAttribute('aria-current');
-      }
+    if (current && current !== view) {
+      onLeave[current]?.();
     }
-    onOpen[view]?.();
+    current = view;
+    app.dataset.view = view;
+    markCurrent(links, link);
+    setTitle(link.dataset);
+    document.querySelector('.workspace-body').scrollTop = 0;
+    onOpen[view]?.(detail);
   }
 
   window.addEventListener('hashchange', show);
   show();
+}
+
+export function showSettingsPage(requested) {
+  const links = [...document.querySelectorAll('.settings-nav [data-page-link]')];
+  const link = links.find((item) => item.dataset.pageLink === requested)
+    || links.find((item) => item.dataset.pageLink === DEFAULT_SETTINGS_PAGE);
+  markCurrent(links, link);
+  setTitle(link.dataset);
+  for (const card of document.querySelectorAll('.settings-card')) {
+    card.classList.toggle('off-page', card.dataset.page !== link.dataset.pageLink);
+  }
 }

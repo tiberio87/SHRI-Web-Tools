@@ -27,16 +27,20 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11V4a1 1 0 0 1 1-1h7l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.4"/></svg>
           <span>Tag MKV</span>
         </a>
+        <a class="rail-link" href="#analisi" data-view="analisi" data-title="Analisi e modifica torrent" data-subtitle="Recupera i dati di un torrent già caricato e rigenera titolo e BBCode.">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M8 10.5h5M10.5 8v5"/></svg>
+          <span>Analisi</span>
+        </a>
         <a class="rail-link" href="#storico" data-view="storico" data-title="Storico upload" data-subtitle="I caricamenti fatti da questa app.">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
           <span>Storico</span>
         </a>
       </div>
       <div class="rail-group rail-bottom">
-        <button id="openSettingsBtn" class="rail-link" type="button">
+        <a class="rail-link" href="#impostazioni" data-view="impostazioni" data-title="" data-subtitle="">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
           <span>Impostazioni</span>
-        </button>
+        </a>
         <button id="themeToggle" class="rail-link theme-switch" type="button" aria-label="Attiva tema chiaro">
           <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <circle cx="12" cy="12" r="4"></circle>
@@ -67,16 +71,33 @@
       <ul id="browserList" class="browser-list"></ul>
     </nav>
 
+    <nav class="settings-nav" data-in="impostazioni" aria-label="Categorie delle impostazioni">
+      <h2>Impostazioni</h2>
+      <a href="#impostazioni/generale" data-page-link="generale" data-title="Generale" data-subtitle="Lingua e strumenti.">Generale</a>
+      <a href="#impostazioni/rinomina" data-page-link="rinomina" data-title="Rinomina" data-subtitle="Come si compongono i nomi di file e cartelle.">Rinomina</a>
+      <a href="#impostazioni/metadata" data-page-link="metadata" data-title="Metadata" data-subtitle="Servizi da cui arrivano titoli e ID.">Metadata</a>
+      <a href="#impostazioni/screenshot" data-page-link="screenshot" data-title="Screenshot" data-subtitle="Quanti e come catturarli.">Screenshot</a>
+      <a href="#impostazioni/immagini" data-page-link="immagini" data-title="Host immagini" data-subtitle="Dove si caricano gli screenshot.">Host immagini</a>
+      <a href="#impostazioni/torrent" data-page-link="torrent" data-title="Creazione torrent" data-subtitle="Come si genera il .torrent.">Creazione torrent</a>
+      <a href="#impostazioni/client" data-page-link="client" data-title="Client torrent" data-subtitle="Dove inviare il .torrent dopo l’upload.">Client torrent</a>
+      <h2>Tracker</h2>
+      <a href="#impostazioni/shareisland" data-page-link="shareisland" data-title="ShareIsland" data-subtitle="Credenziali del tracker.">ShareIsland</a>
+      <a href="#impostazioni/id" data-page-link="id" data-title="ID personalizzati" data-subtitle="Correzioni agli ID di categorie, tipi e risoluzioni.">ID personalizzati</a>
+    </nav>
+
     <div class="workspace">
       <header class="workspace-header">
         <div>
           <h1 id="viewTitle">Upload</h1>
           <p id="viewSubtitle"></p>
         </div>
-        <div id="appHealth" class="app-health" data-status="red" aria-label="Stato app">
-          <span class="app-health-dot" aria-hidden="true"></span>
-          <span class="app-health-label">Health Check</span>
-          <div id="appHealthTooltip" class="app-health-tooltip"></div>
+        <div class="workspace-actions">
+          <div id="appHealth" data-in="upload analisi mkv storico" class="app-health" data-status="red" aria-label="Stato app">
+            <span class="app-health-dot" aria-hidden="true"></span>
+            <span class="app-health-label">Health Check</span>
+            <div id="appHealthTooltip" class="app-health-tooltip"></div>
+          </div>
+          <button id="saveSettingsBtn" class="primary" data-in="impostazioni" type="button" disabled>Salva impostazioni</button>
         </div>
       </header>
 
@@ -87,6 +108,21 @@
       </div>
 
       <main class="workspace-body">
+        <section class="section" id="trackerBbcodeSection" data-in="analisi">
+          <div class="section-header">
+            <h2>Torrent da analizzare</h2>
+          </div>
+          <div class="tracker-url-row">
+            <input id="trackerUrlInput" type="text" placeholder="https://shareisland.org/torrents/123" />
+            <button id="trackerAnalyzeBtn" class="primary" type="button">Analizza</button>
+          </div>
+          <div class="hint">Incolla il link del torrent e premi Analizza per recuperare metadati e generare il BBCode.</div>
+          <div class="action-row">
+            <button id="bbcodePreviewBtn" class="secondary" type="button">Anteprima BBCode</button>
+            <button id="bbcodeDirectCopyBtn" class="secondary" type="button">Copia BBCode</button>
+          </div>
+        </section>
+
         <section class="section" id="sourceSection" data-in="upload mkv">
           <div class="section-header">
             <h2>Sorgente</h2>
@@ -101,7 +137,7 @@
           </div>
         </section>
 
-        <section class="section" data-in="upload">
+        <section class="section" data-in="upload analisi">
           <div class="section-header">
             <h2>Titolo Upload</h2>
           </div>
@@ -124,7 +160,7 @@
           </div>
         </section>
 
-        <section class="section rename-section" data-in="upload">
+        <section class="section rename-section" data-in="upload analisi">
           <div class="section-header">
             <h2>MediaInfo &amp; Dettagli</h2>
             <div class="section-actions">
@@ -299,7 +335,7 @@
           <div id="audioLangHint" class="hint">Lingue audio rilevate: -</div>
         </section>
 
-        <section class="section" data-in="upload">
+        <section class="section" data-in="upload analisi">
           <div class="section-header">
             <h2>Metadata</h2>
             <div class="section-actions">
@@ -401,31 +437,14 @@
           <div id="renameHint" class="hint"></div>
         </section>
 
-        <section class="section plan-section" data-in="upload">
-          <h2>Piano di rinomina</h2>
+        <section class="section plan-section" data-in="upload analisi">
+          <h2 data-in="upload">Piano di rinomina</h2>
+          <h2 data-in="analisi">Risultato</h2>
           <div id="renamePlanList" class="plan-list"></div>
           <div id="warningList" class="warning-list"></div>
         </section>
 
-        <section class="section" data-in="upload">
-          <h2>Rinomine recenti</h2>
-          <ul id="renameHistoryList" class="rename-history hint"></ul>
-        </section>
 
-        <section class="section" id="trackerBbcodeSection" data-in="upload">
-          <div class="section-header">
-            <h2>Analisi e Modifica Torrent</h2>
-          </div>
-          <div class="tracker-url-row">
-            <input id="trackerUrlInput" type="text" placeholder="https://tracker.tld/torrents/123" />
-            <button id="trackerAnalyzeBtn" class="primary" type="button">Analizza</button>
-          </div>
-          <div class="hint">Incolla il link del torrent e premi Analizza per recuperare metadati e generare il BBCode.</div>
-          <div class="action-row">
-            <button id="bbcodePreviewBtn" class="secondary" type="button">Anteprima BBCode</button>
-            <button id="bbcodeDirectCopyBtn" class="secondary" type="button">Copia BBCode</button>
-          </div>
-        </section>
 
         <section class="section" id="mkvTagsSection" data-in="mkv">
           <div class="section-header">
@@ -524,6 +543,532 @@
             </div>
           </div>
         </section>
+        <div class="settings-page" id="settingsPage" data-in="impostazioni">
+          <section class="settings-card" data-page="generale">
+            <header>
+              <div>
+                <h2>Titoli e metadata</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="preferredLanguageSelect">Lingua preferita</label>
+                  <button class="info-tip" type="button" aria-label="Lingua dei titoli usati per rinominare." data-tip="Lingua dei titoli usati per rinominare.">i</button>
+                </div>
+                <select id="preferredLanguageSelect">
+                  <option value="it-IT">Italiano</option>
+                  <option value="en-US">Inglese</option>
+                  <option value="">Originale</option>
+                </select>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="generale">
+            <header>
+              <div>
+                <h2>Strumenti</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="settings-tools">
+                <button id="openRulesBtn" class="secondary" type="button">Regole di naming</button>
+                <button id="openDebugBtn" class="secondary" type="button">Log diagnostico</button>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="rinomina">
+            <header>
+              <div>
+                <h2>Nomi di file e cartelle</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="renameLangFoldersToggle">Tag lingua nelle cartelle</label>
+                </div>
+                <span class="switch">
+                  <input id="renameLangFoldersToggle" type="checkbox" role="switch" checked />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="renameLangFilesToggle">Tag lingua nei file</label>
+                </div>
+                <span class="switch">
+                  <input id="renameLangFilesToggle" type="checkbox" role="switch" checked />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="renameOmitNoGroupToggle">Ometti -NoGroup</label>
+                  <button class="info-tip" type="button" aria-label="Non scrive -NoGroup in file e cartelle. Nel titolo di upload resta." data-tip="Non scrive -NoGroup in file e cartelle. Nel titolo di upload resta.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="renameOmitNoGroupToggle" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="rinomina">
+            <header>
+              <div>
+                <h2>Gruppi e servizi</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="autoTagDetectToggle">Rileva il gruppo</label>
+                  <button class="info-tip" type="button" aria-label="Legge il tag gruppo dal nome originale." data-tip="Legge il tag gruppo dal nome originale.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="autoTagDetectToggle" type="checkbox" role="switch" checked />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="autoNoGroupTagToggle">Aggiungi -NoGroup</label>
+                  <button class="info-tip" type="button" aria-label="Quando non viene trovato nessun gruppo." data-tip="Quando non viene trovato nessun gruppo.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="autoNoGroupTagToggle" type="checkbox" role="switch" checked />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <span class="setting-label">Gruppi già inclusi</span>
+                </div>
+                <button id="openGroupDefaultsBtn" class="secondary small" type="button">Mostra elenco</button>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="tagListInput">Tag gruppo aggiuntivi</label>
+                  <button class="info-tip" type="button" aria-label="Uno per riga." data-tip="Uno per riga.">i</button>
+                </div>
+                <textarea id="tagListInput" rows="4" placeholder="Es. iSlaNd"></textarea>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="serviceListInput">Servizi personalizzati</label>
+                  <button class="info-tip" type="button" aria-label="Uno per riga, nel formato Nome=SIGLA." data-tip="Uno per riga, nel formato Nome=SIGLA.">i</button>
+                </div>
+                <textarea id="serviceListInput" rows="4" placeholder="Es. Amazon=AMZN"></textarea>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="metadata">
+            <header>
+              <div>
+                <h2>Chiavi API</h2>
+                <p>Le chiavi restano sul server, cifrate: qui si vede solo se sono impostate.</p>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="tmdbKeyInput">TMDb</label>
+                  <button class="info-tip" type="button" aria-label="Riconoscimento di film e serie." data-tip="Riconoscimento di film e serie.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="tmdbKeyInput" type="password" placeholder="Chiave TMDb" autocomplete="new-password" />
+                  <button class="icon-button key-verify" type="button" data-service="tmdb" data-input="tmdbKeyInput" aria-label="Verifica: TMDb"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"></path></svg></button>
+                  <button class="icon-button" type="button" data-target="tmdbKeyInput" aria-label="Mostra: TMDb"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="tvdbKeyInput">TVDB</label>
+                  <button class="info-tip" type="button" aria-label="Facoltativa: serie ed episodi." data-tip="Facoltativa: serie ed episodi.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="tvdbKeyInput" type="password" placeholder="Chiave TVDB" autocomplete="new-password" />
+                  <button class="icon-button key-verify" type="button" data-service="tvdb" data-input="tvdbKeyInput" aria-label="Verifica: TVDB"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"></path></svg></button>
+                  <button class="icon-button" type="button" data-target="tvdbKeyInput" aria-label="Mostra: TVDB"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="omdbKeyInput">OMDb</label>
+                  <button class="info-tip" type="button" aria-label="Facoltativa: alternativa tramite IMDb." data-tip="Facoltativa: alternativa tramite IMDb.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="omdbKeyInput" type="password" placeholder="Chiave OMDb" autocomplete="new-password" />
+                  <button class="icon-button key-verify" type="button" data-service="omdb" data-input="omdbKeyInput" aria-label="Verifica: OMDb"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"></path></svg></button>
+                  <button class="icon-button" type="button" data-target="omdbKeyInput" aria-label="Mostra: OMDb"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="screenshot">
+            <header>
+              <div>
+                <h2>Cattura</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotsCountInput">Numero di screenshot</label>
+                </div>
+                <input id="screenshotsCountInput" type="number" placeholder="6" autocomplete="off" min="2" max="12" step="1" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotTonemapToggle">Conversione HDR → SDR</label>
+                </div>
+                <span class="switch">
+                  <input id="screenshotTonemapToggle" type="checkbox" role="switch" checked />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotLibplaceboToggle">Usa libplacebo</label>
+                  <button class="info-tip" type="button" aria-label="Colori corretti su Dolby Vision Profile 5. Consigliata una GPU." data-tip="Colori corretti su Dolby Vision Profile 5. Consigliata una GPU.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="screenshotLibplaceboToggle" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="immagini">
+            <header>
+              <div>
+                <h2>Host</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="imageHostPrimarySelect">Host preferito</label>
+                </div>
+                <select id="imageHostPrimarySelect">
+                  <option value="imgbb">imgBB</option>
+                  <option value="ptscreens">PTScreens</option>
+                </select>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="imageHostFallbackSelect">Host di riserva</label>
+                  <button class="info-tip" type="button" aria-label="Usato se il preferito non risponde." data-tip="Usato se il preferito non risponde.">i</button>
+                </div>
+                <select id="imageHostFallbackSelect">
+                  <option value="ptscreens">PTScreens</option>
+                  <option value="imgbb">imgBB</option>
+                </select>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="immagini">
+            <header>
+              <div>
+                <h2>Chiavi API</h2>
+                <p>Gli screenshot si caricano da soli all’ultimo passo del wizard. Verificare una chiave carica un’immagine di un pixel.</p>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="imgbbKeyInput">imgBB</label>
+                </div>
+                <div class="input-with-icon">
+                  <input id="imgbbKeyInput" type="password" placeholder="Chiave imgBB" autocomplete="new-password" />
+                  <button class="icon-button key-verify" type="button" data-service="imgbb" data-input="imgbbKeyInput" aria-label="Verifica: imgBB"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"></path></svg></button>
+                  <button class="icon-button" type="button" data-target="imgbbKeyInput" aria-label="Mostra: imgBB"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="ptscreensKeyInput">PTScreens</label>
+                </div>
+                <div class="input-with-icon">
+                  <input id="ptscreensKeyInput" type="password" placeholder="Chiave PTScreens" autocomplete="new-password" />
+                  <button class="icon-button key-verify" type="button" data-service="ptscreens" data-input="ptscreensKeyInput" aria-label="Verifica: PTScreens"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"></path></svg></button>
+                  <button class="icon-button" type="button" data-target="ptscreensKeyInput" aria-label="Mostra: PTScreens"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="torrent">
+            <header>
+              <div>
+                <h2>mkbrr</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="settingsMkbrrWorkersInput">Processi paralleli</label>
+                  <button class="info-tip" type="button" aria-label="0 = scelta automatica. Con dischi meccanici conviene 1." data-tip="0 = scelta automatica. Con dischi meccanici conviene 1.">i</button>
+                </div>
+                <input id="settingsMkbrrWorkersInput" type="number" placeholder="1" autocomplete="off" min="0" step="1" />
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="client">
+            <header>
+              <div>
+                <h2>Client in uso</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="torrentClientSelect">Client</label>
+                </div>
+                <select id="torrentClientSelect">
+                  <option value="qbit">qBittorrent</option>
+                  <option value="transmission">Transmission</option>
+                </select>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card client-section" id="qbitSettingsSection" data-page="client">
+            <header>
+              <div>
+                <h2>qBittorrent</h2>
+              </div>
+              <div class="settings-card-actions">
+                <div id="qbitTestHint" class="hint" role="status"></div>
+                <button id="qbitTestBtn" class="secondary small" type="button">Test connessione</button>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="qbitHostInput">Host / IP</label>
+                  <button class="info-tip" type="button" aria-label="Anche un altro server. Se il client è sul computer che ospita Docker usa host.docker.internal." data-tip="Anche un altro server. Se il client è sul computer che ospita Docker usa host.docker.internal.">i</button>
+                </div>
+                <input id="qbitHostInput" type="text" placeholder="127.0.0.1" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="qbitPortInput">Porta WebUI</label>
+                </div>
+                <input id="qbitPortInput" type="number" placeholder="8080" autocomplete="off" min="1" max="65535" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="qbitHttpsToggle">Usa HTTPS</label>
+                </div>
+                <span class="switch">
+                  <input id="qbitHttpsToggle" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="qbitUsernameInput">Username</label>
+                </div>
+                <input id="qbitUsernameInput" type="text" placeholder="admin" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="qbitPasswordInput">Password</label>
+                </div>
+                <div class="input-with-icon">
+                  <input id="qbitPasswordInput" type="password" placeholder="Password" autocomplete="new-password" />
+                  <button class="icon-button" type="button" data-target="qbitPasswordInput" aria-label="Mostra: Password"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="qbitAllowSelfSignedToggle">Accetta certificati self-signed</label>
+                  <button class="info-tip" type="button" aria-label="Solo per HTTPS sulla tua rete." data-tip="Solo per HTTPS sulla tua rete.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="qbitAllowSelfSignedToggle" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="qbitSavePathInput">Save path (opzionale)</label>
+                  <button class="info-tip" type="button" aria-label="Cartella vista dal client. Se è vuota si usa quella del file, con il mapping." data-tip="Cartella vista dal client. Se è vuota si usa quella del file, con il mapping.">i</button>
+                </div>
+                <input id="qbitSavePathInput" type="text" placeholder="Es. /downloads" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="qbitAutoStartToggle">Avvia torrent automaticamente</label>
+                </div>
+                <span class="switch">
+                  <input id="qbitAutoStartToggle" type="checkbox" role="switch" checked />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="qbitSkipCheckingToggle">Salta il controllo hash</label>
+                  <button class="info-tip" type="button" aria-label="Il seed parte subito. I file devono essere quelli del torrent." data-tip="Il seed parte subito. I file devono essere quelli del torrent.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="qbitSkipCheckingToggle" type="checkbox" role="switch" checked />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="qbitCategoriesInput">Categorie</label>
+                  <button class="info-tip" type="button" aria-label="Una per riga. Con più categorie scegli al momento dell’invio." data-tip="Una per riga. Con più categorie scegli al momento dell’invio.">i</button>
+                </div>
+                <textarea id="qbitCategoriesInput" rows="4" placeholder="Es.&#10;Film&#10;Serie TV"></textarea>
+              </div>
+              <div class="setting wide">
+                <div class="setting-head">
+                  <span class="setting-label">Mapping percorsi</span>
+                  <button class="info-tip" type="button" aria-label="A sinistra la cartella vista da questa app, a destra la stessa cartella vista dal client." data-tip="A sinistra la cartella vista da questa app, a destra la stessa cartella vista dal client.">i</button>
+                </div>
+                <div id="qbitPathMapList" class="path-map-list"></div>
+                <button id="qbitPathMapAddBtn" class="secondary small path-map-add" type="button">+ Aggiungi mapping</button>
+                <div id="qbitMappingHint" class="hint">Serve se il client vede i file con un percorso diverso, per esempio su un altro server.</div>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card client-section" id="transmissionSettingsSection" data-page="client">
+            <header>
+              <div>
+                <h2>Transmission</h2>
+              </div>
+              <div class="settings-card-actions">
+                <div id="transmissionTestHint" class="hint" role="status"></div>
+                <button id="transmissionTestBtn" class="secondary small" type="button">Test connessione</button>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="transmissionHostInput">Host / IP</label>
+                  <button class="info-tip" type="button" aria-label="Anche un altro server. Se il client è sul computer che ospita Docker usa host.docker.internal." data-tip="Anche un altro server. Se il client è sul computer che ospita Docker usa host.docker.internal.">i</button>
+                </div>
+                <input id="transmissionHostInput" type="text" placeholder="127.0.0.1" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="transmissionPortInput">Porta RPC</label>
+                </div>
+                <input id="transmissionPortInput" type="number" placeholder="9091" autocomplete="off" min="1" max="65535" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="transmissionHttpsToggle">Usa HTTPS</label>
+                </div>
+                <span class="switch">
+                  <input id="transmissionHttpsToggle" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="transmissionUsernameInput">Username (opzionale)</label>
+                </div>
+                <input id="transmissionUsernameInput" type="text" placeholder="admin" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="transmissionPasswordInput">Password (opzionale)</label>
+                </div>
+                <div class="input-with-icon">
+                  <input id="transmissionPasswordInput" type="password" placeholder="Password" autocomplete="new-password" />
+                  <button class="icon-button" type="button" data-target="transmissionPasswordInput" aria-label="Mostra: Password (opzionale)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="transmissionSavePathInput">Save path (opzionale)</label>
+                  <button class="info-tip" type="button" aria-label="Cartella vista dal client. Se è vuota si usa quella del file, con il mapping." data-tip="Cartella vista dal client. Se è vuota si usa quella del file, con il mapping.">i</button>
+                </div>
+                <input id="transmissionSavePathInput" type="text" placeholder="Es. /downloads" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="transmissionAutoStartToggle">Avvia torrent automaticamente</label>
+                </div>
+                <span class="switch">
+                  <input id="transmissionAutoStartToggle" type="checkbox" role="switch" checked />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting wide">
+                <div class="setting-head">
+                  <span class="setting-label">Mapping percorsi</span>
+                  <button class="info-tip" type="button" aria-label="A sinistra la cartella vista da questa app, a destra la stessa cartella vista dal client." data-tip="A sinistra la cartella vista da questa app, a destra la stessa cartella vista dal client.">i</button>
+                </div>
+                <div id="transmissionPathMapList" class="path-map-list"></div>
+                <button id="transmissionPathMapAddBtn" class="secondary small path-map-add" type="button">+ Aggiungi mapping</button>
+                <div id="transmissionMappingHint" class="hint">Serve se il client vede i file con un percorso diverso, per esempio su un altro server.</div>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="shareisland">
+            <header>
+              <div>
+                <h2>Accesso</h2>
+                <p>PID e API key restano sul server, cifrati: qui si vede solo se sono impostati.</p>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="settingsAnnounceInput">PID</label>
+                  <button class="info-tip" type="button" aria-label="Serve per creare il .torrent." data-tip="Serve per creare il .torrent.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="settingsAnnounceInput" type="password" placeholder="Il tuo PID" autocomplete="new-password" />
+                  <button class="icon-button" type="button" data-target="settingsAnnounceInput" aria-label="Mostra: PID"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="unit3dApiKeyInput">API key</label>
+                  <button class="info-tip" type="button" aria-label="Serve per upload, duplicati e analisi." data-tip="Serve per upload, duplicati e analisi.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="unit3dApiKeyInput" type="password" placeholder="API key di ShareIsland" autocomplete="new-password" />
+                  <button class="icon-button key-verify" type="button" data-service="unit3d" data-input="unit3dApiKeyInput" aria-label="Verifica: API key"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"></path></svg></button>
+                  <button class="icon-button" type="button" data-target="unit3dApiKeyInput" aria-label="Mostra: API key"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="id">
+            <header>
+              <div>
+                <h2>ID di ShareIsland</h2>
+                <p>Da compilare solo se il tracker cambia i propri ID. Uno per riga.</p>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="unit3dCategoryOverridesInput">Categorie</label>
+                </div>
+                <textarea id="unit3dCategoryOverridesInput" rows="4" placeholder="Es. MOVIE=1"></textarea>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="unit3dTypeOverridesInput">Tipi</label>
+                </div>
+                <textarea id="unit3dTypeOverridesInput" rows="4" placeholder="Es. WEBDL=4"></textarea>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="unit3dResolutionOverridesInput">Risoluzioni</label>
+                </div>
+                <textarea id="unit3dResolutionOverridesInput" rows="4" placeholder="Es. 2160p=2"></textarea>
+              </div>
+            </div>
+          </section>
+        </div>
       </main>
     </div>
 
@@ -572,443 +1117,6 @@
         <button id="openUploadWizardBtn" class="success" type="button">Upload Wizard</button>
       </div>
     </aside>
-  </div>
-
-  <div id="settingsModal" class="modal hidden">
-    <div class="modal-backdrop"></div>
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2>Impostazioni</h2>
-        <div class="modal-actions">
-          <button id="saveSettingsBtn" class="primary small">Salva impostazioni</button>
-          <button id="openAdvancedSettingsBtn" class="secondary small">Impostazioni avanzate</button>
-          <button id="closeSettingsBtn" class="secondary small">Chiudi</button>
-        </div>
-      </div>
-      <div class="settings-body">
-      <div class="settings-block" data-settings-scope="all">
-        <h3 class="settings-title">Generale</h3>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="preferredLanguageSelect">Lingua preferita per i titoli da rinominare</label>
-            <select id="preferredLanguageSelect">
-              <option value="it-IT">Italiano</option>
-              <option value="en-US">Inglese</option>
-              <option value="">Originale</option>
-            </select>
-          </div>
-          </div>
-        </div>
-      </div>
-      <div class="settings-block" data-settings-scope="all">
-        <h3 class="settings-title">Tracker &amp; Upload (Shareisland)</h3>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="settingsAnnounceInput">PID announce (SHRI)</label>
-            <div class="input-with-action">
-              <input id="settingsAnnounceInput" type="password" placeholder="ILTUOPID" />
-              <button class="icon-button" type="button" data-target="settingsAnnounceInput" aria-label="Mostra announce URL">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
-                  <circle cx="12" cy="12" r="3.5"></circle>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="row">
-          <div class="field">
-            <label for="unit3dApiKeyInput">API Key</label>
-            <div class="input-with-icon">
-              <input id="unit3dApiKeyInput" type="password" placeholder="API key UNIT3D" />
-              <button class="icon-button key-verify" type="button" data-service="unit3d" data-input="unit3dApiKeyInput" aria-label="Verifica chiave UNIT3D">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M5 12l4 4 10-10"></path>
-                </svg>
-              </button>
-              <button class="icon-button" type="button" data-target="unit3dApiKeyInput" aria-label="Mostra chiave UNIT3D">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
-                  <circle cx="12" cy="12" r="3.5"></circle>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="row">
-          <div class="hint">Le chiavi restano sul server, cifrate: qui si vede solo se sono impostate.</div>
-        </div>
-      </div>
-      <div class="settings-block" data-settings-scope="all">
-        <h3 class="settings-title">Metadata API</h3>
-        <div class="row">
-          <div class="field">
-            <label for="omdbKeyInput">OMDb API Key</label>
-            <div class="input-with-icon">
-              <input id="omdbKeyInput" type="password" placeholder="Chiave OMDb" />
-              <button class="icon-button key-verify" type="button" data-service="omdb" data-input="omdbKeyInput" aria-label="Verifica chiave OMDb">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M5 12l4 4 10-10"></path>
-                </svg>
-              </button>
-              <button class="icon-button" type="button" data-target="omdbKeyInput" aria-label="Mostra chiave OMDb">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
-                  <circle cx="12" cy="12" r="3.5"></circle>
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div class="field">
-            <label for="tmdbKeyInput">TMDb API Key</label>
-            <div class="input-with-icon">
-              <input id="tmdbKeyInput" type="password" placeholder="Chiave TMDb" />
-              <button class="icon-button key-verify" type="button" data-service="tmdb" data-input="tmdbKeyInput" aria-label="Verifica chiave TMDb">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M5 12l4 4 10-10"></path>
-                </svg>
-              </button>
-              <button class="icon-button" type="button" data-target="tmdbKeyInput" aria-label="Mostra chiave TMDb">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
-                  <circle cx="12" cy="12" r="3.5"></circle>
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div class="field">
-            <label for="tvdbKeyInput">TVDB API Key</label>
-            <div class="input-with-icon">
-              <input id="tvdbKeyInput" type="password" placeholder="Chiave TVDB" />
-              <button class="icon-button key-verify" type="button" data-service="tvdb" data-input="tvdbKeyInput" aria-label="Verifica chiave TVDB">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M5 12l4 4 10-10"></path>
-                </svg>
-              </button>
-              <button class="icon-button" type="button" data-target="tvdbKeyInput" aria-label="Mostra chiave TVDB">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
-                  <circle cx="12" cy="12" r="3.5"></circle>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="settings-block" data-settings-scope="all">
-        <h3 class="settings-title">Impostazioni di rinomina</h3>
-        <div class="row">
-          <label class="checkbox">
-            <input id="renameLangFoldersToggle" type="checkbox" checked />
-            Aggiungi tag lingua alle cartelle
-          </label>
-          <label class="checkbox">
-            <input id="renameLangFilesToggle" type="checkbox" checked />
-            Aggiungi tag lingua ai file
-          </label>
-        </div>
-        <div class="row">
-          <label class="checkbox">
-            <input id="renameOmitNoGroupToggle" type="checkbox" />
-            Ometti tag -NoGroup in file/cartelle
-          </label>
-        </div>
-      </div>
-      <div class="settings-block" data-settings-scope="all">
-        <h3 class="settings-title">Screenshot & Image Host</h3>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="screenshotsCountInput">Numero screenshot</label>
-            <input id="screenshotsCountInput" type="number" min="2" max="12" step="1" placeholder="6" />
-          </div>
-        </div>
-        <div class="row">
-          <label class="checkbox">
-            <input id="screenshotTonemapToggle" type="checkbox" checked />
-            Tonemapping screenshot HDR &rarr; SDR
-          </label>
-        </div>
-        <div class="row">
-          <label class="checkbox">
-            <input id="screenshotLibplaceboToggle" type="checkbox" />
-            Usa libplacebo per il tonemapping (colori corretti su Dolby Vision Profile 5, richiede GPU)
-          </label>
-        </div>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="imageHostPrimarySelect">Host immagini preferito</label>
-            <select id="imageHostPrimarySelect">
-              <option value="imgbb">imgBB</option>
-              <option value="ptscreens">PTScreens</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="imageHostFallbackSelect">Host fallback</label>
-            <select id="imageHostFallbackSelect">
-              <option value="ptscreens">PTScreens</option>
-              <option value="imgbb">imgBB</option>
-            </select>
-          </div>
-        </div>
-        <div class="row">
-          <div class="field">
-            <label for="imgbbKeyInput">imgBB API Key</label>
-            <div class="input-with-icon">
-              <input id="imgbbKeyInput" type="password" placeholder="Chiave imgBB" />
-              <button class="icon-button key-verify" type="button" data-service="imgbb" data-input="imgbbKeyInput" aria-label="Verifica chiave imgBB">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M5 12l4 4 10-10"></path>
-                </svg>
-              </button>
-              <button class="icon-button" type="button" data-target="imgbbKeyInput" aria-label="Mostra chiave imgBB">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
-                  <circle cx="12" cy="12" r="3.5"></circle>
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div class="field">
-            <label for="ptscreensKeyInput">PTScreens API Key</label>
-            <div class="input-with-icon">
-              <input id="ptscreensKeyInput" type="password" placeholder="Chiave PTScreens" />
-              <button class="icon-button key-verify" type="button" data-service="ptscreens" data-input="ptscreensKeyInput" aria-label="Verifica chiave PTScreens">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M5 12l4 4 10-10"></path>
-                </svg>
-              </button>
-              <button class="icon-button" type="button" data-target="ptscreensKeyInput" aria-label="Mostra chiave PTScreens">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
-                  <circle cx="12" cy="12" r="3.5"></circle>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="settings-block" data-settings-scope="all">
-        <h3 class="settings-title">Creazione torrent</h3>
-        <div class="row">
-          <div class="field">
-            <label for="settingsMkbrrWorkersInput">Workers mkbrr</label>
-            <input
-              id="settingsMkbrrWorkersInput"
-              type="number"
-              min="0"
-              step="1"
-              placeholder="1 (0=Auto)"
-            />
-          </div>
-        </div>
-      </div>
-      <div class="settings-block" data-settings-scope="all">
-        <h3 class="settings-title">Client torrent</h3>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="torrentClientSelect">Client</label>
-            <select id="torrentClientSelect">
-              <option value="qbit">qBittorrent</option>
-              <option value="transmission">Transmission</option>
-            </select>
-          </div>
-        </div>
-
-      <div id="qbitSettingsSection" class="client-section">
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="qbitHostInput">Host / IP</label>
-            <input id="qbitHostInput" type="text" placeholder="127.0.0.1" />
-          </div>
-          <div class="field">
-            <label for="qbitPortInput">Porta WebUI</label>
-            <input id="qbitPortInput" type="number" min="1" max="65535" placeholder="8080" />
-          </div>
-        </div>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="qbitUsernameInput">Username</label>
-            <input id="qbitUsernameInput" type="text" placeholder="admin" />
-          </div>
-          <div class="field">
-            <label for="qbitPasswordInput">Password</label>
-            <div class="input-with-icon">
-              <input id="qbitPasswordInput" type="password" placeholder="Password" />
-              <button class="icon-button" type="button" data-target="qbitPasswordInput" aria-label="Mostra password qBittorrent">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
-                  <circle cx="12" cy="12" r="3.5"></circle>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="qbitSavePathInput">Save path (opzionale)</label>
-            <input id="qbitSavePathInput" type="text" placeholder="Es. D:\\Downloads" />
-          </div>
-          <div class="field">
-            <label for="qbitCategoriesInput">Categorie (una per riga, opzionale)</label>
-            <textarea id="qbitCategoriesInput" rows="3" placeholder="Es.&#10;Films&#10;Serie TV&#10;Anime"></textarea>
-          </div>
-        </div>
-        <div class="row">
-          <div class="field">
-            <label>Mapping percorsi (locale &rarr; remoto)</label>
-            <div id="qbitPathMapList" class="path-map-list"></div>
-            <button id="qbitPathMapAddBtn" class="secondary small path-map-add" type="button">+ Aggiungi mapping</button>
-          </div>
-        </div>
-        <div class="row">
-          <div id="qbitMappingHint" class="hint">Serve se il client vede i file con un percorso diverso, per esempio su un altro server.</div>
-        </div>
-        <div class="row">
-          <label class="checkbox">
-            <input id="qbitHttpsToggle" type="checkbox" />
-            Usa HTTPS
-          </label>
-          <label class="checkbox">
-            <input id="qbitAllowSelfSignedToggle" type="checkbox" />
-            Consenti certificati HTTPS self-signed
-          </label>
-          <label class="checkbox">
-            <input id="qbitAutoStartToggle" type="checkbox" checked />
-            Avvia torrent automaticamente
-          </label>
-          <label class="checkbox">
-            <input id="qbitSkipCheckingToggle" type="checkbox" checked />
-            Salta il controllo hash (seed immediato)
-          </label>
-        </div>
-      </div>
-
-      <div id="transmissionSettingsSection" class="client-section hidden">
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="transmissionHostInput">Host / IP</label>
-            <input id="transmissionHostInput" type="text" placeholder="127.0.0.1" />
-          </div>
-          <div class="field">
-            <label for="transmissionPortInput">Porta RPC</label>
-            <input id="transmissionPortInput" type="number" min="1" max="65535" placeholder="9091" />
-          </div>
-        </div>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="transmissionUsernameInput">Username (opzionale)</label>
-            <input id="transmissionUsernameInput" type="text" placeholder="admin" />
-          </div>
-          <div class="field">
-            <label for="transmissionPasswordInput">Password (opzionale)</label>
-            <div class="input-with-icon">
-              <input id="transmissionPasswordInput" type="password" placeholder="Password" />
-              <button class="icon-button" type="button" data-target="transmissionPasswordInput" aria-label="Mostra password Transmission">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
-                  <circle cx="12" cy="12" r="3.5"></circle>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="transmissionSavePathInput">Save path (opzionale)</label>
-            <input id="transmissionSavePathInput" type="text" placeholder="Es. /downloads" />
-          </div>
-        </div>
-        <div class="row">
-          <label class="checkbox">
-            <input id="transmissionHttpsToggle" type="checkbox" />
-            Usa HTTPS
-          </label>
-          <label class="checkbox">
-            <input id="transmissionAutoStartToggle" type="checkbox" checked />
-            Avvia torrent automaticamente
-          </label>
-        </div>
-        <div class="row">
-          <div class="field">
-            <label>Mapping percorsi (locale &rarr; remoto)</label>
-            <div id="transmissionPathMapList" class="path-map-list"></div>
-            <button id="transmissionPathMapAddBtn" class="secondary small path-map-add" type="button">+ Aggiungi mapping</button>
-          </div>
-        </div>
-        <div class="row">
-          <div id="transmissionMappingHint" class="hint">Serve se il client vede i file con un percorso diverso, per esempio su un altro server.</div>
-        </div>
-      </div>
-      </div>
-      <div class="settings-footer">
-        <div class="settings-footer-left">
-          <button id="qbitTestBtn" class="secondary small" type="button">Test connessione</button>
-          <button id="transmissionTestBtn" class="secondary small hidden" type="button">Test connessione</button>
-          <div id="settingsHint" class="hint"></div>
-          <div id="qbitTestHint" class="hint"></div>
-          <div id="transmissionTestHint" class="hint hidden"></div>
-        </div>
-        <div class="settings-footer-right">
-          <button id="openRulesBtn" class="secondary small">Apri rules</button>
-          <button id="openDebugBtn" class="secondary small">Apri log</button>
-        </div>
-      </div>
-      </div>
-    </div>
-  </div>
-
-  <div id="advancedSettingsModal" class="modal hidden">
-    <div class="modal-backdrop"></div>
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2>Impostazioni avanzate</h2>
-        <div class="modal-actions">
-          <button id="closeAdvancedSettingsBtn" class="secondary small">Chiudi</button>
-        </div>
-      </div>
-      <div class="advanced-settings-body" data-settings-scope="all">
-        <p class="hint">Usa questi override solo se l'istanza UNIT3D ha ID diversi da quelli di SHRI.</p>
-        <h3 class="settings-title">Rinomina</h3>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="serviceListInput">Servizi personalizzati (uno per riga, es. Amazon=AMZN)</label>
-            <textarea id="serviceListInput" rows="3" placeholder="Es. Amazon=AMZN"></textarea>
-          </div>
-          <div class="field">
-            <label for="tagListInput">Aggiungi Tag gruppo (uno per riga)</label>
-            <textarea id="tagListInput" rows="3" placeholder="Es. iSlaNd"></textarea>
-            <div class="settings-checkbox settings-row">
-              <label class="checkbox">
-                <input id="autoTagDetectToggle" type="checkbox" checked />
-                Rilevazione autom. gruppi
-              </label>
-              <label class="checkbox">
-                <input id="autoNoGroupTagToggle" type="checkbox" checked />
-                Aggiunta autom. tag -NoGroup
-              </label>
-              <button id="openGroupDefaultsBtn" class="secondary small" type="button">Gruppi default</button>
-            </div>
-          </div>
-        </div>
-        <h3 class="settings-title">Override UNIT3D</h3>
-        <div class="row settings-grid">
-          <div class="field">
-            <label for="unit3dCategoryOverridesInput">Override Category ID UNIT3D (uno per riga, es. MOVIE=1)</label>
-            <textarea id="unit3dCategoryOverridesInput" rows="3" placeholder="Es. MOVIE=1"></textarea>
-          </div>
-          <div class="field">
-            <label for="unit3dTypeOverridesInput">Override Type ID UNIT3D (uno per riga, es. WEBDL=4)</label>
-            <textarea id="unit3dTypeOverridesInput" rows="3" placeholder="Es. WEBDL=4"></textarea>
-          </div>
-        </div>
-        <div class="row">
-          <div class="field">
-            <label for="unit3dResolutionOverridesInput">Override Resolution ID UNIT3D (uno per riga, es. 2160p=2)</label>
-            <textarea id="unit3dResolutionOverridesInput" rows="3" placeholder="Es. 2160p=2"></textarea>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 
   <div id="bbcodeModal" class="modal hidden">
