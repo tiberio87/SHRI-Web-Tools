@@ -134,12 +134,18 @@ function isDolbyVisionProfile5(mediaInfo) {
   return isIpt || (hdr.includes('dolby vision') && isProfile5);
 }
 
-function buildScreenshotTimes(duration, count) {
-  const safeCount = Math.max(2, Math.min(12, Number(count) || 6));
-  const start = duration * 0.1;
-  const end = duration * 0.9;
-  const step = safeCount > 1 ? (end - start) / (safeCount - 1) : 0;
-  return Array.from({ length: safeCount }, (_, index) => start + step * index);
+// Parte del video da cui prendere gli screenshot: fuori restano loghi, sigle e titoli di coda.
+const SCREENSHOT_RANGE = { film: [0.06, 0.88], serie: [0.12, 0.9] };
+
+// Istanti in secondi: la parte utile si divide in tratti uguali e si prende il centro di ognuno.
+function buildScreenshotTimes(duration, count, type = '') {
+  if (!(duration > 0)) {
+    return [];
+  }
+  const total = Math.max(2, Math.min(12, Math.round(Number(count)) || 6));
+  const [from, to] = /^(tv|anime)/i.test(type) ? SCREENSHOT_RANGE.serie : SCREENSHOT_RANGE.film;
+  const slice = (duration * (to - from)) / total;
+  return Array.from({ length: total }, (_, index) => Number((duration * from + slice * (index + 0.5)).toFixed(3)));
 }
 
 function deriveScreenshotBase(title) {

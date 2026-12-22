@@ -112,7 +112,7 @@ Apri un file `.mkv` o la cartella di una stagione, poi **Carica tracce**. Per og
 - **Tag UHD** applicato nel titolo solo per i formati da disco in 2160p.
 - **Ordinamento dei tag lingua audio** in base alla qualità della traccia.
 - **Rinomina automatica dei singoli episodi** all'interno delle cartelle di stagioni serie TV.
-- **Rilevamento release Scene** (srrdb + predb): riconosce automaticamente le release Scene.
+- **Rilevamento release Scene** (srrDB e predb.net): riconosce le release Scene dal nome esatto e recupera l'NFO da srrDB.
 - Correzione automatica di titolo/anno quando il titolo inizia con un anno.
 - Gestione multi-episode (es. S01E01-E02).
 - Anteprima del piano di rinomina prima di applicare.

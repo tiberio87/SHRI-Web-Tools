@@ -2740,7 +2740,6 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         imgbbKey: settings.imgbbKey || '',
         ptscreensKey: settings.ptscreensKey || '',
         requestId: screensProgressRequestId,
-        isDisc: isFullDisc(form),
         category: form.type || 'Movie',
         seekMode,
         skipFrame,

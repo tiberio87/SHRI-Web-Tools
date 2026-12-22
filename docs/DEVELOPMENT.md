@@ -1,208 +1,64 @@
-# Development (SHRI-Tools)
+# Sviluppo di SHRI-Web-Tools
 
-> **Descrive la versione Electron.** Per la versione web vedi `CLAUDE.md` e il README; `main.js` non esiste più e la sua logica è in `server/services/`. Questo documento va riscritto.
+Guida rapida al codice. Vincoli, architettura e regole di sicurezza stanno in `CLAUDE.md`; uso e configurazione nel `README.md`; regole di naming in `docs/RULES.txt`.
 
-Questo documento serve a far partire **un nuovo sviluppatore** in modo rapido, con riferimenti puntuali al codice.
+## Avvio in locale
 
----
+Serve Node.js 22.12 o successivo. FFmpeg, MKVToolNix, mkbrr e BDInfo sono necessari solo per le funzioni che li usano.
 
-## 1) Scopo e perimetro
-
-SHRI-Tools è un'app Electron per:
-- analizzare file/cartelle media;
-- generare suggerimenti di rinomina e titoli secondo le rules;
-- integrare Upload Assistant (UA) + modalità integrata con upload su tracker Unit3D;
-- analizzare un link tracker e proporre titolo/metadata.
-
-Regole ufficiali: `docs/RULES.txt`.
-
----
-
-## 2) Avvio rapido
-
-Prerequisiti:
-- Node.js LTS
-- npm
-
-Comandi:
 ```bash
-npm install
-npm start
+npm ci
 ```
 
----
-
-## 3) Architettura (Electron)
-
-**Main process**
-- `main.js`
-  - IPC, filesystem, MediaInfo/BDInfo, chiamate Unit3D, creazione torrent.
-  - Cerca funzioni con `unit3d` / `mediainfo` / `bdinfo`.
-
-**Preload**
-- `preload.js`
-  - bridge sicuro IPC (exposed API al renderer).
-
-**Renderer**
-- `app/renderer.js`
-  - entry UI: wiring di eventi, orchestrazione moduli.
-
-**UI**
-- `app/index.html`
-- `app/style.css`
-
-Mini‑diagramma dei flussi principali:
-```
-[UI (index.html + renderer.js)]
-        │
-        ▼
-[Parsing/Rules] ──► [Rename Builder] ──► [Preview titolo/rename]
- (media-utils,       (rename.js,
-  parsing-tools,      rename-flow)
-  rules-check)
-        │
-        ├─► Modalità Integrata ──► BBCode (bbcode.js) ──► Upload (upload-kit.js)
-        │                                              │
-        │                                              ▼
-        │                                         IPC → main.js → Unit3D API
-        │
-        └─► Analisi Tracker ──► tracker-analysis.js ──► IPC → main.js → Unit3D API
+```bash
+SHRI_PASSWORD=password-locale SHRI_MEDIA_DIRS=/percorso/media SHRI_DATA_DIR=/percorso/dati npm start
 ```
 
----
+L'interfaccia è su `http://localhost:8080`. Non c'è compilazione: per l'interfaccia basta ricaricare la pagina, per il server si riavvia.
 
-## 4) Struttura del codice (punti chiave)
+## Test
 
-### UI e State
-- `app/renderer/dom.js`: selezione e caching elementi UI.
-- `app/renderer/state.js`: stato condiviso e mutazioni.
-- `app/renderer/theme.js`: tema light/dark.
-- `app/renderer/settings-tools.js`: settings + localStorage.
-  - chiave storage: `SETTINGS_STORAGE_KEY` in `app/renderer/constants.js`.
+```bash
+npm test
+```
 
-### Parsing/Media
-- `app/renderer/media-utils.js`: parsing MediaInfo, estrazione tracce, normalizzazione.
-- `app/renderer/parsing-tools.js`: parsing token da nome file/cartella.
-- `app/renderer/path-utils.js`: utilità path cross‑platform.
+I test creano da soli file temporanei. Tracker, host immagini e client torrent sono finti: nessun test deve uscire in rete (`tests/helpers/fake-net.js`) né toccare media reali. Senza FFmpeg o MKVToolNix i test che li usano vengono saltati.
 
-### Regole e Rinomina
-- `app/renderer/rules-check.js`: verifica rules su nome (coerenza token).
-- `app/renderer/rename.js`: builder per nome/titolo finale.
-- `app/renderer/rename-flow.js`: logica di rinomina per file/cartelle.
+## Percorso di una richiesta
 
-### Modalità / Flussi
-- `app/renderer/ua-mode.js`: modale Upload Assistant (arg, UI, comandi).
-- `app/renderer/upload-kit.js`: modalità integrata + payload upload.
-- `app/renderer/tracker-analysis.js`: analisi link tracker (Unit3D) + suggerimento titolo.
-- `app/renderer/dupe-check.js`: dupe check (UA‑parity lato UI).
+```
+app/renderer/*.js -> window.api (app/web-api.js) -> server/routes/api.js -> server/services/*.js
+```
 
-### BBCode
-- `app/renderer/bbcode.js`: generazione BBCode per upload integrato.
+- Le rotte validano e chiamano i servizi, che non conoscono HTTP.
+- I lavori lunghi (`server/tasks.js`) rispondono subito con un id; il browser chiede l'esito a intervalli. L'avanzamento arriva con gli eventi (`server/events.js`).
+- I percorsi mandati dal browser passano sempre da `server/paths.js`.
 
-### Log/Feedback
-- `app/renderer/logger.js`: logging interno.
-- `app/renderer/feedback.js`: pannello log/feedback UI.
+## Dove si trova cosa
 
-### Config statiche
-- `app/services.json`: elenco servizi.
-- `app/renderer/constants.js`: costanti, mapping, tokens, `SHRI_TYPE_ID`.
+| Funzione | Interfaccia (`app/renderer/`) | Server (`server/services/`) |
+|---|---|---|
+| Sezioni e pagina Impostazioni | `navigation.js`, `settings-tools.js` | `../settings.js` |
+| Esploratore | `file-browser.js` | `files.js` |
+| Lettura di nomi e MediaInfo | `parsing-tools.js`, `media-utils.js`, `auto-detect.js` | `media.js`, `bdinfo.js` |
+| Titoli e regole | `rename.js`, `rules-check.js` | |
+| Rinomina | `rename-flow.js` | `rename.js` |
+| Tag MKV | `mkv-tagger.js`, `mkv-titles.js` | `mkv.js` |
+| Metadata | `metadata.js` | `metadata.js`, `api-keys.js` |
+| Release Scene | `scene-manager.js` | `scene.js`, `scene-lookup.js` |
+| Screenshot | `upload-kit.js` | `screenshots.js`, `frame.js`, `image-hosts.js` |
+| Descrizione BBCode | `bbcode.js` | |
+| Torrent | `upload-kit.js` | `torrents.js`, `torrent-worker.js` |
+| Duplicati, analisi, upload | `dupe-check.js`, `tracker-analysis.js`, `upload-kit.js`, `upload-options.js` | `tracker.js` |
+| Client torrent | `upload-kit.js` | `torrent-clients.js`, `qbittorrent-api.js` |
+| Storico | `upload-history.js` | `upload-history.js` |
 
----
+`app/renderer.js` collega i moduli. Costanti e ID del tracker sono in `app/renderer/constants.js` (`SHRI_TYPE_ID`), i servizi streaming in `app/services.json`, i valori predefiniti delle impostazioni in `server/settings.js`. Gli stili della versione web vanno in `app/web.css`.
 
-## 5) Flussi principali (end‑to‑end)
+## Prima di pubblicare
 
-### A) Rinomina File/Cartelle
-1. Input via drag&drop: `app/renderer/drag-drop.js`
-2. Parsing/auto‑detect: `app/renderer/auto-detect.js` + `media-utils.js`
-3. Regole: `rules-check.js`
-4. Titolo/rename finale: `rename.js` + `rename-flow.js`
+1. `npm test`.
+2. Prova nel browser di ciò che è cambiato, anche con il tema chiaro e a larghezza di telefono.
+3. Un push su `master` esegue test e build per amd64 e arm64. L'immagine si pubblica solo con il workflow *Nuova versione*.
 
-### B) Modalità Integrata (Upload Wizard)
-1. Parsing metadata + rules
-2. Generazione BBCode: `bbcode.js`
-3. Payload upload: `upload-kit.js`
-4. Chiamate API/IPC: `main.js`
-
-### C) Analisi Tracker
-1. Inserimento link → fetch Unit3D: `tracker-analysis.js` (IPC verso `main.js`)
-2. Parsing MediaInfo e name
-3. Suggerimento titolo
-
-### D) Dupe Check (Unit3D)
-1. Mapping typeId: `app/renderer/constants.js` → `SHRI_TYPE_ID`
-2. Query/filtri: `app/renderer/dupe-check.js`
-3. Fetch effettivo: `main.js` (cerca `unit3d dupe` / `filter`)
-
----
-
-## 6) Rules/Naming
-
-- Fonte regole: `docs/RULES.txt`.
-- Implementazione: `rules-check.js` + `rename.js`.
-- Token e mapping codec/format: `constants.js`.
-
-Note tipiche:
-- WEB-DL vs WEBRip: differenze in naming/codec.
-- `NoGroup`: gestito in base alle impostazioni (vedi `settings-tools.js`).
-- Multi‑episode: gestito in `rename-flow.js` e nel UI badge.
-
----
-
-## 7) Tracker / Unit3D
-
-- Base URL + API key: settings (vedi `settings-tools.js`).
-- Mapping typeId: `app/renderer/constants.js` (es. `WEBRIP: '51'` su SHRI).
-- Upload integrato: `upload-kit.js` + IPC in `main.js`.
-- Analisi tracker: `tracker-analysis.js`.
-
----
-
-## 8) Settings & Storage
-
-- LocalStorage key: `SETTINGS_STORAGE_KEY` in `constants.js`.
-- Valori default: `DEFAULT_SETTINGS` in `settings-tools.js`.
-- Sezione UI settings: `app/index.html`.
-
----
-
-## 9) Logging / Debug
-
-- Logging JS: `logger.js`.
-- Log main process: `main.js` (stdout/stderr).
-- Pannello log interno: `feedback.js`.
-
----
-
-## 10) Checklist test manuale (minima)
-
-1. **File movie**: suggerimento titolo + rename.
-2. **Cartella stagione**: rename + ordine episodi.
-3. **Analisi tracker**: link Unit3D → suggerimento titolo.
-4. **Dupe check**: verifica risultati con `tmdbId` e `typeId`.
-5. **Upload integrato**: payload + bbcode coerente.
-6. **Modalità UA**: arg toggles, tooltip, output.
-
----
-
-## 10.1) Troubleshooting rapido
-
-- **Dupe check mostra risultati non coerenti**: verifica `SHRI_TYPE_ID` in `app/renderer/constants.js` e override in settings.  
-- **NoGroup non compare**: controlla `autoNoGroupTag` e `renameOmitNoGroupInPaths` in settings.  
-- **MediaInfo vuoto/errore**: verifica percorso mediainfo/bdinfo in settings o permessi file.  
-- **Analisi tracker non suggerisce titolo**: controlla API key Unit3D e log `tracker analysis`.  
-- **Tooltip tagliati nel modale UA**: controlla CSS z‑index/overflow del container.
-
----
-
-## 11) Note di manutenzione
-
-- Quando tocchi mapping o rules, aggiorna:
-  - `app/renderer/constants.js` (app integrata)
-  - eventuali riferimenti esterni a UA **solo se** il repo UA è coinvolto nel task.
-- Prima di push: `git status -sb`, test manuale minimo.
-
----
-
-## 12) Decisioni / Change log (consigliato)
-
-Aggiungi un file `docs/DECISIONS.md` se crescono le eccezioni (typeId, rules custom, differenze UA/Integrata).
+Un upload vero si fa solo di proposito: il tracker non ha un ambiente di prova.

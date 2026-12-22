@@ -128,12 +128,11 @@ tests/
 - Ramo principale: `master`. Un push esegue test e build; l'immagine
   `ghcr.io/tiberio87/shri-web-tools` si pubblica solo con un tag `vX.Y.Z`,
   per amd64 e arm64.
-- `server/services/scene-detect.js` ("ported from a Python SceneManager") e
-  `server/services/screenshot-times.js` hanno origine incerta: il proprietario ha deciso di
-  usarli così come sono per ora e di valutarli più avanti. Non riscriverli senza
-  chiedere.
-- Regole di naming ufficiali: `docs/RULES.txt`. `docs/DEVELOPMENT.md` descrive
-  l'app Electron ed è in parte superato (cita `ua-mode.js`, che non esiste).
+- `scene-detect.js` e `screenshot-times.js`, di origine incerta, sono stati
+  sostituiti da codice scritto da zero (`scene-lookup.js` e
+  `buildScreenshotTimes` in `frame.js`): non recuperarli dalla cronologia.
+- Regole di naming ufficiali: `docs/RULES.txt`. Mappa del codice:
+  `docs/DEVELOPMENT.md`.
 - Interfaccia, messaggi e documentazione in italiano.
 
 ## Avanzamento

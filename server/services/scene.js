@@ -4,9 +4,9 @@
 const fs = require('fs/promises');
 const path = require('path');
 const { AppError } = require('../errors');
-const { detectScene } = require('./scene-detect');
+const { lookupScene } = require('./scene-lookup');
 
-function createScene({ cacheDir, jobs, detect = detectScene }) {
+function createScene({ cacheDir, jobs, lookup = lookupScene }) {
   const nfoDir = path.join(cacheDir, 'nfo');
 
   function resolveNfo(input) {
@@ -21,19 +21,11 @@ function createScene({ cacheDir, jobs, detect = detectScene }) {
     resolveNfo: async (input) => (path.dirname(String(input)) === nfoDir ? resolveNfo(input) : jobs.resolveNfo(input)),
 
     async detect(payload) {
-      const text = (value) => (typeof value === 'string' ? value.slice(0, 255) : '');
-      const base = text(payload.base);
+      const base = typeof payload.base === 'string' ? payload.base.slice(0, 255) : '';
       if (!base || /[/\\\0]/.test(base)) {
         throw new AppError(400, 'Nome della release non valido.');
       }
-      return detect({
-        base,
-        isDisc: payload.isDisc === true,
-        filename: text(payload.filename),
-        tag: text(payload.tag),
-        imdbId: Number.isInteger(payload.imdbId) ? payload.imdbId : null,
-        cacheDir
-      });
+      return lookup({ base, isDisc: payload.isDisc === true, cacheDir });
     },
 
     async readNfo({ nfoPath }) {

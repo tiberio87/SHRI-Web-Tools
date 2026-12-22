@@ -30,14 +30,6 @@ export function createSceneManager(deps) {
     return { base: getPathBaseName(selected), isDisc };
   }
 
-  function normalizeImdb(value) {
-    if (value === undefined || value === null || value === '') {
-      return null;
-    }
-    const digits = String(value).replace(/^tt/i, '').replace(/\D/g, '');
-    return digits ? parseInt(digits, 10) : null;
-  }
-
   function updateSceneIndicator() {
     if (!ui.sceneIndicator) {
       return;
@@ -82,30 +74,16 @@ export function createSceneManager(deps) {
       resetScene();
       return;
     }
-    const payload = {
-      base,
-      isDisc,
-      keepFolder: false,
-      filename: state.metadata?.title ? String(state.metadata.title) : '',
-      tag: state.tagSuggestion || '',
-      imdbId: normalizeImdb(state.metadata?.imdbId),
-      imdbManual: false,
-      checkPredb: true,
-      wantNfo: true
-    };
     try {
       logDebug?.('scene: detect start', { base, isDisc });
-      const res = await window.api.detectScene(payload);
+      const res = await window.api.detectScene({ base, isDisc });
       if (res && res.ok && res.scene) {
         state.sceneInfo = {
           scene: true,
           sceneName: res.sceneName || '',
           imdb: res.imdb || null,
           source: res.source || '',
-          nfoPath: res.nfoPath || '',
-          nfo: Boolean(res.nfo),
-          tag: res.tag || '',
-          needTag: Boolean(res.needTag)
+          nfoPath: res.nfoPath || ''
         };
         // Mirror a resolved IMDb id into metadata if we didn't have one.
         if (res.imdb && state.metadata && !state.metadata.imdbId) {

@@ -7,7 +7,6 @@ const { AppError } = require('../errors');
 const { runTool } = require('./process');
 const { analyzeMedia } = require('./media');
 const { HOSTS, uploadImage } = require('./image-hosts');
-const { buildUaScreenshotTimesDebug } = require('./screenshot-times');
 const {
   LIBPLACEBO_TONEMAP,
   buildScreenshotFilters,
@@ -160,26 +159,21 @@ function createScreenshots({ resolveVideo, jobs, tools, getSecret, onProgress = 
       title: String(payload.screensJobTitle || ''),
       count: Math.max(2, Math.min(12, Math.round(Number(payload.count) || 6))),
       tonemap: payload.tonemap !== false,
-      isDisc: payload.isDisc === true,
-      category: String(payload.category || 'Movie'),
+      category: String(payload.category || ''),
       requestId: String(payload.requestId || ''),
       options: parseCaptureOptions(payload)
     };
   }
 
-  async function generate({ videoPath, dir, host, title, count, tonemap, isDisc, category, requestId, options }) {
+  async function generate({ videoPath, dir, host, title, count, tonemap, category, requestId, options }) {
     const progress = (data) => onProgress({ requestId, ...data });
     const debug = (message) => progress({ stage: 'debug', message });
     try {
       const video = await probeFile(videoPath);
-      const plan = buildUaScreenshotTimesDebug({
-        durationSeconds: video.duration,
-        frameRate: video.frameRate,
-        count,
-        isDisc,
-        category
-      });
-      const times = plan.times.length ? plan.times : buildScreenshotTimes(video.duration, count);
+      const times = buildScreenshotTimes(video.duration, count, category);
+      if (!times.length) {
+        throw new AppError(422, 'Durata del video non rilevata.');
+      }
       debug(
         `[screens:init] host=${host} durata=${video.duration.toFixed(3)}s fps=${video.frameRate} hdr=${video.isHdr} ` +
           `dvP5=${video.dvProfile5} scala=${video.scaleWidth}x${video.scaleHeight} tempi=[${times.map((time) => time.toFixed(3)).join(', ')}]`

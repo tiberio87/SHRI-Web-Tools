@@ -78,14 +78,18 @@ test('Scene: rileva la release e salva l\'NFO nella cartella di lavoro', async (
   const release = 'Test.Movie.2020.1080p.BluRay.x264-GRP';
   const calls = fakeNet(t, {
     '/search/r:': () => ({ resultsCount: 1, results: [{ release, imdbId: '0000001', hasNFO: 'yes' }] }),
-    '/details/': () => ({ files: [{ name: 'grp-test.nfo' }] }),
-    '.nfo': () => 'NFO di prova'
+    '/v1/nfo/': () => ({ release, nfo: ['grp-test.nfo'], nfolink: ['https://altrove.test/x.nfo'] }),
+    'grp-test.nfo': () => 'NFO di prova'
   });
   const scene = createScene({ cacheDir: path.join(base, 'cache'), jobs: createJobs({ outputDir }) });
   const found = await scene.detect({ base: `${release}.mkv`, cacheDir: '/etc', outputDir: '/etc' });
   assert.equal(found.scene, true);
   assert.equal(path.dirname(found.nfoPath), path.join(base, 'cache', 'nfo'));
-  assert.ok(calls.length >= 3);
+  assert.equal(found.imdb, 'tt0000001');
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every(({ url }) => !url.includes('altrove')));
+  await scene.detect({ base: `${release}.mkv` });
+  assert.equal(calls.length, 3, 'la seconda volta risponde la cache');
   const nfo = await scene.readNfo({ nfoPath: found.nfoPath });
   assert.equal(Buffer.from(nfo.content, 'base64').toString(), 'NFO di prova');
   const saved = await scene.saveNfo({ nfoPath: found.nfoPath, jobDir: path.join(outputDir, 'Film'), fileName: '../x' });
