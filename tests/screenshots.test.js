@@ -79,6 +79,20 @@ test('screenshot: se la conversione HDR fallisce salva comunque il fotogramma', 
   assert.equal((await screenshots.preview({ videoPath: video, timeSec: 1 })).ok, true);
 });
 
+test('screenshot: riconosce e converte i video HDR anche senza metadati HDR10', { skip }, async (t) => {
+  const { screenshots, video, dir } = setup(t);
+  execFileSync('ffmpeg', [
+    '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=10:d=4',
+    '-vf', 'format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc:range=tv',
+    '-c:v', 'libx265', '-preset', 'ultrafast',
+    '-x265-params', 'log-level=none:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc', video
+  ]);
+  const job = await screenshots.parseGenerate({ videoPath: video, screensOutputDir: dir, primaryHost: 'imgbb', count: 2 });
+  const result = await screenshots.generate(job);
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.tonemapped, true);
+});
+
 test('screenshot: percorsi e host imposti dal browser vengono rifiutati', { skip }, async (t) => {
   const { screenshots, video, dir, outputDir } = setup(t);
   const base = { videoPath: video, screensOutputDir: dir, primaryHost: 'imgbb' };

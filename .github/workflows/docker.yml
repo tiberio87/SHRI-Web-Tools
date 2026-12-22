@@ -57,7 +57,9 @@ jobs:
           cache-to: type=gha,mode=max
       - run: |
           docker run --rm --user 1000:1000 --entrypoint sh prova -ec '
-            ffmpeg -v error -f lavfi -i testsrc2=s=64x64:d=1 -vf zscale=transfer=linear,tonemap=hable,zscale=transfer=bt709,format=rgb24 -frames:v 1 -f null -
+            hdr="testsrc2=s=64x64:d=1,format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc:range=tv"
+            ffmpeg -v error -f lavfi -i "$hdr" -vf zscale=transfer=linear,tonemap=hable,zscale=transfer=bt709,format=rgb24 -frames:v 1 -f null -
+            ffmpeg -v error -init_hw_device vulkan -f lavfi -i "$hdr" -vf libplacebo=tonemapping=hable:colorspace=bt709:color_primaries=bt709:color_trc=bt709,format=rgb24 -frames:v 1 -f null -
             ffprobe -version | head -n 1
             mkvpropedit --version
             bdinfo --help > /tmp/help 2>&1 || true

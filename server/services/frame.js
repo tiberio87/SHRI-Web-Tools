@@ -86,6 +86,7 @@ function detectHdr(mediaInfo) {
     videoTrack['HDR format'],
     videoTrack['HDR format string'],
     videoTrack['HDR format compatibility'],
+    videoTrack.transfer_characteristics,
     videoTrack.Transfer_characteristics,
     videoTrack['Transfer characteristics'],
     videoTrack.ColorPrimaries,
