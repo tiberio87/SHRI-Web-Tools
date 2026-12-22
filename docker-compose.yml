@@ -1,7 +1,7 @@
 services:
   shri-web-tools:
     # Immagine già pronta. Con "docker compose up -d --build" si costruisce da qui.
-    image: ghcr.io/tiberio87/shri-web-tools:${SHRI_VERSION:-6.0.0-beta.1}
+    image: ghcr.io/tiberio87/shri-web-tools:${SHRI_VERSION:-6.0.0-beta.2}
     build: .
     container_name: shri-web-tools
     ports:
