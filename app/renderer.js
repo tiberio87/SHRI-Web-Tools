@@ -2062,8 +2062,10 @@ async function scanSelectedBdInfoPlaylist() {
 async function loadPath(targetPath) {
   const scan = await window.api.scanPath(targetPath);
   if (!scan) {
-    return;
+    return targetPath;
   }
+  // Il server può risalire alla cartella del disco.
+  targetPath = scan.targetPath;
 
   uploadKit?.resetScreensForSource?.();
   resetAllInputs({ skipPreview: true });
@@ -2177,6 +2179,7 @@ async function loadPath(targetPath) {
   // operazioni successive.
   await refreshPreview();
   schedulePreview();
+  return targetPath;
 }
 
 // ===== Upload wizard integration =====

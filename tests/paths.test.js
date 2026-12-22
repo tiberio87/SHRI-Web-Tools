@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { createPathGuard, assertValidName, isInside } = require('../server/paths');
 const { createFiles } = require('../server/services/files');
-const { scanPath } = require('../server/services/media');
+const { findDiscFolder, scanPath } = require('../server/services/media');
 const { loadConfig } = require('../server/config');
 const { tempDir, write } = require('./helpers/temp');
 
@@ -105,4 +105,13 @@ test('configurazione: password obbligatoria e cartella dati separata dai media',
   assert.throws(() => loadConfig({ ...env, SHRI_MEDIA_DIRS: `${root}/manca` }), /non utilizzabile/);
   fs.writeFileSync(path.join(path.dirname(root), 'pw'), 'da-un-file-segreto\n');
   assert.equal(loadConfig({ ...env, SHRI_PASSWORD_FILE: path.join(path.dirname(root), 'pw') }).password, 'da-un-file-segreto');
+});
+
+test('disco: BDMV, VIDEO_TS e il loro contenuto portano alla cartella della release', () => {
+  const isRoot = (item) => item === '/media';
+  assert.equal(findDiscFolder('/media/Film/BDMV', isRoot), '/media/Film');
+  assert.equal(findDiscFolder('/media/Film/BDMV/STREAM/00010.m2ts', isRoot), '/media/Film');
+  assert.equal(findDiscFolder('/media/Film/video_ts', isRoot), '/media/Film');
+  assert.equal(findDiscFolder('/media/Film', isRoot), '');
+  assert.equal(findDiscFolder('/media/BDMV/STREAM', isRoot), '', 'una cartella configurata non è una release');
 });

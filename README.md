@@ -74,7 +74,7 @@ Usando la stessa cartella `./data`, API key e password salvate con la cifratura 
 ## Interfaccia
 
 - **A sinistra** le sezioni: Upload, Tag MKV, Analisi, Storico; in basso Impostazioni, Tema, Esci.
-- **Accanto** i file del server, comuni a Upload e Tag MKV: il file scelto resta selezionato passando dall'una all'altra.
+- **Accanto** i file del server, comuni a Upload e Tag MKV: il file scelto resta selezionato passando dall'una all'altra. Un clic sul nome di una cartella la apre; **Usa** la sceglie come sorgente (stagione o disco), e lo stesso fa **Usa questa cartella** quando ci sei dentro. Per un disco puoi scegliere anche `BDMV` o `VIDEO_TS`: si usa la cartella che li contiene.
 - **Al centro** i controlli della sezione aperta.
 - **A destra**, in Upload, le opzioni: Anonimo, Personal release, Coda moderazione, Internal, Refundable, Double Upload, Free. Valgono finché non le cambi; **Salva come predefinite** le ripropone a ogni apertura. Restano modificabili anche nel riepilogo prima dell'upload.
 - **Impostazioni** è una pagina divisa per categorie. Le modifiche valgono dopo **Salva impostazioni**; un punto sull'icona segnala quelle non salvate.
@@ -92,7 +92,7 @@ Usando la stessa cartella `./data`, API key e password salvate con la cifratura 
 
 ## Tag MKV
 
-Apri un file `.mkv` o la cartella di una stagione, poi **Carica tracce**. Per ogni file vedi il titolo attuale, quello nuovo e l'esito.
+Scegli un file `.mkv` o la cartella di una stagione (**Usa**), poi **Carica tracce**. Per ogni file vedi il titolo attuale, quello nuovo e l'esito.
 
 - Il titolo accetta `{episodio}` (`S01E02`) e `{nome}` (nome del file).
 - Le modifiche alle tracce valgono per i file con la stessa struttura; gli altri ricevono solo titolo e ID e vengono segnalati.

@@ -25,6 +25,7 @@ export function createFileBrowser({ container, listFiles, onSelect, showToast })
   const pathLabel = container.querySelector('#browserPath');
   const upButton = container.querySelector('#browserUp');
   const refreshButton = container.querySelector('#browserRefresh');
+  const useButton = container.querySelector('#browserUse');
   const filterInput = container.querySelector('#browserFilter');
   const list = container.querySelector('#browserList');
 
@@ -40,6 +41,10 @@ export function createFileBrowser({ container, listFiles, onSelect, showToast })
     pathLabel.textContent = current.path || 'Cartelle configurate';
     pathLabel.title = current.path;
     upButton.disabled = current.parent === null;
+    // Le cartelle configurate contengono più release: si usano solo quelle al loro interno.
+    useButton.hidden = !current.path || current.path === current.root;
+    useButton.disabled = busy;
+    useButton.textContent = busy ? 'Analisi in corso…' : 'Usa questa cartella';
     list.replaceChildren(
       ...(entries.length
         ? entries.map(renderEntry)
@@ -62,7 +67,7 @@ export function createFileBrowser({ container, listFiles, onSelect, showToast })
     if (entry.kind === 'dir') {
       open.addEventListener('click', () => navigate(entry.path));
       if (!entry.root) {
-        const analyze = element('button', 'secondary small', 'Apri');
+        const analyze = element('button', 'secondary small', 'Usa');
         analyze.type = 'button';
         analyze.title = `Usa la cartella "${entry.name}" come sorgente`;
         analyze.setAttribute('aria-label', analyze.title);
@@ -115,9 +120,9 @@ export function createFileBrowser({ container, listFiles, onSelect, showToast })
     }
     busy = true;
     container.classList.add('busy');
+    render();
     try {
-      await onSelect(path);
-      selected = path;
+      selected = (await onSelect(path)) || path;
     } catch (error) {
       showToast(error.message, 'error');
     } finally {
@@ -145,6 +150,7 @@ export function createFileBrowser({ container, listFiles, onSelect, showToast })
   }
 
   upButton.addEventListener('click', () => navigate(current.parent));
+  useButton.addEventListener('click', () => select(current.path));
   refreshButton.addEventListener('click', () => refresh());
   filterInput.addEventListener('input', render);
   navigate('');

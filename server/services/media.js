@@ -346,6 +346,20 @@ async function pickMainVideo(videoFiles) {
   return pickMainVideoBySize(videoFiles);
 }
 
+// Chi sceglie BDMV, VIDEO_TS o qualcosa al loro interno intende il disco intero:
+// la release è la cartella che li contiene. Una cartella configurata non lo è mai.
+function findDiscFolder(realPath, isRoot) {
+  let current = realPath;
+  while (!isRoot(current) && path.dirname(current) !== current) {
+    const parent = path.dirname(current);
+    if (/^(BDMV|VIDEO_TS)$/i.test(path.basename(current))) {
+      return isRoot(parent) ? '' : parent;
+    }
+    current = parent;
+  }
+  return '';
+}
+
 // targetPath deve essere già un percorso reale verificato da paths.js.
 async function scanPath(targetPath) {
   const stats = await fs.stat(targetPath);
@@ -400,6 +414,7 @@ module.exports = {
   analyzeMedia,
   analyzeMediaText,
   collectVideoFiles,
+  findDiscFolder,
   getTotalSize,
   isVideoFile,
   pickMainVideo,

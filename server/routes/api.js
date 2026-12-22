@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { AppError } = require('../errors');
-const { analyzeMediaText, scanPath } = require('../services/media');
+const { analyzeMediaText, findDiscFolder, scanPath } = require('../services/media');
 const { version } = require('../../package.json');
 
 const streamingServices = JSON.parse(fs.readFileSync(path.join(__dirname, '../../app/services.json'), 'utf8'));
@@ -29,7 +29,8 @@ function createApiRoutes(services) {
   route('get', '/files', (_body, req) => files.list(typeof req.query.path === 'string' ? req.query.path : ''));
 
   route('post', '/media/scan', async ({ path: input }) => {
-    const real = await guard.resolveExisting(input);
+    const selected = await guard.resolveExisting(input);
+    const real = findDiscFolder(selected, guard.isRoot) || selected;
     const isDir = fs.statSync(real).isDirectory();
     return { ok: true, ...(await scanPath(isDir ? real : await resolveVideo(real))) };
   });

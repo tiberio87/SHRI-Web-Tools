@@ -598,6 +598,10 @@ body:not(.light) .theme-switch .icon-moon {
   overflow-wrap: anywhere;
 }
 
+.file-browser #browserUse[hidden] {
+  display: none;
+}
+
 .browser-list {
   flex: 1;
   min-height: 0;
