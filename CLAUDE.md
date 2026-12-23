@@ -3,8 +3,7 @@
 Versione web self-hosted (Docker) di SHRI-Tools, nata dall'app Electron
 `tiberio87/SHRI-Tools`. Il lavoro sulla versione web si fa solo in questo repo.
 
-> **Stato: Fasi 1, 2 e 3 completate.** Restano la chiusura del progetto e le
-> decisioni elencate in "Avanzamento".
+> **Stato: versione 6.0.0 stabile, tutte le funzioni completate.**
 
 ## Vincoli (decisi dal proprietario)
 
@@ -140,6 +139,9 @@ tests/
 - [x] Fase 1: server, login, esploratore, rinomina con anteprima e annullamento, tag MKV
 - [x] Fase 2: metadata, MediaInfo/BDInfo, screenshot, descrizione BBCode
 - [x] Fase 3: torrent, duplicati, upload, qBittorrent/Transmission, analisi tracker, cronologia
-- [ ] Chiusura: upload vero e seed in qBittorrent provati dal proprietario con la
-  6.0.0-beta.1. Restano BDInfo su un disco vero, un film HDR, una stagione
-  intera, il controllo duplicati; poi la versione 6.0.0
+- [x] Chiusura: upload vero, seed in qBittorrent e BDInfo su un Blu-ray provati dal
+  proprietario con le beta; poi la 6.0.0 stabile. Non ancora provati con file
+  veri: un film HDR e una stagione intera
+
+Le note di una versione stanno in `docs/RELEASE_NOTES_vX.Y.Z.md`: se il file c'è,
+la release usa quelle, altrimenti le genera GitHub.

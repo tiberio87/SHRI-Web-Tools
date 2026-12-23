@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findStreamFile, getScreenshotsBlocker, pickDvdVob } from '../app/renderer/screens-source.js';
+import { findStreamFile, getDescriptionBlocker, getScreenshotsBlocker, pickDvdVob } from '../app/renderer/screens-source.js';
 
 test('screenshot Blu-ray: si trova il file vero anche con maiuscole diverse', () => {
   const files = ['/m/Film/BDMV/BACKUP/00010.m2ts', '/m/Film/BDMV/STREAM/00010.m2ts', '/m/Film/BDMV/STREAM/00011.m2ts'];
@@ -23,4 +23,12 @@ test('upload: servono almeno 3 screenshot pronti e nessuna generazione in corso'
   assert.match(getScreenshotsBlocker([ok, ok, ok], true), /in corso/);
   assert.match(getScreenshotsBlocker([], false), /almeno 3.*pronti 0/);
   assert.match(getScreenshotsBlocker([ok, ok, failed], false), /pronti 2.*HTTP 400/);
+});
+
+test('upload: una descrizione modificata a mano deve contenere almeno 3 screenshot', () => {
+  const shots = [1, 2, 3, 4].map((n) => ({ ok: true, displayUrl: `https://img.test/${n}.png` }));
+  const text = (count) => shots.slice(0, count).map((shot) => `[img=350]${shot.displayUrl}[/img]`).join(' ');
+  assert.equal(getDescriptionBlocker(text(3), shots), '');
+  assert.match(getDescriptionBlocker(text(2), shots), /contiene 2 screenshot su 4/);
+  assert.match(getDescriptionBlocker('Nessuno screenshot disponibile', shots), /contiene 0/);
 });

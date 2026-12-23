@@ -283,6 +283,7 @@ export const ui = {
   uploadMiSection: document.getElementById('uploadMiSection'),
   copyUploadMiBtn: document.getElementById('copyUploadMiBtn'),
   uploadMiText: document.getElementById('uploadMiText'),
+  uploadDescHint: document.getElementById('uploadDescHint'),
   uploadDescText: document.getElementById('uploadDescText'),
   uploadReleaseNotesInput: document.getElementById('uploadReleaseNotesInput'),
   uploadEncodeExtrasSection: document.getElementById('uploadEncodeExtrasSection'),

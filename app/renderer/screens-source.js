@@ -25,6 +25,17 @@ export function pickDvdVob(videoFiles, ifoPath) {
   return vobs[Math.floor((vobs.length - 1) / 2)] || '';
 }
 
+// Una descrizione modificata a mano va sul tracker così com'è: deve contenere
+// anche lei gli screenshot, che possono essere arrivati dopo la modifica.
+export function getDescriptionBlocker(text, screenshots) {
+  const urls = new Set(screenshots.filter((shot) => shot.ok && shot.displayUrl).map((shot) => shot.displayUrl));
+  const found = [...urls].filter((url) => text.includes(url)).length;
+  if (found >= MIN_SCREENSHOTS) {
+    return '';
+  }
+  return `La descrizione modificata a mano contiene ${found} screenshot su ${urls.size}, ne servono almeno ${MIN_SCREENSHOTS}. Aggiungili con "Copia BBCode" degli screenshot, oppure svuota il testo per tornare alla descrizione automatica.`;
+}
+
 // Motivo per cui gli screenshot non bastano ancora per l'upload, oppure ''.
 export function getScreenshotsBlocker(screenshots, busy) {
   if (busy) {

@@ -1,48 +1,191 @@
-# SHRI-Web-Tools
+<div align="center">
+  <img src="assets/icons/app.png" alt="" width="120" height="120" />
+  <h1>SHRI-Web-Tools</h1>
+  <p>Dal file sul server al torrent su ShareIsland, tutto dal browser.</p>
 
-[![Test e immagine Docker](https://github.com/tiberio87/SHRI-Web-Tools/actions/workflows/docker.yml/badge.svg)](https://github.com/tiberio87/SHRI-Web-Tools/actions/workflows/docker.yml) [![License: SHRITPL v1.0](https://img.shields.io/badge/License-SHRITPL%20v1.0-blue.svg)](LICENSE)
+  [![Versione](https://img.shields.io/github/v/release/tiberio87/SHRI-Web-Tools?label=versione&color=f0a950)](https://github.com/tiberio87/SHRI-Web-Tools/releases/latest) [![Test e immagine Docker](https://github.com/tiberio87/SHRI-Web-Tools/actions/workflows/docker.yml/badge.svg)](https://github.com/tiberio87/SHRI-Web-Tools/actions/workflows/docker.yml) ![Node.js 24](https://img.shields.io/badge/Node.js-24-5fa04e?logo=nodedotjs&logoColor=white) ![Docker amd64 e arm64](https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ed?logo=docker&logoColor=white) [![Licenza SHRITPL v1.0](https://img.shields.io/badge/licenza-SHRITPL%20v1.0-blue)](LICENSE)
+</div>
 
-Applicazione web self-hosted per preparare le release per **ShareIsland**: rinomina di file e cartelle secondo le rules, tag MKV, metadata, screenshot, descrizione BBCode, torrent e upload. Gira in Docker e si usa dal browser.
+SHRI-Web-Tools prepara e carica le release su **ShareIsland**. Rinomina file e cartelle secondo le regole del tracker, recupera i metadata, crea screenshot, descrizione BBCode e torrent, controlla i duplicati, carica e mette in seed. Gira in un container Docker accanto ai tuoi file e si usa da computer, tablet o telefono.
 
-> **Versione web in prova (6.0.0-beta.5).** La versione desktop resta in [SHRI-Tools](https://github.com/tiberio87/SHRI-Tools), di cui questo progetto è una versione modificata.
+<img src="docs/images/upload.png" alt="Pagina Upload: file del server, rinomina proposta, metadata e opzioni" width="1920" />
+
+<img src="docs/images/mkv.png" alt="Pagina Tag MKV: tracce e titoli di una stagione intera" width="1920" />
 
 ---
 
-## Avvio con Docker
+**Prima volta qui?** Vai a [Installazione](#installazione).
+
+> [!IMPORTANT]
+> Questa è una versione modificata di [SHRI-Tools](https://github.com/tiberio87/SHRI-Tools), l'app desktop, a sua volta derivata dal progetto originale di [@exus85](https://github.com/exus85/SHRI-Tools). Non è la versione ufficiale di SHRI-Tools e non è affiliata né approvata da exus85.
+
+## Indice
+
+- [Cosa fa](#cosa-fa)
+- [Cosa serve](#cosa-serve)
+- [Installazione](#installazione)
+- [Il primo upload](#il-primo-upload)
+- [Problemi comuni](#problemi-comuni)
+- [Aggiornamento](#aggiornamento)
+- [Configurazione](#configurazione)
+- [Sicurezza](#sicurezza)
+- [Guide](#guide)
+- [Sviluppo](#sviluppo)
+- [Assistenza](#assistenza)
+- [Licenza e ringraziamenti](#licenza-e-ringraziamenti)
+
+## Cosa fa
+
+| Sezione | A cosa serve |
+|---|---|
+| **Upload** | Nomi e titolo secondo le regole, metadata, screenshot, BBCode, torrent, duplicati, upload e seed |
+| **Tag MKV** | Titolo, ID e tracce di un file o di una stagione intera, con anteprima |
+| **Analisi** | Dal link di un torrent già caricato: titolo corretto, ID e nuova descrizione |
+| **Storico** | Gli upload fatti da questa app |
+
+Gestisce film, serie, anime, stagioni complete e Full Disc Blu-ray e DVD. FFmpeg, MKVToolNix, mkbrr e BDInfo sono già nell'immagine.
+
+## Cosa serve
+
+- **Docker con Compose**, su un computer Intel/AMD o ARM che veda le cartelle dei media.
+- **ShareIsland**: API key e PID del tuo account.
+- **TMDb**: una API key gratuita, per titoli e ID.
+- **imgBB o PTScreens**: una API key, per gli screenshot.
+- **qBittorrent o Transmission**, facoltativo, anche su un altro server.
+
+## Installazione
+
+### 1. Crea i file
+
+In una cartella nuova salva questo come `docker-compose.yml`, mettendo al posto di `/percorso/media` la tua cartella:
+
+```yaml
+services:
+  shri-web-tools:
+    image: ghcr.io/tiberio87/shri-web-tools:latest
+    container_name: shri-web-tools
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+      - /percorso/media:/media
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Rome
+      - SHRI_PASSWORD=${SHRI_PASSWORD:?imposta SHRI_PASSWORD nel file .env}
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+```
+
+`PUID` e `PGID` sono quelli del proprietario dei file: li trovi con `id -u` e `id -g`.
+
+Accanto crea un file `.env` con la password di accesso, almeno 8 caratteri:
+
+```text
+SHRI_PASSWORD=una-password-lunga
+```
+
+### 2. Avvia
+
+```bash
+docker compose up -d
+```
+
+**Verifica:** `docker compose ps` mostra `shri-web-tools` in esecuzione.
+
+### 3. Entra
+
+Apri `http://indirizzo-del-server:8080`. Il nome utente è `admin`.
+
+**Verifica:** nella colonna **File** vedi le tue cartelle.
+
+### 4. Inserisci le chiavi
+
+In **Impostazioni** compila almeno ShareIsland, Metadata e Host immagini, poi premi **Salva impostazioni**.
+
+**Verifica:** **Health Check**, in alto a destra, elenca cosa è pronto e cosa manca.
+
+<details>
+<summary><strong>Più cartelle di media</strong></summary>
+
+Monta ogni cartella ed elencale in `SHRI_MEDIA_DIRS`, separate da `:`
+
+```yaml
+    volumes:
+      - ./data:/data
+      - /mnt/nas/film:/film
+      - /mnt/nas/serie:/serie
+    environment:
+      - SHRI_MEDIA_DIRS=/film:/serie
+```
+
+</details>
+
+<details>
+<summary><strong>Kubernetes</strong></summary>
+
+Serve una sola replica, con un volume persistente su `/data` e i media montati in scrittura. La porta è `8080` e `/healthz` risponde senza login, adatto alle probe. Metti la password in un Secret e, dietro un Ingress, imposta `SHRI_TRUST_PROXY=1`.
+
+</details>
+
+<details>
+<summary><strong>Costruire l'immagine dai sorgenti</strong></summary>
 
 ```bash
 git clone https://github.com/tiberio87/SHRI-Web-Tools.git
-cd SHRI-Web-Tools
-cp docker-compose.override.yml.example docker-compose.override.yml
 ```
 
-1. In `docker-compose.override.yml` indica le cartelle dei media e il tuo `PUID`/`PGID` (comandi `id -u` e `id -g`).
-2. Crea un file `.env` con la password di accesso, almeno 8 caratteri:
+Poi, dentro la cartella `SHRI-Web-Tools`, crea il file `.env` come sopra e avvia:
 
-   ```
-   SHRI_PASSWORD=una-password-lunga
-   ```
+```bash
+docker compose up -d --build
+```
 
-3. Avvia:
+</details>
 
-   ```bash
-   docker compose pull
-   docker compose up -d
-   ```
+## Il primo upload
 
-4. Apri `http://localhost:8080`. Il nome utente predefinito è `admin`.
+1. In **Upload** scegli un file. Per una stagione o un disco premi **Usa** accanto alla cartella.
+2. Solo per i Blu-ray: in **BDInfo** seleziona la playlist del film e avvia la scansione.
+3. Controlla **Titolo Upload**, **Metadata** e i dettagli. Correggi ciò che non torna.
+4. Se vuoi rinominare, spunta file o cartella in **Rinomina** e premi **Applica rinomina**.
+5. A destra scegli le opzioni e premi **Upload Wizard**. Da qui partono gli screenshot, che vengono caricati sull'host immagini.
+6. Segui i passi: duplicati, torrent, screenshot e descrizione.
+7. Leggi il riepilogo e conferma. L'upload parte **solo dopo la conferma**.
+8. Scarica il torrent del tracker o invialo al client per il seed.
 
-Per aggiornare: `git pull`, poi di nuovo i due comandi. Per usare una versione precisa scrivi `SHRI_VERSION=6.0.0-beta.5` nel file `.env`. Per costruire l'immagine dai sorgenti: `docker compose up -d --build`.
+## Problemi comuni
 
-L'immagine contiene già FFmpeg, MKVToolNix, mkbrr e BDInfo: non serve installare altro. Funziona sia su processori Intel/AMD sia su ARM, compresi i Mac Apple Silicon.
+| Problema | Cosa controllare |
+|---|---|
+| Nessuna cartella nell'elenco | I volumi montati e `SHRI_MEDIA_DIRS`: i percorsi sono quelli dentro il container |
+| Permesso negato su rinomina o tag | `PUID` e `PGID` devono poter scrivere nei media |
+| **Upload Wizard** non si apre con un Blu-ray | Manca la scansione BDInfo della playlist selezionata |
+| L'upload resta bloccato sugli screenshot | Ne servono almeno 3 pronti: controlla la chiave dell'host immagini |
+| Titolo o anno sbagliati | Scrivi l'ID IMDb in **Metadata** e premi **Rileva** |
+| Il client torrent non risponde | Dentro un container `127.0.0.1` è il container stesso: usa l'IP del server |
+| Il client non trova i file | **Mapping percorsi** nelle impostazioni del client |
+| Login rifiutato dietro un proxy | Il proxy deve passare l'host originale; imposta anche `SHRI_TRUST_PROXY=1` |
 
-### Versioni e aggiornamenti
+Se non basta, apri **Impostazioni -> Generale -> Log diagnostico**.
 
-- **mkbrr e BDInfo** hanno versione e impronta SHA-256 fissate in `docker/tools/`: un file diverso da quello atteso blocca la build. Ogni lunedì *Aggiorna programmi* controlla se ne è uscita una nuova e apre una pull request, dopo la quale partono test e build su entrambe le architetture.
-- **FFmpeg e MKVToolNix** arrivano da Debian e si aggiornano a ogni versione pubblicata.
-- **Nuova versione dell'app**: Actions -> *Nuova versione* -> Run workflow, con il numero (es. `6.0.0`). Aggiorna `package.json`, crea il tag, pubblica l'immagine e infine la release.
+## Aggiornamento
 
-### Variabili
+L'app avvisa quando esce una versione nuova. Per installarla:
+
+```bash
+docker compose pull
+```
+
+```bash
+docker compose up -d
+```
+
+Impostazioni e storico restano in `/data`. Per fermarti a una versione precisa usa il suo numero al posto di `latest`, per esempio `6.0.0`. Le novità sono nelle [release](https://github.com/tiberio87/SHRI-Web-Tools/releases).
+
+## Configurazione
 
 | Variabile | Predefinito | Uso |
 |---|---|---|
@@ -55,174 +198,29 @@ L'immagine contiene già FFmpeg, MKVToolNix, mkbrr e BDInfo: non serve installar
 | `SHRI_TRUST_PROXY` | vuota | `1` solo dietro un reverse proxy |
 | `SHRI_TOOLS_SECRET_KEY` | vuota | Chiave di cifratura dei segreti. Se manca viene generata in `/data` |
 
-### Sicurezza
+## Sicurezza
 
 - L'app non fornisce HTTPS. Fuori dalla rete locale mettila dietro un reverse proxy con HTTPS e imposta `SHRI_TRUST_PROXY=1`.
 - L'esploratore vede solo le cartelle configurate. I collegamenti che portano fuori sono mostrati ma non si possono aprire.
 - API key e password restano sul server, cifrate in `/data`. Il browser sa solo se sono impostate.
-- **Upload**: parte solo dopo la conferma nel riepilogo e non viene mai ritentato da solo. Senza risposta dal tracker, controlla sul sito prima di riprovare.
-- **Screenshot**: quando apri l'*Upload Wizard* vengono creati e caricati subito sull'host immagini scelto, se la sua chiave è impostata. Senza chiave non parte nulla. L'upload si sblocca solo con almeno 3 screenshot pronti, come chiedono le regole del tracker.
+- Un upload non viene mai ritentato da solo. Senza risposta dal tracker, controlla sul sito prima di riprovare.
+- La rinomina non sovrascrive mai un file esistente.
+- **I tag MKV cambiano il contenuto del file**: se è in seed, il torrent non è più valido.
 - Verificare una chiave imgBB o PTScreens carica un'immagine di prova di un pixel: gli host non offrono altro modo.
 - Riavviando il container bisogna rifare il login.
 
-### Passare dalla versione Electron
+## Guide
 
-Usando la stessa cartella `./data`, API key e password salvate con la cifratura interna vengono importate al primo avvio. Le altre impostazioni vanno reinserite, perché erano nel profilo del browser di Electron.
-
----
-
-## Interfaccia
-
-- **A sinistra** le sezioni: Upload, Tag MKV, Analisi, Storico; in basso Impostazioni, Tema, Esci.
-- **Accanto** i file del server, comuni a Upload e Tag MKV: il file scelto resta selezionato passando dall'una all'altra. Un clic sul nome di una cartella la apre; **Usa** la sceglie come sorgente (stagione o disco), e lo stesso fa **Usa questa cartella** quando ci sei dentro. Per un disco puoi scegliere anche `BDMV` o `VIDEO_TS`: si usa la cartella che li contiene.
-- **Al centro** i controlli della sezione aperta.
-- **A destra**, in Upload, le opzioni: Anonimo, Personal release, Coda moderazione, Internal, Refundable, Double Upload, Free. Valgono finché non le cambi; **Salva come predefinite** le ripropone a ogni apertura. Restano modificabili anche nel riepilogo prima dell'upload.
-- **Impostazioni** è una pagina divisa per categorie. Le modifiche valgono dopo **Salva impostazioni**; un punto sull'icona segnala quelle non salvate.
-
----
-
-## Torrent e client
-
-- Il `.torrent` vale finché i file non cambiano. Se li rinomini o ne modifichi i tag dopo averlo creato, l'app chiede di rigenerarlo prima dell'upload.
-- mkbrr è il generatore predefinito; se fallisce si usa quello interno, più lento.
-- qBittorrent o Transmission possono stare su un altro server. In **Mapping percorsi** indica a sinistra la cartella come la vede questa app (per esempio `/film`) e a destra come la vede il client (per esempio `/mnt/nas/film`).
-- Se il client gira sul computer che ospita il container, come host usa il suo indirizzo IP oppure `host.docker.internal` (Docker Desktop): `127.0.0.1` è il container stesso.
-
----
-
-## Tag MKV
-
-Scegli un file `.mkv` o la cartella di una stagione (**Usa**), poi **Carica tracce**. Per ogni file vedi il titolo attuale, quello nuovo e l'esito.
-
-- Il titolo accetta `{episodio}` (`S01E02`) e `{nome}` (nome del file).
-- Le modifiche alle tracce valgono per i file con la stessa struttura; gli altri ricevono solo titolo e ID e vengono segnalati.
-- I tag esistenti vengono sostituiti, comprese le statistiche delle tracce scritte da mkvmerge.
-- **I tag cambiano il contenuto del file:** se è in seed, il torrent non è più valido. Né i tag né le rinomine si possono annullare dall'interfaccia: controlla l'anteprima.
-
----
-
-## Funzioni principali
-
-### 1. Rinomina file/cartelle
-- Auto-detect di titolo, anno, stagione, episodio dal nome file e dai metadata.
-- Parsing MediaInfo/BDInfo per codec, audio, HDR e sorgente.
-- Rilevamento automatico del tag servizio streaming dal nome originale (NF, AMZN, HMAX, ATVP, DSNP, Paramount+, TIMvision, Rakuten TV, Pluto TV, MUBI, ecc.) — il tag viene sempre preservato nel nome rinominato anche se non selezionato manualmente.
-- **Popup disambiguazione formato**: quando il formato non è rilevabile dal nome file o da MediaInfo, compare un popup che chiede di selezionare il formato corretto (WEB-DL, WEBRip, Encode, Remux, Full Disc). Se si seleziona Encode viene chiesta anche la sorgente (BluRay, UHD BluRay, WEBRip, DVD, HDTV). Il popup compare anche per contenuti rilevati come Encode che potrebbero essere WEB-DL (es. NF/HMAX).
-- **Full Disc Blu-ray/DVD**: naming dedicato, regione obbligatoria, gestione della traccia audio italiana e rilevamento del tag gruppo dal nome cartella. Distinzione automatica della sorgente **DVD5/DVD9**. Per i Blu-ray l'Upload Wizard si apre solo dopo la scansione BDInfo della playlist selezionata.
-- **Tag UHD** applicato nel titolo solo per i formati da disco in 2160p.
-- **Ordinamento dei tag lingua audio** in base alla qualità della traccia.
-- **Rinomina automatica dei singoli episodi** all'interno delle cartelle di stagioni serie TV.
-- **Rilevamento release Scene** (srrDB e predb.net): riconosce le release Scene dal nome esatto e recupera l'NFO da srrDB.
-- Correzione automatica di titolo/anno quando il titolo inizia con un anno.
-- Gestione multi-episode (es. S01E01-E02).
-- Anteprima del piano di rinomina prima di applicare.
-- Regole di naming allineate al tracker (vedi `docs/RULES.txt`).
-
-### 2. Modalita` Integrata (Upload Wizard)
-- Workflow guidato a step con suggerimento titolo automatico.
-- Generazione BBCode per la descrizione del torrent con footer `Generated by SHRI-Tools vX.X.X`.
-- Creazione `.torrent` (tramite create-torrent o mkbrr).
-- Dupe check automatico sul tracker con filtri dedicati.
-- Upload diretto al tracker + invio al client torrent (qBittorrent / Transmission).
-- Compatibile con **qBittorrent 5.2.0+** (gestione cookie `QBT_SID_<porta>`, header CSRF, risposta HTTP 204).
-- **Seed immediato**: SHRI-Tools rileva la versione WebAPI di qBittorrent e usa `skip_checking` fino alla WebAPI 2.15.x oppure `seedMode` dalla WebAPI 2.16.0 (qBittorrent 5.3+). In questo modo i torrent creati da file già presenti possono partire in seeding senza un nuovo controllo hash.
-- **Flag upload avanzati** nella schermata di conferma: Upload anonimo, Personal release, Coda moderazione, Internal, Refundable, Free (%), Double Upload.
-- **Mapping percorsi multipli** locale/remoto quando il client gira su un'altra macchina.
-- **BBCode con link tracker**: la sezione LINKS include IMDb, TMDb e — per le serie TV — TheTVDB.
-- **Sezioni Extra Encode**: per le release **Encode** (x264/x265) il wizard chiede se inserire nel BBCode la **sorgente** (`--- SORGENTE ---`), la **comparazione screen** (`--- COMPARAZIONE ---`, es. link slow.pics) e il **log dell'encode** (`--- ENCODE NOTES ---`). Le sezioni compaiono tra RELEASE NOTES e SHOUTOUTS solo quando compilate.
-- La sezione BBCode resta aperta durante la modifica della descrizione.
-- **Cartella job**: al termine del flusso viene creata automaticamente una cartella `<OutputDir>/<Titolo>/` con file a nome fisso:
-  - `BASE.torrent` — torrent generato localmente, con `BASE.json` per accorgersi se i file cambiano
-  - `MEDIAINFO.txt` — output MediaInfo completo
-  - `DEBUG.txt` — log diagnostico
-  - `[SHRI]DESCRIPTION.txt` — BBCode della descrizione
-  - `image_data.json` — dati screenshot per ripristino automatico
-  - `image_urls.txt` — URL degli screenshot caricati, uno per riga
-
-### 3. Analisi Tracker
-- Inserisci un link Unit3D e ottieni:
-  - titolo suggerito secondo le rules,
-  - MediaInfo sintetico,
-  - badge ID meta copiabili,
-  - segnalazione mismatch ID,
-  - **BBCode generato automaticamente** dai metadati del torrent analizzato.
-- Al termine dell'analisi si apre il **modal BBCode** con i tasti:
-  - **Modifica** — abilita la modifica diretta del testo
-  - **Anteprima** — rendering visivo del BBCode
-  - **Copia** — copia negli appunti
-- Il footer del BBCode generato da analisi riporta `Edited by SHRI-Tools vX.X.X` per distinguerlo da una descrizione creata ex novo.
-- Il **pulsante Anteprima BBCode** nell'area azioni principali apre lo stesso modal in qualsiasi momento, anche senza passare dall'analisi tracker.
-
-### 4. Generazione Screenshot
-- Cattura automatica dei frame tramite FFmpeg con tempi ottimizzati.
-- **Generazione automatica in background** alla selezione del file/cartella, senza attendere l'ultimo step del wizard.
-- Supporto HDR con **tonemapping HDR → SDR** (abilitabile/disabilitabile dalle Impostazioni) e fallback senza tonemap se necessario.
-- Upload su imgBB o PTScreens con fallback automatico.
-- I file screenshot vengono nominati automaticamente con il titolo e l'anno del contenuto (es. `Cast_Away_1996_01.png`, `The_Flash_2022_01.png`).
-- **Pannello log diagnostico** (Impostazioni -> Generale -> Log diagnostico) per analizzare ogni fase: durata rilevata, calcolo tempi, esito cattura e upload per ogni screen.
-
----
-
-## Modalita` operative
-
-| Modalita` | Descrizione |
+| Voglio... | Leggi |
 |---|---|
-| **File/Cartella** | Analisi locale e rinomina |
-| **Upload Wizard Integrata** | Upload completo gestito da SHRI-Tools |
-| **Analisi Tracker** | Analisi torrent gia` presenti sul tracker |
-
----
-
-## Impostazioni (panoramica)
-
-Dalla versione 5.0 le impostazioni sono riorganizzate in sezioni tematiche che seguono il flusso di lavoro.
-
-### Generale
-- **Lingua preferita**: influenza titoli/descrizioni recuperate (es. `it-IT`).
-
-### Tracker & Upload (Shareisland / Unit3D)
-- **PID announce**: passkey per la generazione del `.torrent`.
-- **API key**: necessaria per upload, analisi e dupe check.
-- **Upload anonimo** / **Personal release** / **Coda moderazione**: flag upload.
-
-### Metadata API
-- **TMDb key**: auto-matching e metadata film/serie.
-- **TVDb key**: auto-matching per serie/episodi.
-- **OMDb key**: fallback metadata via IMDb.
-
-### Impostazioni di rinomina
-- **Lingua nei nomi cartella / file**: include o omette il tag lingua.
-- **Ometti NoGroup in file/cartelle**: non scrive NoGroup nei nomi (resta valido nei titoli).
-
-### Screenshot & Image Host
-- **Numero screenshot**: quanti frame catturare.
-- **Tonemapping screenshot HDR → SDR**: abilita/disabilita la conversione tonemap sugli screen HDR.
-- **Host immagini primario / fallback**: imgBB o PTScreens.
-- **imgBB key** / **PTScreens key**: API key per l'upload degli screenshot.
-
-### Creazione torrent
-- **mkbrr workers**: parallelismo per l'hashing.
-
-### Client torrent
-**qBittorrent**
-- Host / Porta / HTTPS, Username / Password.
-- Save path, Categoria (supporto **categorie multiple** separate da virgola), Auto-start.
-- **Salta controllo hash (seed immediato)**: attivo di default; la compatibilità fra `skip_checking` e `seedMode` è automatica. Da usare solo quando i file sono già presenti e corrispondono esattamente al torrent (save path e nomi corretti).
-- Mapping percorsi **multipli** locale/remoto (quando il client e` su altra macchina).
-
-**Transmission**
-- Host / Porta / HTTPS, Username / Password.
-- Save path, Auto-start.
-- Mapping percorsi multipli locale/remoto.
-
-### Gruppi, servizi e ID personalizzati
-- **Lista servizi**: elenco personalizzato servizi streaming per il dropdown.
-- **Lista tag gruppo**: elenco personalizzato tag gruppo.
-- **Auto-detect tag gruppo** / **Auto-NoGroup** / **Auto-apply suggerimenti**.
-- **Override ID Unit3D** (category/type/resolution) se l'istanza ha ID diversi dagli standard SHRI.
-- Dettagli path mapping client remoto.
-
----
+| Capire l'interfaccia | [Interfaccia](docs/GUIDA.md#interfaccia) |
+| Collegare un client su un altro server | [Torrent e client](docs/GUIDA.md#torrent-e-client) |
+| Sistemare i tag di una stagione | [Tag MKV](docs/GUIDA.md#tag-mkv) |
+| Conoscere ogni funzione nel dettaglio | [Funzioni principali](docs/GUIDA.md#funzioni-principali) |
+| Sapere a cosa serve un'impostazione | [Impostazioni](docs/GUIDA.md#impostazioni-panoramica) |
+| Portare i dati dall'app desktop | [Passare dalla versione desktop](docs/GUIDA.md#passare-dalla-versione-desktop) |
+| Consultare le regole sui nomi | [RULES.txt](docs/RULES.txt) |
+| Lavorare sul codice | [DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 
 ## Sviluppo
 
@@ -242,38 +240,21 @@ npm test
 
 I test usano solo file temporanei. Quelli sui tag e sugli screenshot vengono saltati se mancano `ffmpeg` o MKVToolNix. Tracker, client torrent e API esterne sono sempre finti.
 
----
+### Versioni e aggiornamenti
 
-## Diagnostica
+- **mkbrr e BDInfo** hanno versione e impronta SHA-256 fissate in `docker/tools/`: un file diverso da quello atteso blocca la build. Ogni lunedì *Aggiorna programmi* controlla se ne è uscita una nuova e apre una pull request, dopo la quale partono test e build su entrambe le architetture.
+- **FFmpeg e MKVToolNix** arrivano da Debian e si aggiornano a ogni versione pubblicata.
+- **Nuova versione dell'app**: Actions -> *Nuova versione* -> Run workflow, con il numero (es. `6.0.0`). Aggiorna `package.json`, crea il tag, pubblica l'immagine e infine la release.
 
-In caso di problemi aprire **Impostazioni -> Generale -> Log diagnostico** per visualizzare il pannello di debug.
+## Assistenza
 
----
+Per un problema o una proposta apri una [issue](https://github.com/tiberio87/SHRI-Web-Tools/issues). Indica versione, tipo di sorgente e, se c'è, il messaggio di errore. Prima di allegare un log togli chiavi, PID e percorsi privati.
 
-## Licenza
+## Licenza e ringraziamenti
 
-Questo progetto e` distribuito sotto la **SHRI - Tools Public License (SHRITPL) v1.0**.
-
-Testo completo: [LICENSE](LICENSE)
-Per gli screenshot, il log riporta in dettaglio: durata video, framerate, calcolo tempi, esito FFmpeg per ogni frame, host e URL di upload.
-
----
-
-## Documentazione tecnica
-
-- `docs/DEVELOPMENT.md` — architettura, flussi e note sviluppo.
-- `docs/RULES.txt` — regole di naming del tracker.
-
----
-
-## Note
-
-- Impostazioni, segreti, storico degli upload e registro delle rinomine stanno in `/data`.
-- La qualita` dei suggerimenti dipende dalla qualita` dei nomi file e dei metadata disponibili.
-
----
-
-## Ringraziamenti
+Distribuito con la **SHRI - Tools Public License (SHRITPL) v1.0**: il testo completo è in [LICENSE](LICENSE).
 
 SHRI-Web-Tools deriva da [SHRI-Tools di @tiberio87](https://github.com/tiberio87/SHRI-Tools), a sua volta fork di **[SHRI-Tools](https://github.com/exus85/SHRI-Tools)** creato da [@exus85](https://github.com/exus85).
 Grazie per aver sviluppato e condiviso il progetto originale su cui si basa tutto il lavoro qui presente.
+
+L'immagine include [FFmpeg](https://ffmpeg.org), [MKVToolNix](https://mkvtoolnix.download), [mkbrr](https://github.com/autobrr/mkbrr) e BDInfo.

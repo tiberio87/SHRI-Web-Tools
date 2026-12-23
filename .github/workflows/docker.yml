@@ -112,12 +112,15 @@ jobs:
           # Le versioni di prova (6.0.0-alpha.1) non diventano "latest".
           if [[ "$version" != *-* ]]; then tags+=(-t "$IMAGE:latest"); fi
           docker buildx imagetools create "${tags[@]}" "$IMAGE:$version-amd64" "$IMAGE:$version-arm64"
+      - uses: actions/checkout@v4
       # Per ultima: l'app avvisa della nuova versione quando l'immagine c'è già.
       - name: Crea la release su GitHub
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          options=(--verify-tag --generate-notes --title "$GITHUB_REF_NAME")
+          options=(--verify-tag --title "$GITHUB_REF_NAME")
+          notes="docs/RELEASE_NOTES_$GITHUB_REF_NAME.md"
+          if [ -f "$notes" ]; then options+=(--notes-file "$notes"); else options+=(--generate-notes); fi
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then options+=(--prerelease); fi
           gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" "${options[@]}"

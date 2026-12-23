@@ -11,7 +11,7 @@ import { renderBbcodePreview } from './bbcode.js';
 import { applyPathMappings } from './path-utils.js';
 import { getParentPath } from './path-utils.js';
 import { getBdInfoBlocker, isDiscStructure } from './parsing-tools.js';
-import { MIN_SCREENSHOTS, findStreamFile, getScreenshotsBlocker, pickDvdVob } from './screens-source.js';
+import { MIN_SCREENSHOTS, findStreamFile, getDescriptionBlocker, getScreenshotsBlocker, pickDvdVob } from './screens-source.js';
 import {
   formatLangName,
   getAudioTracks,
@@ -59,6 +59,8 @@ export function createUploadKit(deps) {
   let screensProgressRequestId = '';
   let screensBusy = false;
   let screensGenerationSeq = 0;
+  // Descrizione scritta a mano: '' = si usa quella generata.
+  let manualDescription = '';
   let screensSourcePath = '';
   let manualProbe = null;
   let manualProbePath = '';
@@ -1655,7 +1657,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
   async function buildUnit3dPayload(form, settings, flagOverrides = {}) {
     const mapping = getUploadMapping(form, settings);
     const { title } = buildUploadTitle();
-    const description = buildUploadDescription(form);
+    const description = manualDescription || buildUploadDescription(form);
     const useBdInfo = shouldUseBdInfo(form);
     const bdinfoSummary = useBdInfo ? getBdInfoSummaryText() : '';
     const mediainfo = useBdInfo ? '' : await ensureUploadMiFullCache();
@@ -1751,7 +1753,9 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       showToast('Per i Full Disc serve il BDInfo: seleziona una playlist e avvia la scansione.', 'warning');
       return;
     }
-    const screensBlocker = getScreenshotsBlocker(state.screenshots, screensBusy);
+    const screensBlocker =
+      getScreenshotsBlocker(state.screenshots, screensBusy) ||
+      (manualDescription ? getDescriptionBlocker(manualDescription, state.screenshots) : '');
     if (screensBlocker) {
       showToast(screensBlocker, 'warning');
       ui.screensHint?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -2315,6 +2319,9 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
   // invalida i callback e sblocca subito il pulsante per il nuovo file.
   function resetScreensForSource() {
     screensGenerationSeq += 1;
+    manualDescription = '';
+    lockUploadDescription();
+    updateDescriptionHint();
     screensBusy = false;
     screensSourcePath = '';
     screensProgressRequestId = '';
@@ -2461,8 +2468,6 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       ui.screensHint.textContent = `Screenshot ripristinati: ${okCount}/${state.screenshots.length}`;
     }
 
-    const descText = buildUploadDescription(form);
-    ui.uploadDescText.value = descText || '-';
     refreshUploadDescription();
 
     if (ui.uploadEncodeExtrasSection) {
@@ -2897,6 +2902,23 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     await runScreenshots({ auto: true });
   }
 
+  function updateDescriptionHint() {
+    ui.uploadDescHint?.classList.toggle('hidden', !manualDescription);
+  }
+
+  function lockUploadDescription() {
+    if (!ui.uploadDescText) {
+      return;
+    }
+    ui.uploadDescText.setAttribute('readonly', '');
+    ui.uploadDescText.dataset.editing = 'false';
+    ui.editUploadDescBtn?.classList.remove('editing');
+    ui.editUploadDescBtn?.setAttribute('aria-label', 'Modifica BBCode');
+    if (ui.editUploadDescBtn) {
+      ui.editUploadDescBtn.title = 'Modifica BBCode';
+    }
+  }
+
   function refreshUploadDescription() {
     if (!ui.uploadDescText) {
       return;
@@ -2904,8 +2926,9 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     if (ui.uploadDescText.dataset.editing === 'true') {
       return;
     }
-    const content = buildUploadDescription(getFormState());
-    ui.uploadDescText.value = content;
+    const content = manualDescription || buildUploadDescription(getFormState());
+    ui.uploadDescText.value = content || '-';
+    updateDescriptionHint();
     const settings = loadSettings();
     const jobDir = buildTrackerOutputDir(settings, getJobFileTitle());
     if (jobDir && content && content !== '-') {
@@ -3017,12 +3040,13 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
           ui.editUploadDescBtn.title = 'Blocca BBCode';
           ui.uploadDescText.focus();
         } else {
-          ui.uploadDescText.setAttribute('readonly', '');
-          ui.uploadDescText.dataset.editing = 'false';
-          ui.editUploadDescBtn.classList.remove('editing');
-          ui.editUploadDescBtn.setAttribute('aria-label', 'Modifica BBCode');
-          ui.editUploadDescBtn.title = 'Modifica BBCode';
+          lockUploadDescription();
+          refreshUploadDescription();
         }
+      });
+      ui.uploadDescText.addEventListener('input', () => {
+        manualDescription = ui.uploadDescText.value.trim() ? ui.uploadDescText.value : '';
+        updateDescriptionHint();
       });
     }
     if (ui.uploadReleaseNotesInput) {
