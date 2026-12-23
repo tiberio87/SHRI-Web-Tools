@@ -3,6 +3,7 @@
 // Costruisce l'applicazione senza metterla in ascolto, così i test possono usarla.
 const path = require('path');
 const express = require('express');
+const { createAssets } = require('./assets');
 const { createAuth } = require('./auth');
 const { createBusy } = require('./busy');
 const { AppError } = require('./errors');
@@ -49,6 +50,7 @@ function createApp(config, { log = console } = {}) {
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy ? 1 : false);
 
+  const assets = createAssets(APP_DIR);
   const auth = createAuth(config);
   const guard = createPathGuard(config.roots);
   const events = createEvents();
@@ -113,9 +115,12 @@ function createApp(config, { log = console } = {}) {
   app.use(auth.requireSafeWrite);
 
   // Uniche risorse visibili senza login.
-  app.get('/login', (_req, res) => res.sendFile('login.html', { root: APP_DIR }));
+  app.get('/login', assets.page('login.html'));
   for (const name of ['login.js', 'login.css']) {
-    app.get(`/${name}`, (_req, res) => res.sendFile(name, { root: APP_DIR }));
+    app.get(`${assets.prefix}/${name}`, (req, res, next) => {
+      req.url = `/${name}`;
+      assets.versioned(req, res, next);
+    });
   }
   app.get('/icon.png', (_req, res) => res.sendFile('app.png', { root: ICONS_DIR }));
   app.post('/api/login', express.json({ limit: '10kb' }), auth.login);
@@ -152,8 +157,10 @@ function createApp(config, { log = console } = {}) {
       runExclusive: busy.runExclusive
     })
   );
-  app.use(express.static(APP_DIR, { cacheControl: false }));
-  app.use((_req, res) => res.status(404).send('Pagina non trovata.'));
+  app.get(['/', '/index.html'], assets.page('index.html'));
+  app.use(assets.prefix, assets.versioned);
+  app.use(assets.plain);
+  app.use((_req, res) => res.status(404).set('Cache-Control', 'no-store').send('Pagina non trovata.'));
 
   app.use((error, _req, res, _next) => {
     if (error instanceof AppError) {

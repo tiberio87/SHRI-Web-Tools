@@ -323,6 +323,7 @@ function resetAllInputs(options = {}) {
   if (ui.renameHint) {
     setHint(ui.renameHint, '');
   }
+  ui.mediaReportSection.classList.add('hidden');
   if (ui.renamePlanList) {
     ui.renamePlanList.innerHTML = '';
   }
@@ -654,7 +655,7 @@ function showBdInfoBlocker() {
   const blocker = getBdInfoBlocker();
   if (blocker) {
     showToast(blocker, 'warning');
-    ui.renamePlanList.querySelector('.bdinfo-actions')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    ui.mediaReportSection.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
   return Boolean(blocker);
 }

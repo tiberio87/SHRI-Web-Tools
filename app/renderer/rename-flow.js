@@ -62,8 +62,200 @@ export function createRenameFlow({
     }
   }
 
+  // Scheda BDInfo (Blu-ray) o MediaInfo (file singoli e DVD).
+  function updateMediaReport() {
+    const isBdmv = isBdmvStructure();
+    const isDisc = state.kind === 'dir' && isDiscStructure();
+    const isVisible = Boolean(state.targetPath && (isBdmv || (state.mainVideo && (state.kind === 'file' || isDisc))));
+    ui.mediaReportSection.classList.toggle('hidden', !isVisible);
+    // La scansione BDInfo è obbligatoria: per i Blu-ray la scheda sta in alto.
+    ui.mediaReportSection.classList.toggle('is-last', !isBdmv);
+    ui.mediaReportTitle.textContent = isBdmv ? 'BDInfo' : 'MediaInfo';
+    ui.mediaReportActions.replaceChildren();
+    ui.mediaReport.replaceChildren();
+    if (!isVisible) {
+      return;
+    }
+
+    if (isBdmv) {
+      const scanBtn = document.createElement('button');
+      scanBtn.id = 'bdinfoScanButton';
+      scanBtn.className = 'primary small bdinfo-scan';
+      scanBtn.textContent = 'Scansiona playlist selezionata';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.id = 'bdinfoCancelButton';
+      cancelBtn.className = 'secondary small bdinfo-cancel';
+      cancelBtn.textContent = 'Interrompi';
+      cancelBtn.classList.toggle('hidden', !state.bdInfoLoading);
+      cancelBtn.addEventListener('click', () => {
+        cancelBdInfo?.();
+      });
+      scanBtn.addEventListener('click', () => {
+        scanBdInfoPlaylist?.();
+      });
+
+      const hasPlaylists = Array.isArray(state.bdInfoPlaylists) && state.bdInfoPlaylists.length > 0;
+      scanBtn.disabled = !hasPlaylists || !state.bdInfoSelectedPlaylist || state.bdInfoLoading;
+      scanBtn.classList.toggle('hidden', !hasPlaylists);
+
+      ui.mediaReportActions.appendChild(scanBtn);
+      ui.mediaReportActions.appendChild(cancelBtn);
+
+      const stageRow = document.createElement('div');
+      stageRow.id = 'bdinfoProgressStage';
+      stageRow.className = 'progress-stage bdinfo-progress-stage';
+      const showStage = state.bdInfoLoading || Boolean(state.bdInfoStageText);
+      stageRow.classList.toggle('hidden', !showStage);
+      stageRow.classList.toggle('done', state.bdInfoStage === 'done');
+
+      const spinner = document.createElement('div');
+      spinner.className = 'spinner';
+      const check = document.createElement('div');
+      check.className = 'progress-check';
+      check.setAttribute('aria-hidden', 'true');
+      check.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"></path></svg>';
+
+      const stageText = document.createElement('div');
+      stageText.id = 'bdinfoProgressStageText';
+      stageText.className = 'progress-stage-text';
+      stageText.textContent = state.bdInfoStageText || (state.bdInfoLoading ? 'BDInfo in corso...' : '');
+
+      stageRow.appendChild(spinner);
+      stageRow.appendChild(check);
+      stageRow.appendChild(stageText);
+      ui.mediaReport.appendChild(stageRow);
+
+      const extractBdInfoSummary = (rawText) => {
+        const text = String(rawText || '').trim();
+        if (!text) {
+          return '';
+        }
+        const quickIndex = text.toLowerCase().indexOf('quick summary');
+        if (quickIndex === -1) {
+          return text;
+        }
+        const after = text.slice(quickIndex);
+        const lines = after.split(/\r?\n/);
+        let startIndex = -1;
+        for (let i = 0; i < lines.length; i += 1) {
+          if (lines[i].toLowerCase().includes('quick summary')) {
+            startIndex = i + 1;
+            break;
+          }
+        }
+        if (startIndex === -1) {
+          return text;
+        }
+        const out = [];
+        for (let i = startIndex; i < lines.length; i += 1) {
+          const line = lines[i];
+          const trimmed = line.trim();
+          if (/^\*{5,}/.test(trimmed) || /^files?:/i.test(trimmed) || /^chapters?:/i.test(trimmed)) {
+            break;
+          }
+          out.push(line);
+        }
+        const summary = out.join('\n').replace(/ +/g, ' ').trim();
+        return summary || text;
+      };
+
+      const info = document.createElement('pre');
+      info.className = 'plan-mediainfo bdinfo-report';
+      const rawReport = String(state.bdInfoRaw || '').trim();
+      const summary = extractBdInfoSummary(rawReport);
+      info.textContent = summary || buildBdInfoShort();
+      ui.mediaReport.appendChild(info);
+
+      if (hasPlaylists) {
+        const playlistWrap = document.createElement('div');
+        playlistWrap.className = 'bdinfo-playlist-table';
+
+        const headerRow = document.createElement('div');
+        headerRow.className = 'bdinfo-playlist-row header';
+        const headerPlaylist = document.createElement('div');
+        headerPlaylist.className = 'bdinfo-playlist-cell';
+        headerPlaylist.textContent = 'Playlist';
+        const headerDuration = document.createElement('div');
+        headerDuration.className = 'bdinfo-playlist-cell';
+        headerDuration.textContent = 'Durata';
+        const headerComment = document.createElement('div');
+        headerComment.className = 'bdinfo-playlist-cell';
+        headerComment.textContent = 'Commento';
+        headerRow.appendChild(headerPlaylist);
+        headerRow.appendChild(headerDuration);
+        headerRow.appendChild(headerComment);
+        playlistWrap.appendChild(headerRow);
+
+        const listBody = document.createElement('div');
+        listBody.className = 'bdinfo-playlist-body';
+        const sorted = getBdInfoCandidates();
+        const showAll = Boolean(state.bdInfoShowAllPlaylists);
+        const visible = showAll ? sorted : sorted.slice(0, 5);
+        const parsed = state.bdInfoParsed;
+        visible.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'bdinfo-playlist-row';
+          const isSelected = item.playlist === state.bdInfoSelectedPlaylist;
+          row.classList.toggle('selected', isSelected);
+          row.addEventListener('click', () => {
+            const nextPlaylist = item.playlist || '';
+            state.bdInfoSelectedPlaylist = nextPlaylist;
+            state.bdInfoShowAllPlaylists = showAll;
+            updateMediaReport();
+          });
+
+          const playlistCell = document.createElement('div');
+          playlistCell.className = 'bdinfo-playlist-cell';
+          playlistCell.textContent = item.playlist || '';
+
+          const durationCell = document.createElement('div');
+          durationCell.className = 'bdinfo-playlist-cell';
+          durationCell.textContent = item.duration || '';
+
+          const commentCell = document.createElement('div');
+          commentCell.className = 'bdinfo-playlist-cell';
+          const comment =
+            item.comment ||
+            item.label ||
+            (isSelected ? parsed?.playlistLabel : '') ||
+            '';
+          commentCell.textContent = comment || '—';
+
+          row.appendChild(playlistCell);
+          row.appendChild(durationCell);
+          row.appendChild(commentCell);
+          listBody.appendChild(row);
+        });
+        playlistWrap.appendChild(listBody);
+
+        if (sorted.length > 5) {
+          const toggle = document.createElement('button');
+          toggle.type = 'button';
+          toggle.className = 'bdinfo-playlist-more';
+          toggle.textContent = showAll
+            ? 'Mostra meno'
+            : `Mostra altre (${sorted.length - 5})`;
+          toggle.addEventListener('click', () => {
+            state.bdInfoShowAllPlaylists = !showAll;
+            updateMediaReport();
+          });
+          playlistWrap.appendChild(toggle);
+        }
+
+        ui.mediaReport.appendChild(playlistWrap);
+      }
+    } else {
+      const info = document.createElement('pre');
+      info.className = 'plan-mediainfo';
+      info.textContent = buildMediaInfoShort();
+      ui.mediaReport.appendChild(info);
+    }
+  }
+
   async function updateRenamePlan() {
     if (!state.targetPath) {
+      updateMediaReport();
       ui.renamePlanList.innerHTML = '';
       ui.warningList.innerHTML = '';
       updateRenameBadge(null);
@@ -74,6 +266,7 @@ export function createRenameFlow({
       ui.applyRenameBtn.disabled = false;
     }
     if (state.kind === 'tracker') {
+      updateMediaReport();
       // Tracker analysis is preview-only: disable rename actions and show suggested name.
       const form = getFormState();
       logDebug?.('form state', form);
@@ -409,10 +602,13 @@ export function createRenameFlow({
       }
     }
 
-    const filesLabel = document.createElement('div');
-    filesLabel.className = 'plan-label';
-    filesLabel.textContent = 'File';
-    ui.renamePlanList.appendChild(filesLabel);
+    // I file interni di un disco non si rinominano mai.
+    if (!discStructure) {
+      const filesLabel = document.createElement('div');
+      filesLabel.className = 'plan-label';
+      filesLabel.textContent = 'File';
+      ui.renamePlanList.appendChild(filesLabel);
+    }
 
     const itemsContainer = document.createElement('div');
     itemsContainer.className = 'plan-items';
@@ -454,7 +650,12 @@ export function createRenameFlow({
         item.appendChild(toLine);
         itemsContainer.appendChild(item);
       }
-    } else {
+    } else if (!folderOp && !ui.renameFileCheckbox.checked && !ui.renameFolderCheckbox.checked) {
+      const off = document.createElement('div');
+      off.className = 'plan-item empty';
+      off.textContent = 'Rinomina disattivata: spunta cosa vuoi rinominare.';
+      itemsContainer.appendChild(off);
+    } else if (!folderOp || !discStructure) {
       const empty = document.createElement('div');
       empty.className = `plan-item empty${hasWarnings ? '' : ' success'}`;
       empty.textContent = hasWarnings
@@ -463,216 +664,7 @@ export function createRenameFlow({
       itemsContainer.appendChild(empty);
     }
 
-    // La sezione BDInfo riguarda solo i Blu-ray (BDMV); i DVD (VIDEO_TS) usano MediaInfo.
-    if (isBdmvStructure()) {
-      const infoHeader = document.createElement('div');
-      infoHeader.className = 'plan-label-row';
-
-      const infoLabel = document.createElement('div');
-      infoLabel.className = 'plan-label';
-      infoLabel.textContent = 'BDInfo (sintetico)';
-
-      const actions = document.createElement('div');
-      actions.className = 'bdinfo-actions';
-
-      const scanBtn = document.createElement('button');
-      scanBtn.id = 'bdinfoScanButton';
-      scanBtn.className = 'primary small bdinfo-scan';
-      scanBtn.textContent = 'Scansiona playlist selezionata';
-
-      const cancelBtn = document.createElement('button');
-      cancelBtn.id = 'bdinfoCancelButton';
-      cancelBtn.className = 'secondary small bdinfo-cancel';
-      cancelBtn.textContent = 'Interrompi';
-      cancelBtn.classList.toggle('hidden', !state.bdInfoLoading);
-      cancelBtn.addEventListener('click', () => {
-        cancelBdInfo?.();
-      });
-      scanBtn.addEventListener('click', () => {
-        scanBdInfoPlaylist?.();
-      });
-
-      const hasPlaylists = Array.isArray(state.bdInfoPlaylists) && state.bdInfoPlaylists.length > 0;
-      scanBtn.disabled = !hasPlaylists || !state.bdInfoSelectedPlaylist || state.bdInfoLoading;
-      scanBtn.classList.toggle('hidden', !hasPlaylists);
-
-      actions.appendChild(scanBtn);
-      actions.appendChild(cancelBtn);
-      infoHeader.appendChild(infoLabel);
-      infoHeader.appendChild(actions);
-      ui.renamePlanList.appendChild(infoHeader);
-
-      const stageRow = document.createElement('div');
-      stageRow.id = 'bdinfoProgressStage';
-      stageRow.className = 'progress-stage bdinfo-progress-stage';
-      const showStage = state.bdInfoLoading || Boolean(state.bdInfoStageText);
-      stageRow.classList.toggle('hidden', !showStage);
-      stageRow.classList.toggle('done', state.bdInfoStage === 'done');
-
-      const spinner = document.createElement('div');
-      spinner.className = 'spinner';
-      const check = document.createElement('div');
-      check.className = 'progress-check';
-      check.setAttribute('aria-hidden', 'true');
-      check.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"></path></svg>';
-
-      const stageText = document.createElement('div');
-      stageText.id = 'bdinfoProgressStageText';
-      stageText.className = 'progress-stage-text';
-      stageText.textContent = state.bdInfoStageText || (state.bdInfoLoading ? 'BDInfo in corso...' : '');
-
-      stageRow.appendChild(spinner);
-      stageRow.appendChild(check);
-      stageRow.appendChild(stageText);
-      ui.renamePlanList.appendChild(stageRow);
-
-      const extractBdInfoSummary = (rawText) => {
-        const text = String(rawText || '').trim();
-        if (!text) {
-          return '';
-        }
-        const quickIndex = text.toLowerCase().indexOf('quick summary');
-        if (quickIndex === -1) {
-          return text;
-        }
-        const after = text.slice(quickIndex);
-        const lines = after.split(/\r?\n/);
-        let startIndex = -1;
-        for (let i = 0; i < lines.length; i += 1) {
-          if (lines[i].toLowerCase().includes('quick summary')) {
-            startIndex = i + 1;
-            break;
-          }
-        }
-        if (startIndex === -1) {
-          return text;
-        }
-        const out = [];
-        for (let i = startIndex; i < lines.length; i += 1) {
-          const line = lines[i];
-          const trimmed = line.trim();
-          if (/^\*{5,}/.test(trimmed) || /^files?:/i.test(trimmed) || /^chapters?:/i.test(trimmed)) {
-            break;
-          }
-          out.push(line);
-        }
-        const summary = out.join('\n').replace(/ +/g, ' ').trim();
-        return summary || text;
-      };
-
-      const info = document.createElement('pre');
-      info.className = 'plan-mediainfo bdinfo-report';
-      const rawReport = String(state.bdInfoRaw || '').trim();
-      const summary = extractBdInfoSummary(rawReport);
-      info.textContent = summary || buildBdInfoShort();
-      ui.renamePlanList.appendChild(info);
-
-      if (hasPlaylists) {
-        const playlistWrap = document.createElement('div');
-        playlistWrap.className = 'bdinfo-playlist-table';
-
-        const headerRow = document.createElement('div');
-        headerRow.className = 'bdinfo-playlist-row header';
-        const headerPlaylist = document.createElement('div');
-        headerPlaylist.className = 'bdinfo-playlist-cell';
-        headerPlaylist.textContent = 'Playlist';
-        const headerDuration = document.createElement('div');
-        headerDuration.className = 'bdinfo-playlist-cell';
-        headerDuration.textContent = 'Durata';
-        const headerComment = document.createElement('div');
-        headerComment.className = 'bdinfo-playlist-cell';
-        headerComment.textContent = 'Commento';
-        headerRow.appendChild(headerPlaylist);
-        headerRow.appendChild(headerDuration);
-        headerRow.appendChild(headerComment);
-        playlistWrap.appendChild(headerRow);
-
-        const listBody = document.createElement('div');
-        listBody.className = 'bdinfo-playlist-body';
-        const sorted = getBdInfoCandidates();
-        const showAll = Boolean(state.bdInfoShowAllPlaylists);
-        const visible = showAll ? sorted : sorted.slice(0, 5);
-        const parsed = state.bdInfoParsed;
-        visible.forEach((item) => {
-          const row = document.createElement('div');
-          row.className = 'bdinfo-playlist-row';
-          const isSelected = item.playlist === state.bdInfoSelectedPlaylist;
-          row.classList.toggle('selected', isSelected);
-          row.addEventListener('click', () => {
-            const nextPlaylist = item.playlist || '';
-            state.bdInfoSelectedPlaylist = nextPlaylist;
-            state.bdInfoShowAllPlaylists = showAll;
-            updateRenamePlan();
-          });
-
-          const playlistCell = document.createElement('div');
-          playlistCell.className = 'bdinfo-playlist-cell';
-          playlistCell.textContent = item.playlist || '';
-
-          const durationCell = document.createElement('div');
-          durationCell.className = 'bdinfo-playlist-cell';
-          durationCell.textContent = item.duration || '';
-
-          const commentCell = document.createElement('div');
-          commentCell.className = 'bdinfo-playlist-cell';
-          const comment =
-            item.comment ||
-            item.label ||
-            (isSelected ? parsed?.playlistLabel : '') ||
-            '';
-          commentCell.textContent = comment || '—';
-
-          row.appendChild(playlistCell);
-          row.appendChild(durationCell);
-          row.appendChild(commentCell);
-          listBody.appendChild(row);
-        });
-        playlistWrap.appendChild(listBody);
-
-        if (sorted.length > 5) {
-          const toggle = document.createElement('button');
-          toggle.type = 'button';
-          toggle.className = 'bdinfo-playlist-more';
-          toggle.textContent = showAll
-            ? 'Mostra meno'
-            : `Mostra altre (${sorted.length - 5})`;
-          toggle.addEventListener('click', () => {
-            state.bdInfoShowAllPlaylists = !showAll;
-            updateRenamePlan();
-          });
-          playlistWrap.appendChild(toggle);
-        }
-
-        ui.renamePlanList.appendChild(playlistWrap);
-      }
-    } else if (state.mainVideo && (state.kind === 'file' || discStructure)) {
-      const infoHeader = document.createElement('div');
-      infoHeader.className = 'plan-label-row';
-
-      const infoLabel = document.createElement('div');
-      infoLabel.className = 'plan-label';
-      infoLabel.textContent = 'MediaInfo (sintetico)';
-
-      const infoBtn = document.createElement('button');
-      infoBtn.className = 'status clickable';
-      infoBtn.textContent = 'Apri mediainfo completo';
-      infoBtn.addEventListener('click', async () => {
-        if (!state.mainVideo) {
-          showToast('MediaInfo non disponibile.', 'warning');
-          return;
-        }
-        await showMediaInfoReport();
-      });
-
-      infoHeader.appendChild(infoLabel);
-      infoHeader.appendChild(infoBtn);
-      ui.renamePlanList.appendChild(infoHeader);
-
-      const info = document.createElement('pre');
-      info.className = 'plan-mediainfo';
-      info.textContent = buildMediaInfoShort();
-      ui.renamePlanList.appendChild(info);
-    }
+    updateMediaReport();
 
     const allWarnings = [...warnings, ...planWarnings];
     if (allWarnings.length) {

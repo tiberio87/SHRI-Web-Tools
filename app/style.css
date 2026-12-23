@@ -1435,12 +1435,6 @@ body.light .badge.error {
   gap: 8px;
 }
 
-.bdinfo-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .bdinfo-playlist-table {
   margin-top: 6px;
   padding: 8px;

@@ -61,6 +61,32 @@ test('senza login si vede solo la pagina di accesso', async (t) => {
   assert.equal((await request('GET', '/healthz')).status, 200);
 });
 
+test('interfaccia: ogni versione ha indirizzi propri, la pagina non resta in cache', async (t) => {
+  const { request, login } = await start(t);
+  const loginPage = await request('GET', '/login');
+  const script = /src="(\/static\/[0-9a-f]{16}\/login\.js)"/.exec(await loginPage.text())[1];
+  assert.equal((await request('GET', script)).status, 200, 'la pagina di accesso funziona senza sessione');
+  const base = script.replace('login.js', '');
+  assert.equal((await request('GET', `${base}renderer.js`)).status, 302);
+  await login();
+  const page = await request('GET', '/');
+  assert.equal(page.headers.get('cache-control'), 'no-store');
+  const html = await page.text();
+  const local = [...html.matchAll(/<(?:link|script)[^>]+(?:href|src)="(?!https:)([^"]+)"/g)].map((match) => match[1]).filter((url) => url !== 'icon.png');
+  assert.equal(local.length, 3);
+  for (const url of [...local, `${base}renderer/rename.js`]) {
+    assert.ok(url.startsWith(base), url);
+    const response = await request('GET', url);
+    assert.equal(response.status, 200, url);
+    assert.match(response.headers.get('cache-control'), /immutable/);
+  }
+  assert.equal((await request('GET', '/renderer.js')).headers.get('cache-control'), 'no-cache');
+  // Durante un aggiornamento il server non deve dare file suoi per un'altra versione.
+  const other = await request('GET', '/static/0000000000000000/renderer.js');
+  assert.equal(other.status, 404);
+  assert.equal(other.headers.get('cache-control'), 'no-store');
+});
+
 test('login, cookie protetto e logout', async (t) => {
   const { request, login, getCookie, setCookie } = await start(t);
   assert.equal((await login('sbagliata')).status, 401);

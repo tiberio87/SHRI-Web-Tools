@@ -138,11 +138,30 @@
           </div>
         </section>
 
+        <section class="section hidden" id="mediaReportSection" data-in="upload">
+          <div class="section-header">
+            <h2 id="mediaReportTitle">MediaInfo</h2>
+            <div id="mediaReportActions" class="section-actions"></div>
+          </div>
+          <div id="mediaReport" class="media-report"></div>
+        </section>
+
         <section class="section plan-section" data-in="upload analisi">
-          <h2 data-in="upload">Piano di rinomina</h2>
-          <h2 data-in="analisi">Risultato</h2>
+          <div class="section-header">
+            <h2 data-in="upload">Rinomina</h2>
+            <h2 data-in="analisi">Risultato</h2>
+            <div class="section-actions" data-in="upload">
+              <div id="renameBadge" class="status status-slot hidden"></div>
+            </div>
+          </div>
           <div id="renamePlanList" class="plan-list"></div>
           <div id="warningList" class="warning-list"></div>
+          <div class="rename-actions" data-in="upload">
+            <label class="checkbox"><input id="renameFolderCheckbox" type="checkbox" checked />Rinomina cartella</label>
+            <label class="checkbox"><input id="renameFileCheckbox" type="checkbox" checked />Rinomina file</label>
+            <button id="applyRenameBtn" class="primary" type="button">Applica rinomina</button>
+          </div>
+          <div id="renameHint" class="hint" data-in="upload"></div>
         </section>
 
         <section class="section" data-in="upload analisi">
@@ -165,6 +184,91 @@
             <span class="scene-badge">SCENE</span>
             <span id="sceneNameText" class="scene-name"></span>
             <button id="openSceneNfoBtn" class="secondary small hidden" type="button">Apri NFO</button>
+          </div>
+        </section>
+
+        <section class="section" data-in="upload analisi">
+          <div class="section-header">
+            <h2>Metadata</h2>
+            <div class="section-actions">
+              <label class="checkbox inline">
+                <input id="autoDetectToggle" type="checkbox" checked />Auto-detect
+              </label>
+              <button id="autoDetectBtn" class="secondary">Rileva</button>
+            </div>
+          </div>
+          <div class="row metadata-row">
+            <div class="field">
+              <label for="imdbInput">IMDb ID (fallback)</label>
+              <input id="imdbInput" type="text" placeholder="tt1234567" />
+            </div>
+            <div class="field">
+              <label for="tvdbInput">TVDB ID (fallback)</label>
+              <input id="tvdbInput" type="text" placeholder="12345" />
+            </div>
+            <div class="field">
+              <label for="malInput">MAL ID (fallback)</label>
+              <input id="malInput" type="text" placeholder="12345" />
+            </div>
+            <div class="field manual-field">
+              <label for="typeSelect">Tipo</label>
+              <div class="inline-field-row">
+                <select id="typeSelect">
+                  <option value="movie">Film</option>
+                  <option value="tv-season">Serie TV (Stagione)</option>
+                  <option value="tv-episode">Serie TV (Episodio)</option>
+                  <option value="anime-season">Anime (Stagione)</option>
+                  <option value="anime-episode">Anime (Episodio)</option>
+                </select>
+                <div id="multiEpisodeToggleWrap" class="inline-toggle hidden">
+                  <label class="checkbox inline compact">
+                    <input id="multiEpisodeToggle" type="checkbox" />
+                    <span>Multi-episode files</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="titleInput">Titolo</label>
+              <input id="titleInput" type="text" placeholder="Titolo ufficiale" />
+            </div>
+            <div class="field">
+              <label for="yearInput">Anno</label>
+              <input id="yearInput" type="text" placeholder="2024" />
+            </div>
+            <div class="field checkbox-field">
+              <label>&nbsp;</label>
+              <label class="checkbox">
+                <input id="includeYear" type="checkbox" checked />
+                Includi anno
+              </label>
+            </div>
+          </div>
+          <div id="seasonEpisodeGroup" class="row">
+            <div class="field">
+              <label for="seasonInput">Stagione</label>
+              <input id="seasonInput" type="number" min="1" placeholder="1" />
+            </div>
+            <div class="field">
+              <label for="episodeInput">Episodio</label>
+              <input id="episodeInput" type="number" min="1" placeholder="1" />
+            </div>
+          </div>
+          <div id="episodeTitleGroup" class="row">
+            <div class="field">
+              <label for="episodeTitleInput">Titolo episodio</label>
+              <input id="episodeTitleInput" type="text" placeholder="Titolo episodio" />
+            </div>
+            <div class="field manual-field">
+              <label for="partInput">Parte</label>
+              <input id="partInput" type="text" placeholder="Part 1" />
+            </div>
+          </div>
+          <div class="fetch-line">
+            <div id="fetchBadge" class="badge hidden"></div>
+            <div id="fetchStatus" class="hint"></div>
           </div>
         </section>
 
@@ -341,108 +445,6 @@
             </div>
           </div>
           <div id="audioLangHint" class="hint">Lingue audio rilevate: -</div>
-        </section>
-
-        <section class="section" data-in="upload analisi">
-          <div class="section-header">
-            <h2>Metadata</h2>
-            <div class="section-actions">
-              <label class="checkbox inline">
-                <input id="autoDetectToggle" type="checkbox" checked />Auto-detect
-              </label>
-              <button id="autoDetectBtn" class="secondary">Rileva</button>
-            </div>
-          </div>
-          <div class="row metadata-row">
-            <div class="field">
-              <label for="imdbInput">IMDb ID (fallback)</label>
-              <input id="imdbInput" type="text" placeholder="tt1234567" />
-            </div>
-            <div class="field">
-              <label for="tvdbInput">TVDB ID (fallback)</label>
-              <input id="tvdbInput" type="text" placeholder="12345" />
-            </div>
-            <div class="field">
-              <label for="malInput">MAL ID (fallback)</label>
-              <input id="malInput" type="text" placeholder="12345" />
-            </div>
-            <div class="field manual-field">
-              <label for="typeSelect">Tipo</label>
-              <div class="inline-field-row">
-                <select id="typeSelect">
-                  <option value="movie">Film</option>
-                  <option value="tv-season">Serie TV (Stagione)</option>
-                  <option value="tv-episode">Serie TV (Episodio)</option>
-                  <option value="anime-season">Anime (Stagione)</option>
-                  <option value="anime-episode">Anime (Episodio)</option>
-                </select>
-                <div id="multiEpisodeToggleWrap" class="inline-toggle hidden">
-                  <label class="checkbox inline compact">
-                    <input id="multiEpisodeToggle" type="checkbox" />
-                    <span>Multi-episode files</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="row">
-            <div class="field">
-              <label for="titleInput">Titolo</label>
-              <input id="titleInput" type="text" placeholder="Titolo ufficiale" />
-            </div>
-            <div class="field">
-              <label for="yearInput">Anno</label>
-              <input id="yearInput" type="text" placeholder="2024" />
-            </div>
-            <div class="field checkbox-field">
-              <label>&nbsp;</label>
-              <label class="checkbox">
-                <input id="includeYear" type="checkbox" checked />
-                Includi anno
-              </label>
-            </div>
-          </div>
-          <div id="seasonEpisodeGroup" class="row">
-            <div class="field">
-              <label for="seasonInput">Stagione</label>
-              <input id="seasonInput" type="number" min="1" placeholder="1" />
-            </div>
-            <div class="field">
-              <label for="episodeInput">Episodio</label>
-              <input id="episodeInput" type="number" min="1" placeholder="1" />
-            </div>
-          </div>
-          <div id="episodeTitleGroup" class="row">
-            <div class="field">
-              <label for="episodeTitleInput">Titolo episodio</label>
-              <input id="episodeTitleInput" type="text" placeholder="Titolo episodio" />
-            </div>
-            <div class="field manual-field">
-              <label for="partInput">Parte</label>
-              <input id="partInput" type="text" placeholder="Part 1" />
-            </div>
-          </div>
-          <div class="fetch-line">
-            <div id="fetchBadge" class="badge hidden"></div>
-            <div id="fetchStatus" class="hint"></div>
-          </div>
-        </section>
-
-        <section class="section" data-in="upload">
-          <div class="section-header">
-            <h2>Rinomina</h2>
-            <div class="section-actions">
-              <div id="renameBadge" class="status status-slot hidden"></div>
-            </div>
-          </div>
-          <div class="row">
-            <label class="checkbox"><input id="renameFileCheckbox" type="checkbox" checked />Rinomina file</label>
-            <label class="checkbox"><input id="renameFolderCheckbox" type="checkbox" checked />Rinomina cartella</label>
-          </div>
-          <div class="action-row">
-            <button id="applyRenameBtn" class="primary">Applica rinomina</button>
-          </div>
-          <div id="renameHint" class="hint"></div>
         </section>
 
         <section class="section" id="mkvTagsSection" data-in="mkv">

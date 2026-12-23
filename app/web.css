@@ -320,6 +320,30 @@ body:not(.light) .theme-switch .icon-moon {
   }
 }
 
+/* ===== Schede di Upload ===== */
+.media-report {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.workspace-body > .is-last {
+  order: 1;
+}
+
+.rename-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.rename-actions button {
+  margin-left: auto;
+}
+
 /* Nell'analisi il risultato viene prima dei dettagli. */
 .app[data-view="analisi"] .workspace-body > [data-in~="upload"] {
   order: 2;
