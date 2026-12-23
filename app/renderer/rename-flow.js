@@ -526,15 +526,7 @@ export function createRenameFlow({
         infoLabel.className = 'plan-label';
         infoLabel.textContent = 'MediaInfo (sintetico)';
 
-        const infoBtn = document.createElement('button');
-        infoBtn.className = 'status clickable';
-        infoBtn.textContent = 'Apri mediainfo completo';
-        infoBtn.addEventListener('click', async () => {
-          await showMediaInfoReport();
-        });
-
         infoHeader.appendChild(infoLabel);
-        infoHeader.appendChild(infoBtn);
         ui.renamePlanList.appendChild(infoHeader);
 
         const info = document.createElement('pre');
