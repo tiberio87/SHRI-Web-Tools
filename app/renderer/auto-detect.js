@@ -196,15 +196,7 @@ export function createAutoDetectFlow({
     let guess = { title: '', year: '', season: '', episode: '', typeHint: '' };
 
     if (state.kind === 'dir') {
-      const folderName = getPathBaseName(state.targetPath);
-      const folderGuess = metadataTools.guessMetadataFromName(folderName);
-      const firstFileGuess = state.videoFiles.length ? metadataTools.guessMetadataFromName(state.videoFiles[0]) : {};
-      const discStructure = isDiscStructure();
-
-      guess.title = folderGuess.title || firstFileGuess.title || '';
-      guess.year = folderGuess.year || firstFileGuess.year || '';
-      guess.season = folderGuess.season || firstFileGuess.season || '';
-      guess.typeHint = discStructure && !guess.season ? 'movie' : 'tv-season';
+      guess = metadataTools.guessFolder(state.targetPath, state.videoFiles, isDiscStructure());
 
       setIfAuto(ui.typeSelect, guess.typeHint);
       setIfAuto(ui.titleInput, guess.title);

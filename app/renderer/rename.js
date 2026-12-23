@@ -334,8 +334,10 @@ export function createRenameTools(deps) {
     const audioOverride = getAudioOverrides();
     const isDir = state.kind === 'dir';
     const isSeason = isDir || form.type.includes('season');
-    const seasonType = form.type.includes('anime') ? 'anime-season' : 'tv-season';
-    const episodeType = form.type.includes('anime') ? 'anime-episode' : 'tv-episode';
+    // Cartella con un film solo: il file prende il nome del film, non di un episodio.
+    const isMovieDir = isDir && form.type === 'movie' && state.videoFiles.length === 1;
+    const seasonType = form.type === 'movie' ? 'movie' : form.type.includes('anime') ? 'anime-season' : 'tv-season';
+    const episodeType = isMovieDir ? 'movie' : form.type.includes('anime') ? 'anime-episode' : 'tv-episode';
     const useLangFolders = form.languageTagInFolders !== false;
     const useLangFiles = form.languageTagInFiles !== false;
     const omitNoGroupInPaths = Boolean(ui.renameOmitNoGroupToggle?.checked);
@@ -410,7 +412,7 @@ export function createRenameTools(deps) {
             tag: resolvedTag,
             ...audioOverride
           });
-          if (!episode || !season) {
+          if (!isMovieDir && (!episode || !season)) {
             warnings.push(`Stagione/episodio mancante per ${getPathBaseName(filePath)}`);
           }
           fileRenames.push({ path: filePath, baseName });

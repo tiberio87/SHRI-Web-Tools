@@ -430,7 +430,7 @@ function mapTypeLabel(value) {
 
 
 function renderFetchStatus(payload, data) {
-  const targetLabel = state.kind === 'dir' ? 'Serie TV' : 'File';
+  const targetLabel = state.kind === 'dir' ? mapTypeLabel(ui.typeSelect.value) : 'File';
   const parts = [];
   const title = data.title || payload.title;
   const year = data.year || payload.year;
@@ -2174,7 +2174,7 @@ async function loadPath(targetPath) {
   }
 
   if (scan.kind === 'dir') {
-    ui.typeSelect.value = ui.typeSelect.value.includes('anime') ? 'anime-season' : 'tv-season';
+    ui.typeSelect.value = metadataTools.guessFolder(targetPath, state.videoFiles, isDiscStructure()).typeHint;
   }
 
   metadataTools.fillFromMediaInfo();
@@ -2791,6 +2791,18 @@ setupDropdown(ui.resolutionDropdown, ui.resolutionSelectBtn, ui.resolutionInput,
 setupDropdown(ui.videoCodecDropdown, ui.videoCodecSelectBtn, ui.videoCodecInput, ui.videoCodecDropdownMenu);
 setupDropdown(ui.audioCodecDropdown, ui.audioCodecSelectBtn, ui.audioCodecInput, ui.audioCodecDropdownMenu);
 setupDropdown(ui.audioChannelsDropdown, ui.audioChannelsSelectBtn, ui.audioChannelsInput, ui.audioChannelsDropdownMenu);
+ui.optionGroupTag.addEventListener('change', () => {
+  // Il trattino lo aggiunge già il nome. Campo vuoto: torna il tag rilevato.
+  const tag = ui.optionGroupTag.value.trim().replace(/^[-\s]+/, '').replace(/\s+/g, '');
+  setDropdownValue(ui.tagInput, ui.tagInputBtn, tag, tag || 'Seleziona tag gruppo');
+  if (!tag) {
+    ui.tagInput.dataset.manual = 'false';
+  }
+  updateTagOptions(loadSettings());
+});
+ui.tagInput.addEventListener('input', () => {
+  ui.optionGroupTag.value = ui.tagInput.value;
+});
 setupDropdown(ui.tagDropdown, ui.tagInputBtn, ui.tagInput, ui.tagDropdownMenu);
 updateVideoCodecMenu();
 

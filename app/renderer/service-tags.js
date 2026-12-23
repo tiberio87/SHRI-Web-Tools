@@ -123,6 +123,15 @@ export function createServiceTagTools({ ui, state, logDebug, metadataTools }) {
   }
 
   function updateTagOptions(settings) {
+    updateTagDropdown(settings);
+    ui.optionGroupTag.value = ui.tagInput.value;
+    ui.optionGroupTagList.replaceChildren(
+      ...[...new Set(parseSimpleList(settings?.tagList || ''))].map((tag) => Object.assign(document.createElement('option'), { value: tag })
+      )
+    );
+  }
+
+  function updateTagDropdown(settings) {
     if (!ui.tagDropdownMenu || !ui.tagInputBtn || !ui.tagInput) {
       return;
     }
@@ -165,12 +174,12 @@ export function createServiceTagTools({ ui, state, logDebug, metadataTools }) {
       return;
     }
 
-    if (!autoDetect && !currentInList) {
+    if (!autoDetect && !currentInList && !manual) {
       ui.tagInput.value = '';
       ui.tagInput.dataset.manual = 'false';
     }
 
-    if (currentInList) {
+    if (currentInList || (manual && current)) {
       ui.tagInputBtn.textContent = current;
       return;
     }

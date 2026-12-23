@@ -140,3 +140,25 @@ test('mapping per il client torrent: cartelle intere, la più specifica, anche v
   assert.equal(applyPathMappings('/serie/A/S01', mappings), 'D:\\Serie\\A\\S01');
   assert.equal(applyPathMappings('/a/b', [{ local: '/', remote: '/x' }]), '/x/a/b');
 });
+
+test('nomi: la congiunzione "e" fra due numeri non è un episodio', () => {
+  const name = '2.cuori.e.2.capanne.2026.1080p.Blu-ray.AVC.DTS-HD.MA.5.1';
+  const guess = metadata.guessMetadataFromName(name);
+  assert.deepEqual([guess.title, guess.year, guess.season, guess.episode], ['2 cuori e 2 capanne', '2026', '', '']);
+  assert.equal(metadata.guessMetadataFromName('Animali.fantastici.Beasts.2.e.3.2020.1080p.AVC').season, '');
+  const episodes = { 'Serie.S01E02.1080p': ['01', '02'], 'Serie_S01_E02': ['01', '02'], '[Sub] Anime - 05 [BD]': ['01', '05'], '[Sub] Anime E05 [BD]': ['01', '05'], '[Sub] Anime EP 05 [BD]': ['01', '05'] };
+  for (const [input, expected] of Object.entries(episodes)) {
+    const { season, episode } = metadata.guessMetadataFromName(input);
+    assert.deepEqual([season, episode], expected, input);
+  }
+});
+
+test('cartelle: film o stagione', () => {
+  const type = (folder, files, disc = false) => metadata.guessFolder(`/m/${folder}`, files, disc).typeHint;
+  assert.equal(type('2.cuori.e.2.capanne.2026.1080p.Blu-ray.AVC', ['/m/x/BDMV/STREAM/00001.m2ts', '/m/x/BDMV/STREAM/00002.m2ts'], true), 'movie');
+  assert.equal(type('Kill Bill - 2 2004 1080p Blu-ray AVC', ['/m/x/BDMV/STREAM/00001.m2ts'], true), 'movie');
+  assert.equal(type('Serie.S02.1080p.Blu-ray.AVC', ['/m/x/BDMV/STREAM/00001.m2ts'], true), 'tv-season');
+  assert.equal(type('Film.2020.1080p', ['/m/Film.2020.1080p/Film.2020.mkv']), 'movie');
+  assert.equal(type('Serie', ['/m/Serie/Serie.S01E01.mkv']), 'tv-season');
+  assert.equal(type('Serie', ['/m/Serie/1.mkv', '/m/Serie/2.mkv']), 'tv-season');
+});

@@ -138,6 +138,13 @@
           </div>
         </section>
 
+        <section class="section plan-section" data-in="upload analisi">
+          <h2 data-in="upload">Piano di rinomina</h2>
+          <h2 data-in="analisi">Risultato</h2>
+          <div id="renamePlanList" class="plan-list"></div>
+          <div id="warningList" class="warning-list"></div>
+        </section>
+
         <section class="section" data-in="upload analisi">
           <div class="section-header">
             <h2>Titolo Upload</h2>
@@ -227,7 +234,7 @@
                 <input id="repackSelect" type="hidden" value="" />
               </div>
             </div>
-            <div class="field manual-field">
+            <div class="field manual-field" data-in="analisi">
               <label for="tagInput">Tag gruppo</label>
               <div class="dropdown down" id="tagDropdown">
                 <button id="tagInputBtn" class="dropdown-trigger" type="button">Seleziona tag gruppo</button>
@@ -437,15 +444,6 @@
           </div>
           <div id="renameHint" class="hint"></div>
         </section>
-
-        <section class="section plan-section" data-in="upload analisi">
-          <h2 data-in="upload">Piano di rinomina</h2>
-          <h2 data-in="analisi">Risultato</h2>
-          <div id="renamePlanList" class="plan-list"></div>
-          <div id="warningList" class="warning-list"></div>
-        </section>
-
-
 
         <section class="section" id="mkvTagsSection" data-in="mkv">
           <div class="section-header">
@@ -1076,6 +1074,11 @@
     <aside class="options-panel" id="uploadOptionsPanel" data-in="upload" aria-label="Opzioni upload">
       <h2>Opzioni upload</h2>
       <div class="options-list">
+        <label class="option-text" for="optionGroupTag">
+          <span><strong>Tag gruppo</strong><small>Va in fondo al nome. Vuoto: quello rilevato dal file.</small></span>
+          <input id="optionGroupTag" type="text" list="optionGroupTagList" placeholder="es. GRUPPO" maxlength="40" autocomplete="off" spellcheck="false" />
+          <datalist id="optionGroupTagList"></datalist>
+        </label>
         <label class="option-toggle">
           <input id="optionAnonymous" type="checkbox" />
           <span><strong>Anonimo</strong><small>Il tuo nome non compare nella pagina del torrent.</small></span>

@@ -224,6 +224,7 @@ body:not(.light) .theme-switch .icon-moon {
 }
 
 .option-toggle,
+.option-text,
 .option-select {
   display: flex;
   align-items: center;
@@ -258,6 +259,11 @@ body:not(.light) .theme-switch .icon-moon {
 .option-select span {
   flex: 1;
   min-width: 0;
+}
+
+.option-text {
+  flex-direction: column;
+  align-items: stretch;
 }
 
 .option-select select {

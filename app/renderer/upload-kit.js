@@ -354,7 +354,7 @@ export function createUploadKit(deps) {
     const form = { ...baseForm, title, tag };
     const isDir = state.kind === 'dir';
     const seasonType = baseForm.type.includes('anime') ? 'anime-season' : 'tv-season';
-    const type = isDir ? seasonType : baseForm.type;
+    const type = isDir && baseForm.type !== 'movie' ? seasonType : baseForm.type;
     const dropEpisodeTitle = type === 'tv-episode' || type === 'anime-episode';
     const audioOverrides = typeof getAudioOverrides === 'function' ? getAudioOverrides() : {};
     const baseName = computeBaseName(form, {

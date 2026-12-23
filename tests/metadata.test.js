@@ -32,6 +32,21 @@ test('metadata: gli id accettano solo cifre e un errore non rivela la chiave', a
   await assert.rejects(fetchMetadata({ title: { a: 1 } }), { status: 400 });
 });
 
+test('metadata: se con l\'anno del nome non c\'è nulla prova quello vicino', async (t) => {
+  let found = { id: 7, title: '2 cuori e 2 capanne', release_date: '2025-10-22' };
+  const calls = fakeNet(t, {
+    '&year=2026': () => ({ results: [] }),
+    '/3/search/movie': () => ({ results: [{ id: 6, title: 'Altro', release_date: '1990-01-01' }, found] }),
+    '/3/movie/7': () => found
+  });
+  const { fetchMetadata } = createMetadata(secrets({ tmdbKey: 'k' }));
+  const query = { title: '2 cuori e 2 capanne', year: '2026', typeHint: 'movie' };
+  assert.equal((await fetchMetadata(query)).tmdbId, '7');
+  assert.ok(calls.some((call) => call.url.includes('query=2+cuori+e+2+capanne')));
+  found = { ...found, release_date: '2019-01-01' };
+  assert.equal((await fetchMetadata(query)).tmdbId, '', 'un film di un altro anno non va bene');
+});
+
 test('verifica chiavi: il segnaposto usa quella salvata, senza rivelarla', async (t) => {
   const calls = fakeNet(t, {
     'configuration?api_key=salvata': () => ({ images: {} }),

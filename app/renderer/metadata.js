@@ -404,12 +404,12 @@ export function createMetadataTools(deps) {
       return { season: '', episode: '', episodeEnd: '', index: -1 };
     }
     const dashed =
-      text.match(/S[.\s_-]*(\d{1,2})[.\s_-]*E[.\s_-]*(\d{1,3})\s*[-–—]\s*E?(\d{1,3})/i) ||
+      text.match(/(?<![a-z])S[.\s_-]*(\d{1,2})[.\s_-]*E[.\s_-]*(\d{1,3})\s*[-–—]\s*E?(\d{1,3})/i) ||
       text.match(/(\d{1,2})\s*[xX]\s*(\d{1,3})\s*[-–—]\s*(?:\1\s*[xX]\s*)?(\d{1,3})/i);
     if (dashed) {
       return { season: dashed[1], episode: dashed[2], episodeEnd: dashed[3], index: dashed.index };
     }
-    const chained = text.match(/S[.\s_-]*(\d{1,2})[.\s_-]*E[.\s_-]*(\d{1,3})[.\s_-]*E[.\s_-]*(\d{1,3})/i);
+    const chained = text.match(/(?<![a-z])S[.\s_-]*(\d{1,2})[.\s_-]*E[.\s_-]*(\d{1,3})[.\s_-]*E[.\s_-]*(\d{1,3})/i);
     if (chained) {
       return { season: chained[1], episode: chained[2], episodeEnd: chained[3], index: chained.index };
     }
@@ -418,7 +418,7 @@ export function createMetadataTools(deps) {
 
   function parseSeasonEpisode(text) {
     const match =
-      text.match(/S[.\s_-]*(\d{1,2})[.\s_-]*E[.\s_-]*(\d{1,2})/i) ||
+      text.match(/(?<![a-z])S[.\s_-]*(\d{1,2})[.\s_-]*E[.\s_-]*(\d{1,2})/i) ||
       text.match(/(\d{1,2})\s*[xX]\s*(\d{1,2})/i);
     if (match) {
       return { season: match[1], episode: match[2], index: match.index };
@@ -443,8 +443,9 @@ export function createMetadataTools(deps) {
       return { episode: '', index: -1 };
     }
     const cleaned = String(text);
+    // Una "e" staccata dal numero è una congiunzione ("2 cuori e 2 capanne"), non un episodio.
     const episodeMatch =
-      cleaned.match(/\b(?:EP|E|Episode)\s*[-_.]?\s*(\d{1,3})(?:v\d+)?\b/i) ||
+      cleaned.match(/\b(?:(?:EP|Episode)\s*[-_.]?\s*|E)(\d{1,3})(?:v\d+)?\b/i) ||
       cleaned.match(/\s[-–—]\s*(\d{1,3})(?:v\d+)?\b/);
     if (episodeMatch) {
       return { episode: episodeMatch[1], index: episodeMatch.index };
@@ -512,7 +513,7 @@ export function createMetadataTools(deps) {
       return '';
     }
     const match =
-      cleaned.match(/S[.\s_-]*\d{1,2}[.\s_-]*E[.\s_-]*\d{1,2}/i) ||
+      cleaned.match(/(?<![a-z])S[.\s_-]*\d{1,2}[.\s_-]*E[.\s_-]*\d{1,2}/i) ||
       cleaned.match(/\d{1,2}\s*[xX]\s*\d{1,2}/i);
     if (!match) {
       return '';
@@ -541,7 +542,7 @@ export function createMetadataTools(deps) {
     return kept.join(' ').trim();
   }
 
-  function guessTitleFromName(rawName) {
+  function guessTitleFromName(rawName, { bareEpisodes = true } = {}) {
     let cleaned = stripExtension(rawName);
     cleaned = cleaned.replace(/\[[^\]]+\]|\([^\)]+\)|\{[^}]+\}/g, (match) => {
       const year = match.match(/\b(19|20)\d{2}\b/);
@@ -554,7 +555,7 @@ export function createMetadataTools(deps) {
     const seasonEpisode = seasonEpisodeRange.episode
       ? { season: seasonEpisodeRange.season, episode: seasonEpisodeRange.episode, index: seasonEpisodeRange.index }
       : parseSeasonEpisode(cleaned);
-    const bareEpisode = parseBareEpisode(cleaned);
+    const bareEpisode = bareEpisodes ? parseBareEpisode(cleaned) : { episode: '', index: -1 };
     let cutIndex = cleaned.length;
     const hasFansubMarkers =
       /^\s*\[[^\]]+\]/.test(rawName) ||
@@ -634,17 +635,18 @@ export function createMetadataTools(deps) {
     return tokens.slice(0, end).join(' ').trim();
   }
 
-  function guessMetadataFromName(filePath) {
+  // bareEpisodes: accetta anche gli episodi senza stagione ("Anime - 05").
+  function guessMetadataFromName(filePath, { bareEpisodes = true } = {}) {
     const base = getPathBaseName(filePath);
     const cleaned = stripExtension(base);
     const seasonEpisodeRange = parseSeasonEpisodeRange(cleaned);
     const seasonEpisode = seasonEpisodeRange.episode
       ? { season: seasonEpisodeRange.season, episode: seasonEpisodeRange.episode, index: seasonEpisodeRange.index }
       : parseSeasonEpisode(cleaned);
-    const bareEpisode = seasonEpisode.episode ? { episode: '', index: -1 } : parseBareEpisode(cleaned);
+    const bareEpisode = seasonEpisode.episode || !bareEpisodes ? { episode: '', index: -1 } : parseBareEpisode(cleaned);
     const seasonOnly = seasonEpisode.episode ? { season: '', index: -1 } : parseSeasonOnly(cleaned);
     const year = extractYear(cleaned);
-    let title = guessTitleFromName(cleaned);
+    let title = guessTitleFromName(cleaned, { bareEpisodes });
     let episodeTitle = parseEpisodeTitleFromName(cleaned);
     const hasFansubMarkers =
       /^\s*\[[^\]]+\]/.test(base) ||
@@ -728,6 +730,21 @@ export function createMetadataTools(deps) {
       episode: seasonEpisode.episode || (useBareEpisode ? bareEpisode.episode : ''),
       episodeEnd: seasonEpisodeRange.episodeEnd || '',
       episodeTitle
+    };
+  }
+
+  // Una cartella è una stagione solo se il nome o i file lo dicono, o se contiene
+  // più video: un disco o un solo file senza stagione sono un film.
+  function guessFolder(folderPath, videoFiles, isDisc) {
+    const folder = guessMetadataFromName(getPathBaseName(folderPath), { bareEpisodes: !isDisc });
+    const file = !isDisc && videoFiles.length ? guessMetadataFromName(videoFiles[0]) : {};
+    const season = folder.season || file.season || '';
+    return {
+      title: folder.title || file.title || '',
+      year: folder.year || file.year || '',
+      season,
+      episode: '',
+      typeHint: !season && (isDisc || videoFiles.length === 1) ? 'movie' : 'tv-season'
     };
   }
 
@@ -1511,6 +1528,7 @@ export function createMetadataTools(deps) {
     fillFromMediaInfo,
     getHdrTokens,
     getResolution,
+    guessFolder,
     guessMetadataFromName,
     parseSeasonEpisodeRange,
     episodeKey

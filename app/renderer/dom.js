@@ -103,6 +103,8 @@ export const ui = {
   regionWrapper: document.getElementById('regionWrapper'),
   serviceGroup: document.getElementById('serviceGroup'),
   sourceGroup: document.getElementById('sourceGroup'),
+  optionGroupTag: document.getElementById('optionGroupTag'),
+  optionGroupTagList: document.getElementById('optionGroupTagList'),
   tagInput: document.getElementById('tagInput'),
   tagInputBtn: document.getElementById('tagInputBtn'),
   tagDropdown: document.getElementById('tagDropdown'),

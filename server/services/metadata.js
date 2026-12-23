@@ -57,6 +57,23 @@ async function fetchTmdbSearch(query, type, apiKey, language, year) {
   return fetchJson(url);
 }
 
+// L'anno nel nome può non essere quello di TMDB: un film presentato a fine anno
+// esce spesso l'anno dopo, e per le serie può essere quello della stagione.
+async function searchTmdbByTitle(query, type, apiKey, language, year) {
+  const search = async (searchYear) => {
+    const data = await fetchTmdbSearch(query, type, apiKey, language, searchYear);
+    return Array.isArray(data?.results) ? data.results : [];
+  };
+  const results = await search(year);
+  if (results.length || !year) {
+    return results;
+  }
+  return (await search('')).filter((item) => {
+    const diff = Number(year) - Number(extractYear(item?.first_air_date || item?.release_date) || NaN);
+    return type === 'tv' ? diff >= 0 : Math.abs(diff) <= 1;
+  });
+}
+
 async function fetchTmdbDetails(type, id, apiKey, language) {
   const params = new URLSearchParams({ api_key: apiKey });
   if (language) {
@@ -769,8 +786,7 @@ function createMetadata({ getSecret }) {
           // L'utente ha già selezionato un risultato dalla disambiguazione
           first = { id: forceTmdbId };
         } else {
-          const search = await fetchTmdbSearch(titleGuess, type, tmdbKey, preferredLanguage, yearGuess);
-          const results = Array.isArray(search?.results) ? search.results : [];
+          const results = await searchTmdbByTitle(titleGuess, type, tmdbKey, preferredLanguage, yearGuess);
           first = results[0];
           if (yearGuess && results.length) {
             const targetYear = String(yearGuess);
