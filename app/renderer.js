@@ -78,6 +78,7 @@ const { showToast, copyToClipboard, openConfirmModal, openChoiceModal, bindConfi
 
 // ===== UI helper functions =====
 function setMediaInfoBadgeVisible(isVisible) {
+  ui.mediaInfoBadge.textContent = isBdmvStructure() ? 'Apri BDInfo' : 'Apri MediaInfo';
   ui.mediaInfoBadge.classList.toggle('hidden', !isVisible);
   ui.mediaInfoBadge.classList.toggle('clickable', isVisible);
 }
@@ -648,6 +649,16 @@ async function confirmWizardAdvance(targetStep) {
   return openConfirmModal('Sono stati trovati possibili duplicati. Vuoi continuare?');
 }
 
+// Se manca la scansione BDInfo lo dice e porta al pulsante per avviarla.
+function showBdInfoBlocker() {
+  const blocker = getBdInfoBlocker();
+  if (blocker) {
+    showToast(blocker, 'warning');
+    ui.renamePlanList.querySelector('.bdinfo-actions')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  return Boolean(blocker);
+}
+
 function openUploadWizard(step = 0) {
   if (!ui.uploadWizardModal) {
     return;
@@ -656,10 +667,7 @@ function openUploadWizard(step = 0) {
     showToast('Carica un file o una cartella per avviare il wizard.', 'warning');
     return;
   }
-  const bdInfoBlocker = getBdInfoBlocker();
-  if (bdInfoBlocker) {
-    showToast(bdInfoBlocker, 'warning');
-    ui.renamePlanList?.querySelector('.bdinfo-actions')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (showBdInfoBlocker()) {
     return;
   }
   const form = getFormState();
@@ -1719,6 +1727,7 @@ const renameFlow = createRenameFlow({
   isBdmvStructure,
   showToast,
   openMediaInfoModal,
+  showBdInfoBlocker,
   cancelBdInfo,
   scanBdInfoPlaylist: () => scanSelectedBdInfoPlaylist(),
   updateVisibility,
@@ -2141,7 +2150,7 @@ async function loadPath(targetPath) {
   updateTagOptions(settings);
 
   if (scan.mediaInfo?.error) {
-    setMediaInfoBadgeVisible(false);
+    setMediaInfoBadgeVisible(isBdmvStructure());
     setScanHint('Errore MediaInfo:', scan.mediaInfo.error);
   } else {
     setMediaInfoBadgeVisible(Boolean(scan.mainVideo));

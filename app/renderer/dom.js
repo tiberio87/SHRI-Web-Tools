@@ -12,6 +12,7 @@ export const ui = {
   historyDetail: document.getElementById('historyDetail'),
   historyEmpty: document.getElementById('historyEmpty'),
   mediaInfoModal: document.getElementById('mediaInfoModal'),
+  mediaInfoTitle: document.getElementById('mediaInfoTitle'),
   mediaInfoText: document.getElementById('mediaInfoText'),
   mediaInfoPath: document.getElementById('mediaInfoPath'),
   closeMediaInfoBtn: document.getElementById('closeMediaInfoBtn'),

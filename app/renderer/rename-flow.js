@@ -18,6 +18,7 @@ export function createRenameFlow({
   isBdmvStructure,
   showToast,
   openMediaInfoModal,
+  showBdInfoBlocker,
   cancelBdInfo,
   scanBdInfoPlaylist,
   updateVisibility,
@@ -30,6 +31,17 @@ export function createRenameFlow({
   let previewTimer = null;
 
   async function showMediaInfoReport() {
+    // Per i Blu-ray il MediaInfo del singolo flusso non descrive il disco.
+    const isBdmv = isBdmvStructure();
+    ui.mediaInfoTitle.textContent = isBdmv ? 'BDInfo' : 'MediaInfo';
+    if (isBdmv) {
+      if (!showBdInfoBlocker()) {
+        ui.mediaInfoText.textContent = state.bdInfoRaw;
+        ui.mediaInfoPath.textContent = `Playlist: ${state.bdInfoScannedPlaylist}`;
+        openMediaInfoModal();
+      }
+      return;
+    }
     if (state.kind === 'tracker') {
       ui.mediaInfoText.textContent = state.trackerMediaInfoText || 'MediaInfo non disponibile.';
       ui.mediaInfoPath.textContent = `Tracker: ${state.targetPath || ''}`;
