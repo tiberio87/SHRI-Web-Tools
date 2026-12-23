@@ -4,7 +4,7 @@
 
 Applicazione web self-hosted per preparare le release per **ShareIsland**: rinomina di file e cartelle secondo le rules, tag MKV, metadata, screenshot, descrizione BBCode, torrent e upload. Gira in Docker e si usa dal browser.
 
-> **Versione web in prova (6.0.0-beta.3).** La versione desktop resta in [SHRI-Tools](https://github.com/tiberio87/SHRI-Tools), di cui questo progetto è una versione modificata.
+> **Versione web in prova (6.0.0-beta.4).** La versione desktop resta in [SHRI-Tools](https://github.com/tiberio87/SHRI-Tools), di cui questo progetto è una versione modificata.
 
 ---
 
@@ -32,7 +32,7 @@ cp docker-compose.override.yml.example docker-compose.override.yml
 
 4. Apri `http://localhost:8080`. Il nome utente predefinito è `admin`.
 
-Per aggiornare: `git pull`, poi di nuovo i due comandi. Per usare una versione precisa scrivi `SHRI_VERSION=6.0.0-beta.3` nel file `.env`. Per costruire l'immagine dai sorgenti: `docker compose up -d --build`.
+Per aggiornare: `git pull`, poi di nuovo i due comandi. Per usare una versione precisa scrivi `SHRI_VERSION=6.0.0-beta.4` nel file `.env`. Per costruire l'immagine dai sorgenti: `docker compose up -d --build`.
 
 L'immagine contiene già FFmpeg, MKVToolNix, mkbrr e BDInfo: non serve installare altro. Funziona sia su processori Intel/AMD sia su ARM, compresi i Mac Apple Silicon.
 

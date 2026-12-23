@@ -292,7 +292,13 @@ body:not(.light) .theme-switch .icon-moon {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: auto;
+  /* Sempre visibile, anche quando il pannello scorre. */
+  position: sticky;
+  bottom: -16px;
+  z-index: 5;
+  margin: auto -14px -16px;
+  padding: 12px 14px 16px;
+  background: var(--panel);
 }
 
 #uploadWizardModal .modal-content {
@@ -774,6 +780,25 @@ body:not(.light) .theme-switch .icon-moon {
     border-width: 0 0 1px;
   }
 
+  /* In colonna unica il pannello è in fondo alla pagina: il pulsante resta a portata. */
+  .options-actions {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    flex-direction: row;
+    margin: 0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+  }
+
+  .options-actions button {
+    flex: 1;
+  }
+
+  .options-panel {
+    padding-bottom: 84px;
+  }
+
   .settings-nav {
     flex-direction: row;
     flex-shrink: 0;
@@ -842,6 +867,12 @@ body:not(.light) .theme-switch .icon-moon {
   right: auto;
   left: 50%;
   translate: -50% 0;
+}
+
+@media (max-width: 1200px) {
+  .toast {
+    bottom: 76px;
+  }
 }
 
 .mkv-log {
