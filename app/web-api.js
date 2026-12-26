@@ -153,9 +153,11 @@ window.api = {
   clientAddTorrent: (payload) => soft(post('/client/add', payload)),
   qbitTest: (payload) => soft(post('/client/test', { ...payload, client: 'qbit' })),
   transmissionTest: (payload) => soft(post('/client/test', { ...payload, client: 'transmission' })),
+  searchFiles: ({ query, path }) => get(`/files/search?${new URLSearchParams({ query, path })}`),
   getUploadHistory: () => soft(get('/uploads'), { entries: [] }),
   addUploadHistory: (entry) => soft(post('/uploads', entry)),
   deleteUploadHistory: (id) => post('/uploads/delete', { id }),
   clearUploadHistory: () => post('/uploads/clear'),
+  fillHistoryPosters: () => soft(post('/uploads/posters'), { entries: [] }),
   checkUpdate: () => soft(get('/update'))
 };

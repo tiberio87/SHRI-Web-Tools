@@ -216,13 +216,19 @@ function createTorrents({ guard, jobs, tools, getPasskey, onProgress = () => {},
     return real;
   }
 
+  // Byte dei contenuti di un .torrent creato qui.
+  async function contentSize(torrentPath) {
+    const saved = await fs.readFile(path.join(path.dirname(torrentPath), CONTENT_NAME), 'utf8').catch(() => '{}');
+    return (JSON.parse(saved).files || []).reduce((sum, [, size]) => sum + size, 0);
+  }
+
   function cancel({ requestId }) {
     const controller = running.get(requestId);
     controller?.abort();
     return controller ? { ok: true } : { ok: false, error: 'Nessuna creazione in corso.' };
   }
 
-  return { parse, create, find, resolveForUpload, cancel, cancelAll: () => running.forEach((controller) => controller.abort()) };
+  return { parse, create, find, resolveForUpload, contentSize, cancel, cancelAll: () => running.forEach((controller) => controller.abort()) };
 }
 
 module.exports = { ANNOUNCE_BASE, calculatePieceLength, createTorrents, parseMkbrrLine };

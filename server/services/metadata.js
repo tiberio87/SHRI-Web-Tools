@@ -1033,7 +1033,24 @@ function createMetadata({ getSecret }) {
     return result;
   }
 
-  return { fetchMetadata };
+  // null = da ritentare (manca la chiave o TMDB non risponde), url '' = nessuna locandina.
+  async function fetchPoster({ type, id }) {
+    const apiKey = getSecret('tmdbKey');
+    if (!apiKey) {
+      return null;
+    }
+    try {
+      const details = await fetchTmdbDetails(type, id, apiKey, 'it-IT');
+      return {
+        url: /^\/[\w-]+\.\w+$/.test(details.poster_path) ? `https://image.tmdb.org/t/p/w154${details.poster_path}` : '',
+        year: String(extractYear(details.release_date || details.first_air_date) || '')
+      };
+    } catch (error) {
+      return /^HTTP 404\b/.test(error.message) ? { url: '', year: '' } : null;
+    }
+  }
+
+  return { fetchMetadata, fetchPoster };
 }
 
 module.exports = { createMetadata, verifyMetadataKey };

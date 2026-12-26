@@ -1,5 +1,10 @@
-// Storico upload: elenco persistente dei caricamenti con BBCode, esiti, screenshot e ID.
+// Storico upload: ricerca, filtri, conteggi, locandine e dettagli di ogni caricamento.
 import { renderBbcodePreview } from './bbcode.js';
+import { formatSize } from './file-browser.js';
+import { CATEGORY_LABELS, RESULTS, countResults, filterEntries, formatEpisode, getResult, toCsv } from './history-tools.js';
+
+const PAGE_SIZE = 50;
+const POSTER_HOST = 'https://image.tmdb.org/';
 
 function escapeHtml(input) {
   return String(input ?? '')
@@ -10,287 +15,260 @@ function escapeHtml(input) {
     .replace(/'/g, '&#39;');
 }
 
-function formatDate(ts) {
-  const value = Number(ts);
-  if (!Number.isFinite(value) || value <= 0) {
-    return '-';
-  }
-  try {
-    return new Date(value).toLocaleString('it-IT', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  } catch {
-    return new Date(value).toISOString();
-  }
+function formatDate(value) {
+  return Number(value) > 0 ? new Date(value).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }) : '';
 }
 
-function statusMeta(entry) {
-  if (entry?.status === 'error') {
-    return { label: 'Errore', cls: 'error' };
-  }
-  if (entry?.moderation) {
-    return { label: 'In coda moderazione', cls: 'moderation' };
-  }
-  return { label: 'Successo', cls: 'success' };
-}
-
-export function createUploadHistory(deps) {
-  const { ui, showToast, copyToClipboard, logDebug } = deps;
+export function createUploadHistory({ ui, showToast, copyToClipboard, openConfirmModal, getJobDir, logDebug }) {
   let entries = [];
-  let selectedId = null;
-  const filters = { category: 'all', type: 'all' };
+  let result = 'all';
+  let openId = '';
+  let limit = PAGE_SIZE;
 
-  function matchesFilters(entry) {
-    if (filters.category !== 'all' && entry.category !== filters.category) {
-      return false;
-    }
-    if (filters.type !== 'all' && entry.type !== filters.type) {
-      return false;
-    }
-    return true;
+  const fields = {
+    query: ui.historySearch,
+    category: ui.historyCategory,
+    type: ui.historyType,
+    resolution: ui.historyResolution,
+    from: ui.historyFrom,
+    to: ui.historyTo
+  };
+  const readFilters = () => Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.value]));
+  const filtered = () => filterEntries(entries, readFilters());
+  const visible = () => filtered().filter((entry) => result === 'all' || getResult(entry) === result);
+
+  // ----- Elenco -----
+
+  function fillSelect(select, key, allLabel, labels = {}) {
+    const current = select.value;
+    const values = [...new Set(entries.map((entry) => entry[key]).filter((value) => value && value !== '-'))].sort();
+    select.replaceChildren(new Option(allLabel, ''), ...values.map((value) => new Option(labels[value] || value, value)));
+    select.value = values.includes(current) ? current : '';
   }
 
-  function visibleEntries() {
-    return entries.filter(matchesFilters);
+  function renderPoster(entry) {
+    const url = String(entry.poster || '');
+    return url.startsWith(POSTER_HOST)
+      ? `<img class="history-poster" src="${escapeHtml(url)}" alt="" loading="lazy" />`
+      : '<span class="history-poster" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg></span>';
   }
 
-  function openExternal(url) {
-    const target = String(url || '').trim();
-    if (target) {
-      window.api?.openExternal?.(target);
-    }
+  function renderEntry(entry) {
+    const { label, cls } = RESULTS[getResult(entry)];
+    const isOpen = entry.id === openId;
+    const facts = [
+      formatDate(entry.createdAt),
+      CATEGORY_LABELS[entry.category] || entry.category,
+      entry.year,
+      formatEpisode(entry),
+      entry.resolution,
+      entry.type,
+      entry.size ? formatSize(entry.size) : ''
+    ].filter((value) => value && value !== '-');
+    return `
+      <li class="history-entry${isOpen ? ' open' : ''}" data-id="${escapeHtml(entry.id)}">
+        <button type="button" class="history-row" aria-expanded="${isOpen}">
+          ${renderPoster(entry)}
+          <span class="history-summary">
+            <span class="history-title">${escapeHtml(entry.title || '(senza titolo)')}</span>
+            <span class="history-badge ${cls}">${label}</span>
+            <span class="history-facts">${facts.map(escapeHtml).join(' · ')}</span>
+            ${cls === 'error' && entry.statusText ? `<span class="history-error">${escapeHtml(entry.statusText)}</span>` : ''}
+          </span>
+          <svg class="history-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        ${isOpen ? renderDetail(entry) : ''}
+      </li>`;
   }
 
-  async function loadEntries() {
-    try {
-      const res = await window.api?.getUploadHistory?.();
-      entries = Array.isArray(res?.entries) ? res.entries : [];
-    } catch (error) {
-      entries = [];
-      logDebug?.('upload-history load error', String(error?.message || error));
+  function render() {
+    const counts = countResults(filtered());
+    for (const tab of ui.historyTabs.querySelectorAll('[data-result]')) {
+      tab.setAttribute('aria-pressed', String(tab.dataset.result === result));
+      tab.querySelector('span').textContent = counts[tab.dataset.result];
     }
+    const list = visible();
+    const hasFilters = result !== 'all' || Object.values(readFilters()).some(Boolean);
+    ui.historyReset.hidden = !hasFilters;
+    for (const button of [ui.historyCsvBtn, ui.historyJsonBtn]) {
+      button.disabled = !list.length;
+    }
+    ui.clearHistoryBtn.disabled = !entries.length;
+    ui.historyList.innerHTML = list.length
+      ? list.slice(0, limit).map(renderEntry).join('')
+      : `<li class="history-empty">${entries.length ? 'Nessun upload con questi filtri.' : 'Ancora nessun upload. I prossimi compariranno qui.'}</li>`;
+    ui.historyMore.hidden = list.length <= limit;
+    ui.historyMore.textContent = `Mostra altri (${list.length - limit})`;
   }
 
-  function renderList() {
-    if (!ui.historyList) {
-      return;
-    }
-    const list = visibleEntries();
-    if (!list.length) {
-      ui.historyList.innerHTML = '<p class="history-list-empty">Nessun upload per questo filtro.</p>';
-      return;
-    }
-    ui.historyList.innerHTML = list
-      .map((entry) => {
-        const meta = statusMeta(entry);
-        const active = entry.id === selectedId ? ' active' : '';
-        return `
-          <button type="button" class="history-item${active}" data-id="${escapeHtml(entry.id)}">
-            <span class="history-item-title">${escapeHtml(entry.title || '(senza titolo)')}</span>
-            <span class="history-item-meta">
-              <span class="history-badge ${meta.cls}">${escapeHtml(meta.label)}</span>
-              <span class="history-item-date">${escapeHtml(formatDate(entry.createdAt))}</span>
-            </span>
-            <span class="history-item-tracker">${escapeHtml(entry.tracker || '-')}</span>
-          </button>`;
-      })
-      .join('');
-  }
+  // ----- Dettagli -----
 
   function renderDetail(entry) {
-    if (!ui.historyDetail) {
-      return;
-    }
-    if (!entry) {
-      ui.historyDetail.innerHTML = '<p class="history-empty">Seleziona un upload per vederne i dettagli.</p>';
-      return;
-    }
-    const meta = statusMeta(entry);
-    const ids = entry.ids || {};
-    const idRows = [
-      ids.tmdb ? `TMDB ${escapeHtml(ids.tmdb)}` : '',
-      ids.imdb ? `IMDb ${escapeHtml(ids.imdb)}` : '',
-      ids.tvdb ? `TVDB ${escapeHtml(ids.tvdb)}` : '',
-      ids.mal ? `MAL ${escapeHtml(ids.mal)}` : ''
-    ].filter(Boolean).join(' &nbsp;|&nbsp; ') || '-';
-
-    const links = [];
-    if (entry.torrentPageUrl) {
-      links.push(`<button type="button" class="secondary" data-hist-ext="${escapeHtml(entry.torrentPageUrl)}">Pagina torrent</button>`);
-    }
-    if (entry.downloadUrl) {
-      links.push(`<button type="button" class="secondary" data-hist-ext="${escapeHtml(entry.downloadUrl)}">Download .torrent</button>`);
-    }
-
-    const shots = Array.isArray(entry.screenshots) ? entry.screenshots.filter((s) => s.displayUrl) : [];
-    const shotsHtml = shots.length
-      ? `<div class="history-shots">${shots
-          .map((s) => `<a href="#" class="history-shot" data-hist-ext="${escapeHtml(s.viewerUrl || s.displayUrl)}" title="${escapeHtml(s.host || '')}"><img src="${escapeHtml(s.displayUrl)}" loading="lazy" alt="screenshot" /></a>`)
-          .join('')}</div>`
-      : '<p class="history-muted">Nessuno screenshot.</p>';
-
-    const mediaLabel = entry.isBdInfo ? 'BDInfo' : 'MediaInfo';
-    const mediaHtml = entry.mediainfo
-      ? `<details class="history-collapse"><summary>${mediaLabel} completo</summary><pre class="history-pre">${escapeHtml(entry.mediainfo)}</pre></details>`
-      : '<p class="history-muted">Nessun MediaInfo salvato.</p>';
-
-    const bbcodeHtml = entry.bbcode
-      ? `<div class="history-bbcode-actions">
-           <button type="button" class="secondary" data-hist-copy="1">Copia BBCode</button>
-           <button type="button" class="secondary" data-hist-preview="1">Anteprima BBCode</button>
-         </div>
-         <details class="history-collapse"><summary>Mostra BBCode</summary><pre class="history-pre">${escapeHtml(entry.bbcode)}</pre></details>`
-      : '<p class="history-muted">Nessun BBCode salvato.</p>';
-
-    ui.historyDetail.innerHTML = `
-      <div class="history-detail-inner">
-        <div class="history-detail-header">
-          <h3>${escapeHtml(entry.title || '(senza titolo)')}</h3>
-          <button type="button" class="secondary danger-outline" data-hist-delete="1">Elimina</button>
+    const section = (title, content) => `<section class="history-section"><h3>${title}</h3>${content}</section>`;
+    const muted = (text) => `<p class="history-muted">${text}</p>`;
+    const button = (label, action, cls = '') => `<button type="button" class="secondary small ${cls}" data-action="${action}">${label}</button>`;
+    const text = (label, value) => `<details class="history-collapse"><summary>${label}</summary><pre>${escapeHtml(value)}</pre></details>`;
+    const ids = Object.entries({ TMDB: 'tmdb', IMDb: 'imdb', TVDB: 'tvdb', MAL: 'mal' })
+      .filter(([, key]) => Number(entry.ids?.[key]) || /^tt\d+$/.test(entry.ids?.[key]))
+      .map(([label, key]) => `${label} ${escapeHtml(entry.ids[key])}`);
+    const shots = (Array.isArray(entry.screenshots) ? entry.screenshots : []).filter((shot) => /^https:\/\//i.test(shot?.displayUrl));
+    const media = entry.isBdInfo ? 'BDInfo' : 'MediaInfo';
+    return `
+      <div class="history-detail">
+        <div class="history-actions">
+          ${entry.torrentPageUrl ? button('Pagina del torrent', 'page') : ''}
+          ${entry.downloadUrl ? button('Salva .torrent', 'torrent') : ''}
+          ${button('Elimina voce', 'delete', 'danger-outline')}
         </div>
-        <div class="history-detail-meta">
-          <span class="history-badge ${meta.cls}">${escapeHtml(meta.label)}</span>
-          <span>${escapeHtml(formatDate(entry.createdAt))}</span>
-          <span>${escapeHtml(entry.tracker || '-')}</span>
-        </div>
-        <div class="history-detail-meta history-muted">
-          <span>Categoria: ${escapeHtml(entry.category || '-')}</span>
-          <span>Tipo: ${escapeHtml(entry.type || '-')}</span>
-          <span>Risoluzione: ${escapeHtml(entry.resolution || '-')}</span>
-        </div>
-        ${entry.statusText ? `<p class="history-status-text">${escapeHtml(entry.statusText)}</p>` : ''}
-        ${links.length ? `<div class="history-links">${links.join('')}</div>` : ''}
-        <div class="history-section">
-          <h4>ID</h4>
-          <p class="history-ids">${idRows}</p>
-        </div>
-        <div class="history-section">
-          <h4>Screenshot</h4>
-          ${shotsHtml}
-        </div>
-        <div class="history-section">
-          <h4>BBCode</h4>
-          ${bbcodeHtml}
-        </div>
-        <div class="history-section">
-          <h4>${mediaLabel}</h4>
-          ${mediaHtml}
-        </div>
+        ${entry.sourceName ? section('File', `<p>${escapeHtml(entry.sourceName)}</p>`) : ''}
+        ${entry.statusText ? section('Risposta del tracker', `<p>${escapeHtml(entry.statusText)}</p>`) : ''}
+        ${section('ID', ids.length ? `<p>${ids.join(' · ')}</p>` : muted('Nessun ID.'))}
+        ${section('Screenshot', shots.length
+          ? `<div class="history-shots">${shots.map((shot, index) => `<button type="button" data-action="shot" data-index="${index}" aria-label="Apri lo screenshot ${index + 1}"><img src="${escapeHtml(shot.displayUrl)}" loading="lazy" alt="" /></button>`).join('')}</div>`
+          : muted('Nessuno screenshot.'))}
+        ${section('Descrizione', entry.bbcode
+          ? `<div class="history-actions">${button('Copia BBCode', 'copy')}${button('Anteprima', 'preview')}</div>${text('Mostra BBCode', entry.bbcode)}`
+          : muted('Nessuna descrizione salvata.'))}
+        ${section(media, entry.mediainfo ? text(`Mostra ${media}`, entry.mediainfo) : muted(`Nessun ${media} salvato.`))}
       </div>`;
   }
 
-  function selectEntry(id) {
-    selectedId = id;
-    renderList();
-    renderDetail(entries.find((e) => e.id === id));
+  async function saveTorrent(entry) {
+    showToast('Scarico il .torrent dal tracker…', 'info');
+    const response = await window.api.unit3dDownloadTorrent({
+      downloadUrl: entry.downloadUrl,
+      outputDir: getJobDir(entry.title),
+      fileName: entry.title
+    });
+    if (!response?.ok || !response.outputPath) {
+      throw new Error(response?.error || 'Errore nel download del .torrent.');
+    }
+    window.api.downloadTorrentFile(response.outputPath);
   }
 
-  function showPreview(bbcode) {
-    if (!ui.bbcodePreviewModal || !ui.bbcodePreviewContent) {
-      return;
+  async function deleteEntry(entry) {
+    const confirmed = await openConfirmModal(`Togliere "${entry.title}" dallo storico?\nIl torrent sul tracker non cambia.`, {
+      title: 'Elimina voce',
+      okLabel: 'Elimina'
+    });
+    if (confirmed) {
+      await window.api.deleteUploadHistory(entry.id);
+      entries = entries.filter((item) => item !== entry);
+      render();
+      showToast('Voce eliminata dallo storico.', 'success');
     }
-    ui.bbcodePreviewContent.innerHTML = renderBbcodePreview(String(bbcode || ''));
-    ui.bbcodePreviewModal.classList.remove('hidden');
-  }
-
-  async function deleteEntry(id) {
-    try {
-      await window.api?.deleteUploadHistory?.(id);
-    } catch (error) {
-      logDebug?.('upload-history delete error', String(error?.message || error));
-    }
-    entries = entries.filter((e) => e.id !== id);
-    if (selectedId === id) {
-      selectedId = null;
-    }
-    renderList();
-    renderDetail(entries.find((e) => e.id === selectedId));
-    showToast?.('Voce eliminata dallo storico.', 'success');
   }
 
   async function clearAll() {
-    if (!entries.length) {
-      return;
+    const confirmed = await openConfirmModal(
+      `Eliminare tutte le ${entries.length} voci dello storico, anche quelle nascoste dai filtri?\nNon si può annullare. I torrent sul tracker non cambiano.`,
+      { title: 'Svuota storico', okLabel: 'Svuota' }
+    );
+    if (confirmed) {
+      await window.api.clearUploadHistory();
+      entries = [];
+      render();
+      showToast('Storico svuotato.', 'success');
     }
+  }
+
+  const actions = {
+    page: (entry) => window.api.openExternal(entry.torrentPageUrl),
+    torrent: saveTorrent,
+    delete: deleteEntry,
+    shot: (entry, { index }) => {
+      const shot = entry.screenshots.filter((item) => /^https:\/\//i.test(item?.displayUrl))[index];
+      window.api.openExternal(shot.viewerUrl || shot.displayUrl);
+    },
+    copy: (entry) => {
+      copyToClipboard(entry.bbcode);
+      showToast('BBCode copiato.', 'success');
+    },
+    preview: (entry) => {
+      ui.bbcodePreviewContent.innerHTML = renderBbcodePreview(entry.bbcode);
+      ui.bbcodePreviewModal.classList.remove('hidden');
+    }
+  };
+
+  async function run(action) {
     try {
-      await window.api?.clearUploadHistory?.();
+      await action();
     } catch (error) {
-      logDebug?.('upload-history clear error', String(error?.message || error));
+      logDebug?.('upload-history', String(error?.message || error));
+      showToast(error.message, 'error');
     }
-    entries = [];
-    selectedId = null;
-    renderList();
-    renderDetail(null);
-    showToast?.('Storico svuotato.', 'success');
+  }
+
+  // ----- Apertura ed eventi -----
+
+  function exportAs(extension, content) {
+    const date = new Date().toLocaleDateString('sv-SE');
+    window.api.saveFile({ defaultName: `storico-upload-${date}.${extension}`, content });
   }
 
   async function open() {
-    await loadEntries();
-    const firstVisible = visibleEntries()[0];
-    selectedId = firstVisible?.id || null;
-    renderList();
-    renderDetail(entries.find((e) => e.id === selectedId) || null);
+    const response = await window.api.getUploadHistory();
+    entries = Array.isArray(response?.entries) ? response.entries : [];
+    if (response?.ok === false) {
+      showToast(response.error || 'Storico non leggibile.', 'error');
+    }
+    limit = PAGE_SIZE;
+    fillSelect(ui.historyCategory, 'category', 'Tutte le categorie', CATEGORY_LABELS);
+    fillSelect(ui.historyType, 'type', 'Tutti i tipi');
+    fillSelect(ui.historyResolution, 'resolution', 'Tutte le risoluzioni');
+    render();
+    // Le locandine mancanti arrivano dopo: senza rete lo storico si legge lo stesso.
+    const found = await window.api.fillHistoryPosters();
+    const posters = new Map((found?.entries || []).map((item) => [item.id, item]));
+    if (posters.size) {
+      entries = entries.map((entry) => ({ ...entry, ...posters.get(entry.id) }));
+      render();
+    }
   }
 
   function init() {
-    ui.clearHistoryBtn?.addEventListener('click', () => { clearAll(); });
-    ui.historyFilters?.addEventListener('click', (event) => {
-      const btn = event.target.closest('.history-filter');
-      const group = event.target.closest('.history-filter-group');
-      if (!btn || !group) {
-        return;
+    const update = () => {
+      limit = PAGE_SIZE;
+      render();
+    };
+    Object.values(fields).forEach((field) => field.addEventListener('input', update));
+    ui.historyTabs.addEventListener('click', (event) => {
+      const tab = event.target.closest('[data-result]');
+      if (tab) {
+        result = tab.dataset.result;
+        update();
       }
-      const key = group.dataset.filter;
-      if (key !== 'category' && key !== 'type') {
-        return;
-      }
-      filters[key] = btn.dataset.value;
-      group.querySelectorAll('.history-filter').forEach((el) => {
-        el.classList.toggle('active', el === btn);
+    });
+    ui.historyReset.addEventListener('click', () => {
+      Object.values(fields).forEach((field) => {
+        field.value = '';
       });
-      if (!visibleEntries().some((e) => e.id === selectedId)) {
-        selectedId = visibleEntries()[0]?.id || null;
-      }
-      renderList();
-      renderDetail(entries.find((e) => e.id === selectedId) || null);
+      result = 'all';
+      update();
     });
-
-    ui.historyList?.addEventListener('click', (event) => {
-      const item = event.target.closest('.history-item');
-      if (item?.dataset.id) {
-        selectEntry(item.dataset.id);
-      }
+    ui.historyMore.addEventListener('click', () => {
+      limit += PAGE_SIZE;
+      render();
     });
-
-    ui.historyDetail?.addEventListener('click', (event) => {
-      const ext = event.target.closest('[data-hist-ext]');
-      if (ext) {
-        event.preventDefault();
-        openExternal(ext.dataset.histExt);
-        return;
-      }
-      const entry = entries.find((e) => e.id === selectedId);
+    ui.historyCsvBtn.addEventListener('click', () => exportAs('csv', toCsv(visible())));
+    ui.historyJsonBtn.addEventListener('click', () => exportAs('json', JSON.stringify(visible(), null, 2)));
+    ui.clearHistoryBtn.addEventListener('click', () => run(clearAll));
+    ui.historyList.addEventListener('click', (event) => {
+      const item = event.target.closest('.history-entry');
+      const entry = entries.find(({ id }) => id === item?.dataset.id);
+      const action = event.target.closest('[data-action]');
       if (!entry) {
         return;
       }
-      if (event.target.closest('[data-hist-copy]')) {
-        copyToClipboard?.(entry.bbcode || '');
-        showToast?.('BBCode copiato.', 'success');
-        return;
-      }
-      if (event.target.closest('[data-hist-preview]')) {
-        showPreview(entry.bbcode || '');
-        return;
-      }
-      if (event.target.closest('[data-hist-delete]')) {
-        deleteEntry(entry.id);
+      if (action) {
+        run(() => actions[action.dataset.action](entry, action.dataset));
+      } else if (event.target.closest('.history-row')) {
+        openId = openId === entry.id ? '' : entry.id;
+        render();
+        ui.historyList.querySelector(`[data-id="${CSS.escape(entry.id)}"] .history-row`)?.focus({ preventScroll: true });
       }
     });
   }
 
-  return { init, open, close };
+  return { init, open };
 }

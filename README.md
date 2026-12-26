@@ -45,7 +45,7 @@ SHRI-Web-Tools prepara e carica le release su **ShareIsland**. Rinomina file e c
 | **Upload** | Nomi e titolo secondo le regole, metadata, screenshot, BBCode, torrent, duplicati, upload e seed |
 | **Tag MKV** | Titolo, ID e tracce di un file o di una stagione intera, con anteprima |
 | **Analisi** | Dal link di un torrent già caricato: titolo corretto, ID e nuova descrizione |
-| **Storico** | Gli upload fatti da questa app |
+| **Storico** | Gli upload fatti da questa app, anche falliti: ricerca, filtri, dettagli ed esportazione |
 
 Gestisce film, serie, anime, stagioni complete e Full Disc Blu-ray e DVD. FFmpeg, MKVToolNix, mkbrr e BDInfo sono già nell'immagine.
 
@@ -151,7 +151,7 @@ docker compose up -d --build
 
 ## Il primo upload
 
-1. In **Upload** scegli un file. Per una stagione o un disco premi **Usa** accanto alla cartella.
+1. In **Upload** scegli un file. Per una stagione o un disco spunta la cartella.
 2. Solo per i Blu-ray: in **BDInfo** seleziona la playlist del film e avvia la scansione.
 3. Controlla **Titolo Upload**, **Metadata** e i dettagli. Correggi ciò che non torna.
 4. Scegli le opzioni (a destra, o in fondo alla pagina su telefono) e premi **Upload**.

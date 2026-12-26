@@ -5,7 +5,7 @@ Dettagli su ogni funzione di SHRI-Web-Tools. Per installarlo e fare il primo upl
 ## Interfaccia
 
 - **A sinistra** le sezioni: Upload, Tag MKV, Analisi, Storico; in basso Impostazioni, Tema, Esci.
-- **Accanto** i file del server, comuni a Upload e Tag MKV: il file scelto resta selezionato passando dall'una all'altra. Un clic sul nome di una cartella la apre; **Usa** la sceglie come sorgente (stagione o disco), e lo stesso fa **Usa questa cartella** quando ci sei dentro. Per un disco puoi scegliere anche `BDMV` o `VIDEO_TS`: si usa la cartella che li contiene.
+- **Accanto** i file del server, comuni a Upload e Tag MKV: il file scelto resta selezionato passando dall'una all'altra. Un clic sul nome di una cartella la apre; la casella accanto la sceglie come sorgente (stagione o disco). Il pulsante con le frecce **allarga** l'elenco in una finestra: lì scegli e confermi con **Usa**. La ricerca guarda in tutte le cartelle configurate, oppure solo in quella aperta, e l'elenco si ordina per nome, data o dimensione. Per un disco puoi scegliere anche `BDMV` o `VIDEO_TS`: si usa la cartella che li contiene.
 - **In alto** il nome del file scelto. **Chiudi file** lo toglie dall'app senza toccarlo.
 - **Al centro** i dati del file scelto: compaiono solo dopo la scelta.
 - **Su telefono e tablet** l'elenco dei file si chiude dopo la scelta; **Cambia** lo riapre. Le opzioni sono in fondo alla pagina e **Upload** resta sempre in basso, al centro.
@@ -27,6 +27,16 @@ Scegli un file `.mkv` o la cartella di una stagione (**Usa**), poi **Carica trac
 - Le modifiche alle tracce valgono per i file con la stessa struttura; gli altri ricevono solo titolo e ID e vengono segnalati.
 - I tag esistenti vengono sostituiti, comprese le statistiche delle tracce scritte da mkvmerge.
 - **I tag cambiano il contenuto del file:** se è in seed, il torrent non è più valido. Né i tag né le rinomine si possono annullare dall'interfaccia: controlla l'anteprima.
+
+## Storico
+
+Ogni upload resta qui, anche quando il tracker lo rifiuta: in quel caso vedi il motivo.
+
+- **Cerca** per titolo, file, gruppo o ID (`tt0111161`, `tmdb:278`, `tvdb:…`, `mal:…`) e filtra per categoria, tipo, risoluzione, date ed esito.
+- Un clic su una voce ne apre i dettagli: pagina del torrent, `.torrent`, ID, screenshot, descrizione e MediaInfo.
+- **CSV** e **JSON** scaricano le voci mostrate in quel momento.
+- Le locandine arrivano da TMDB: serve la sua API key nelle Impostazioni.
+- **Elimina voce** e **Svuota storico** non toccano i torrent sul tracker.
 
 ## Funzioni principali
 

@@ -41,6 +41,7 @@ function createApiRoutes(services) {
 
   route('post', '/rename/preview', (body) => rename.preview(body));
   route('post', '/rename/apply', (body) => runExclusive('rinomina', () => rename.apply(body)));
+  route('get', '/files/search', (_body, req) => files.search(req.query));
   route('post', '/rename/undo', ({ id }) => runExclusive('annullamento rinomina', () => rename.undo(id)));
   route('get', '/rename/history', () => rename.history());
 
@@ -105,6 +106,7 @@ function createApiRoutes(services) {
   route('get', '/uploads', () => uploadHistory.list());
   route('post', '/uploads', (body) => uploadHistory.add(body));
   route('post', '/uploads/delete', (body) => uploadHistory.remove(body));
+  route('post', '/uploads/posters', () => uploadHistory.fillPosters());
   route('post', '/uploads/clear', () => uploadHistory.clear());
   route('get', '/update', () => updates.check());
 

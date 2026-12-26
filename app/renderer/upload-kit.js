@@ -1594,6 +1594,54 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     return payload;
   }
 
+  // Il tracker spiega il rifiuto campo per campo: { name: ['già usato'] }.
+  function getUploadErrorDetails(result) {
+    const fields = result?.data?.data || result?.data?.errors;
+    return result?.details || (fields && typeof fields === 'object' ? Object.values(fields).flat().join('\n') : '');
+  }
+
+  // Anche gli upload falliti restano nello storico, con la risposta del tracker.
+  function saveHistoryEntry({ result, data, summary, settings, flagOverrides, form }) {
+    const ok = Boolean(result?.ok);
+    let tracker = settings.unit3dBaseUrl || '';
+    try {
+      tracker = new URL(tracker).host;
+    } catch {
+      // Resta l'indirizzo com'è.
+    }
+    window.api.addUploadHistory({
+      title: data.name || summary.title || '',
+      sourceName: getPathBaseName(state.targetPath || ''),
+      trackerBaseUrl: settings.unit3dBaseUrl || '',
+      tracker,
+      status: ok ? 'success' : 'error',
+      statusText: ok
+        ? result.message || 'Upload completato.'
+        : [result?.error || result?.message || 'Errore upload.', getUploadErrorDetails(result)].filter(Boolean).join('\n').slice(0, 2000),
+      moderation: Boolean(flagOverrides.modQueue),
+      torrentPageUrl: ok ? extractTorrentPageUrl(result, settings.unit3dBaseUrl || '') : '',
+      downloadUrl: ok ? extractDownloadUrl(result) : '',
+      category: summary.category || '',
+      type: summary.type || '',
+      resolution: summary.resolution || '',
+      year: form.year || '',
+      season: summary.isTv ? summary.season : '',
+      episode: summary.isTv ? summary.episode : '',
+      size: result?.size || 0,
+      ids: { tmdb: data.tmdb, imdb: data.imdb, tvdb: data.tvdb, mal: data.mal },
+      bbcode: data.description || '',
+      mediainfo: data.mediainfo || data.bdinfo || '',
+      isBdInfo: Boolean(data.bdinfo && !data.mediainfo),
+      screenshots: (state.screenshots || [])
+        .filter((shot) => shot.ok && shot.displayUrl)
+        .map((shot) => ({ displayUrl: shot.displayUrl, viewerUrl: shot.viewerUrl || '', host: shot.host || '' }))
+    }).then((saved) => {
+      if (saved?.ok === false) {
+        showToast(`Storico non aggiornato: ${saved.error}`, 'warning');
+      }
+    });
+  }
+
   async function submitUnit3dUpload() {
     if (!state.lastTorrentPath) {
       showToast('Genera prima il .torrent.', 'warning');
@@ -1735,47 +1783,16 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       if (result?.ok) {
         showToast(result?.message || 'Upload completato.', 'success');
         setHint(ui.uploadTitleHint, 'Upload completato.');
-        const snapshot = {
-          title: ui.uploadTitleInput?.value || '',
-          downloadUrl: extractDownloadUrl(result),
-          torrentPageUrl: extractTorrentPageUrl(result, settings.unit3dBaseUrl || ''),
-          torrentPath: '',
-          jobDir: buildTrackerOutputDir(settings, getJobFileTitle()),
-          category: summary.category || '',
-          createdAt: Date.now()
-        };
         openPostUploadModal(result, settings, summary.category);
-        try {
-          let trackerHost = settings.unit3dBaseUrl || '';
-          try { trackerHost = new URL(settings.unit3dBaseUrl).host; } catch {}
-          const historyEntry = {
-            title: snapshot.title || summary.title || '',
-            trackerBaseUrl: settings.unit3dBaseUrl || '',
-            tracker: trackerHost,
-            status: 'success',
-            statusText: result?.message || 'Upload completato.',
-            moderation: Boolean(flagOverrides.modQueue),
-            torrentPageUrl: snapshot.torrentPageUrl || '',
-            downloadUrl: snapshot.downloadUrl || '',
-            category: summary.category || '',
-            type: summary.type || '',
-            resolution: summary.resolution || '',
-            ids: { tmdb: data.tmdb, imdb: data.imdb, tvdb: data.tvdb, mal: data.mal },
-            bbcode: data.description || '',
-            mediainfo: data.mediainfo || data.bdinfo || '',
-            isBdInfo: Boolean(data.bdinfo && !data.mediainfo),
-            screenshots: (state.screenshots || [])
-              .filter((s) => s.ok && s.displayUrl)
-              .map((s) => ({ displayUrl: s.displayUrl || '', viewerUrl: s.viewerUrl || '', host: s.host || '' }))
-          };
-          window.api?.addUploadHistory?.(historyEntry).catch(() => {});
-        } catch {}
+        saveHistoryEntry({ result, data, summary, settings, flagOverrides, form });
       } else {
         const error = result?.error || result?.message || 'Errore upload.';
-        const details = result?.details ? `\n${result.details}` : '';
-        const followup = result?.details || result?.raw ? '' : '\nApri il log per dettagli.';
+        const reasons = getUploadErrorDetails(result);
+        const details = reasons ? `\n${reasons}` : '';
+        const followup = reasons || result?.raw ? '' : '\nApri il log per dettagli.';
         showToast(error, 'error');
         setHint(ui.uploadTitleHint, `${error}${details}${followup}`);
+        saveHistoryEntry({ result, data, summary, settings, flagOverrides, form });
       }
     } finally {
       if (ui.uploadToUnit3dBtn) {
@@ -3098,6 +3115,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     resetScreensForSource,
     initUploadKitEvents,
     getContentChecks,
+    getJobDir: (title) => buildTrackerOutputDir(loadSettings(), title),
     prepareUploadKitStep,
     refreshUploadDescription,
     renderScreensList,

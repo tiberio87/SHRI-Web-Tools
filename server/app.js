@@ -132,6 +132,7 @@ function createApp(config, { log = console } = {}) {
     next();
   });
   app.use('/api', express.json({ limit: '2mb' }));
+  const metadata = createMetadata({ getSecret });
   app.use(
     '/api',
     createApiRoutes({
@@ -145,13 +146,13 @@ function createApp(config, { log = console } = {}) {
       jobs,
       screenshots,
       bdinfo,
-      metadata: createMetadata({ getSecret }),
+      metadata,
       apiKeys: createApiKeys({ getSecret }),
       scene,
       torrents,
       tracker: createTracker({ settings, jobs, torrents, scene, dataDir: config.dataDir }),
       torrentClients: createTorrentClients({ settings, jobs }),
-      uploadHistory: createUploadHistory(config),
+      uploadHistory: createUploadHistory({ dataDir: config.dataDir, fetchPoster: metadata.fetchPoster }),
       updates: createUpdates({ current: version }),
       tasks: createTasks(),
       runExclusive: busy.runExclusive

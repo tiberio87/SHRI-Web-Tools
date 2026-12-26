@@ -364,6 +364,7 @@ function resetAllInputs(options = {}) {
 function resetSource() {
   uploadKit?.resetScreensForSource?.();
   dupeCheck.reset();
+  fileBrowser.clear();
   state.targetPath = null;
   state.kind = null;
   state.videoFiles = [];
@@ -2249,6 +2250,8 @@ const uploadHistory = createUploadHistory({
   ui,
   showToast,
   copyToClipboard,
+  openConfirmModal,
+  getJobDir: uploadKit.getJobDir,
   logDebug
 });
 uploadHistory.init();
@@ -2350,6 +2353,7 @@ ui.changeSourceBtn.addEventListener('click', () => {
 const fileBrowser = createFileBrowser({
   container: document.getElementById('fileBrowser'),
   listFiles: (path) => window.api.listFiles(path),
+  searchFiles: (request) => window.api.searchFiles(request),
   onSelect: loadPath,
   showToast
 });

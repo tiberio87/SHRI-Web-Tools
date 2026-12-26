@@ -59,17 +59,41 @@
     </nav>
 
     <nav class="file-browser" id="fileBrowser" data-in="upload mkv" aria-label="File sul server">
-      <div class="section-header">
-        <h2>File</h2>
-        <div class="section-actions">
-          <button id="browserUp" class="secondary small" type="button" aria-label="Cartella superiore" title="Cartella superiore">↑</button>
-          <button id="browserRefresh" class="secondary small" type="button" aria-label="Aggiorna elenco" title="Aggiorna elenco">↻</button>
+      <div class="browser-panel" id="browserPanel" aria-label="File sul server">
+        <div class="browser-head">
+          <h2>File</h2>
+          <div class="browser-tools">
+            <button id="browserExpand" class="icon-button" type="button" aria-label="Allarga" title="Allarga">
+              <svg class="icon-expand" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>
+              <svg class="icon-shrink" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10h-6V4M14 10l6-6M4 14h6v6M10 14l-6 6"/></svg>
+            </button>
+            <button id="browserCollapse" class="icon-button" type="button" aria-label="Chiudi tutte le cartelle" title="Chiudi tutte le cartelle"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6l3 3 3-3M4 14l3 3 3-3M13 7h7M13 12h7M13 17h7"/></svg></button>
+            <button id="browserRefresh" class="icon-button" type="button" aria-label="Aggiorna elenco" title="Aggiorna elenco"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 5v5h-5M4 19v-5h5M19 10a7.5 7.5 0 0 0-13-3M5 14a7.5 7.5 0 0 0 13 3"/></svg></button>
+            <button id="browserClose" class="icon-button" type="button" aria-label="Chiudi" title="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
+        </div>
+        <input id="browserSearch" type="search" placeholder="Cerca file e cartelle" aria-label="Cerca file e cartelle" autocomplete="off" />
+        <label class="browser-scope">
+          <input id="browserScope" type="checkbox" />
+          <span id="browserScopeLabel">Solo nella cartella aperta</span>
+        </label>
+        <label class="browser-sort">
+          <span>Ordina per</span>
+          <select id="browserSort">
+            <option value="name-asc">Nome (A-Z)</option>
+            <option value="name-desc">Nome (Z-A)</option>
+            <option value="date-desc">Data (più recenti)</option>
+            <option value="date-asc">Data (meno recenti)</option>
+            <option value="size-desc">Dimensione (più grandi)</option>
+            <option value="size-asc">Dimensione (più piccoli)</option>
+          </select>
+        </label>
+        <ul id="browserList" class="browser-list"></ul>
+        <div class="browser-foot">
+          <span id="browserChoice" class="browser-choice" role="status">Nessun file scelto</span>
+          <button id="browserUse" class="primary" type="button" disabled>Usa</button>
         </div>
       </div>
-      <div id="browserPath" class="browser-path"></div>
-      <button id="browserUse" class="primary small" type="button" hidden>Usa questa cartella</button>
-      <input id="browserFilter" type="search" placeholder="Filtra per nome" aria-label="Filtra per nome" />
-      <ul id="browserList" class="browser-list"></ul>
     </nav>
 
     <nav class="settings-nav" data-in="impostazioni" aria-label="Categorie delle impostazioni">
@@ -104,10 +128,15 @@
             <button id="changeSourceBtn" class="secondary small" type="button" aria-controls="fileBrowser" aria-expanded="false">Cambia</button>
             <button id="resetSourceBtn" class="secondary small hidden" type="button" title="Chiude il file scelto, senza modificarlo">Chiudi file</button>
           </div>
-          <div id="appHealth" data-in="upload analisi mkv storico" class="app-health" data-status="red" aria-label="Stato app">
+          <div id="appHealth" data-in="upload analisi mkv" class="app-health" data-status="red" aria-label="Stato app">
             <span class="app-health-dot" aria-hidden="true"></span>
             <span class="app-health-label">Health Check</span>
             <div id="appHealthTooltip" class="app-health-tooltip"></div>
+          </div>
+          <div class="history-export" data-in="storico">
+            <button id="historyCsvBtn" class="secondary small" type="button" title="Scarica le voci mostrate in CSV">CSV</button>
+            <button id="historyJsonBtn" class="secondary small" type="button" title="Scarica le voci mostrate in JSON">JSON</button>
+            <button id="clearHistoryBtn" class="secondary small danger-outline" type="button">Svuota storico</button>
           </div>
           <button id="saveSettingsBtn" class="primary" data-in="impostazioni" type="button" disabled>Salva impostazioni</button>
         </div>
@@ -137,7 +166,7 @@
 
         <section class="empty-source" data-in="upload mkv">
           <h2>Scegli da dove partire</h2>
-          <p>Dal pannello <strong>File</strong> apri un film o un episodio, oppure premi <strong>Usa</strong> accanto alla cartella di una stagione o di un disco.</p>
+          <p>Dal pannello <strong>File</strong> apri un film o un episodio, oppure spunta la cartella di una stagione o di un disco.</p>
         </section>
 
         <section class="section plan-section" data-in="analisi">
@@ -512,36 +541,30 @@
           <div id="mkvTagsLog" class="mkv-log hidden" role="status"></div>
         </section>
 
-        <section class="section history-view" id="historyView" data-in="storico">
-          <div class="section-header">
-            <h2>Upload caricati</h2>
-            <div class="section-actions">
-              <button id="clearHistoryBtn" class="secondary small danger-outline" type="button">Svuota</button>
+        <div class="history-view" id="historyView" data-in="storico">
+          <section class="history-filters" aria-label="Filtri">
+            <div class="history-fields">
+              <input id="historySearch" class="history-search" type="search" placeholder="Cerca per titolo, file, gruppo o ID" aria-label="Cerca nello storico" autocomplete="off" />
+              <select id="historyCategory" aria-label="Categoria"></select>
+              <select id="historyType" aria-label="Tipo"></select>
+              <select id="historyResolution" aria-label="Risoluzione"></select>
+              <label class="history-date"><span>Dal</span><input id="historyFrom" type="date" /></label>
+              <label class="history-date"><span>Al</span><input id="historyTo" type="date" /></label>
             </div>
-          </div>
-          <div class="history-body">
-            <div class="history-sidebar">
-              <div id="historyFilters" class="history-filters">
-                <div class="history-filter-group" data-filter="category">
-                  <span class="history-filter-label">Categoria</span>
-                  <button type="button" class="history-filter active" data-value="all">Tutti</button>
-                  <button type="button" class="history-filter" data-value="MOVIE">Film</button>
-                  <button type="button" class="history-filter" data-value="TV">Serie TV</button>
-                </div>
-                <div class="history-filter-group" data-filter="type">
-                  <span class="history-filter-label">Tipo</span>
-                  <button type="button" class="history-filter active" data-value="all">Tutti</button>
-                  <button type="button" class="history-filter" data-value="WEBDL">WEB-DL</button>
-                  <button type="button" class="history-filter" data-value="ENCODE">Encode</button>
-                </div>
+            <p class="history-hint">Per gli ID scrivi <code>tt0111161</code>, <code>tmdb:278</code>, <code>tvdb:</code> o <code>mal:</code>.</p>
+            <div class="history-bar">
+              <div class="history-tabs" id="historyTabs" role="group" aria-label="Esito">
+                <button type="button" data-result="all" aria-pressed="true">Tutti <span>0</span></button>
+                <button type="button" data-result="success" aria-pressed="false">Caricati <span>0</span></button>
+                <button type="button" data-result="moderation" aria-pressed="false">In moderazione <span>0</span></button>
+                <button type="button" data-result="error" aria-pressed="false">Falliti <span>0</span></button>
               </div>
-              <div id="historyList" class="history-list"></div>
+              <button id="historyReset" class="secondary small" type="button" hidden>Azzera filtri</button>
             </div>
-            <div id="historyDetail" class="history-detail">
-              <p id="historyEmpty" class="history-empty">Seleziona un upload per vederne i dettagli.</p>
-            </div>
-          </div>
-        </section>
+          </section>
+          <ul id="historyList" class="history-list"></ul>
+          <button id="historyMore" class="secondary" type="button" hidden>Mostra altri</button>
+        </div>
         <div class="settings-page" id="settingsPage" data-in="impostazioni">
           <section class="settings-card" data-page="generale">
             <header>

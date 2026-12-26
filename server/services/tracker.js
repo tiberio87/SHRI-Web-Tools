@@ -170,14 +170,15 @@ function createTracker({ settings, jobs, torrents, scene, dataDir }) {
         form.append('nfo', new Blob([content]), path.basename(nfo));
       }
     }
+    const size = await torrents.contentSize(torrent);
     if (uploading.has(torrent)) {
       throw new AppError(409, 'Upload già in corso per questo torrent.');
     }
     uploading.add(torrent);
-    return { torrent, form };
+    return { torrent, form, size };
   }
 
-  async function upload({ torrent, form }) {
+  async function upload({ torrent, form, size }) {
     try {
       const { secret, result } = await call('/api/torrents/upload', {
         method: 'POST',
@@ -187,10 +188,11 @@ function createTracker({ settings, jobs, torrents, scene, dataDir }) {
       if (result.ok) {
         rememberDownload(secret);
       }
-      return { ...result, message: result.data?.message || (result.ok ? 'Upload completato.' : '') };
+      return { ...result, size, message: result.data?.message || (result.ok ? 'Upload completato.' : '') };
     } catch (error) {
       return {
         ok: false,
+        size,
         error: `Nessuna risposta dal tracker (${error.name === 'TimeoutError' ? 'tempo scaduto' : error.cause?.code || error.message}). Controlla sul sito se il torrent è stato caricato prima di riprovare.`
       };
     } finally {

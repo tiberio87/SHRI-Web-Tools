@@ -27,7 +27,7 @@ function setup(t, routes, { key = 'chiave-api' } = {}) {
     dataDir,
     jobs,
     settings,
-    torrents: { resolveForUpload: async (payload) => payload.torrentPath },
+    torrents: { resolveForUpload: async (payload) => payload.torrentPath, contentSize: async () => 1234 },
     scene: { resolveNfo: (input) => jobs.resolveNfo(input) }
   });
   const upload = async (data = DATA) => tracker.upload(await tracker.parseUpload({ torrentPath, targetPath: '/x', data }));
@@ -123,4 +123,30 @@ test('storico upload e confronto delle versioni', (t) => {
   assert.equal(isNewer('6.0.0', '6.0.0'), false);
   assert.equal(isNewer('6.0.10', '6.0.9'), true);
   assert.equal(isNewer('5.9.9', '6.0.0-alpha.1'), false);
+});
+
+test('storico: le locandine si cercano una volta per titolo e si salvano', async (t) => {
+  const calls = [];
+  const history = createUploadHistory({
+    dataDir: tempDir(t),
+    fetchPoster: async ({ type, id }) => {
+      calls.push(`${type}/${id}`);
+      return { 7: { url: 'https://image.tmdb.org/t/p/w154/a.jpg', year: '2024' }, 8: { url: '', year: '' } }[id] || null;
+    }
+  });
+  history.add({ title: 'E1', category: 'TV', ids: { tmdb: 7 } });
+  history.add({ title: 'E2', category: 'TV', ids: { tmdb: '7' }, year: '2020' });
+  history.add({ title: 'Senza locandina', category: 'MOVIE', ids: { tmdb: 8 } });
+  history.add({ title: 'Senza ID', category: 'MOVIE', ids: { tmdb: 0 } });
+  history.add({ title: 'TMDB non risponde', category: 'MOVIE', ids: { tmdb: 9 } });
+  assert.equal((await history.fillPosters()).entries.length, 3);
+  assert.deepEqual(calls.sort(), ['movie/8', 'movie/9', 'tv/7']);
+  const byTitle = Object.fromEntries(history.list().entries.map((entry) => [entry.title, entry]));
+  assert.equal(byTitle.E1.year, '2024');
+  assert.equal(byTitle.E2.year, '2020');
+  assert.equal(byTitle.E2.poster, 'https://image.tmdb.org/t/p/w154/a.jpg');
+  assert.equal(byTitle['Senza locandina'].poster, '');
+  calls.length = 0;
+  await history.fillPosters();
+  assert.deepEqual(calls, ['movie/9']);
 });

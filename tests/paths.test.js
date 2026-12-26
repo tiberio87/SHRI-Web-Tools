@@ -115,3 +115,20 @@ test('disco: BDMV, VIDEO_TS e il loro contenuto portano alla cartella della rele
   assert.equal(findDiscFolder('/media/Film', isRoot), '');
   assert.equal(findDiscFolder('/media/BDMV/STREAM', isRoot), '', 'una cartella configurata non è una release');
 });
+
+test('ricerca: per nome, prima le cartelle, senza seguire i collegamenti né uscire', async (t) => {
+  const { root, outside, guard } = setup(t);
+  write(root, { 'Happy.Film.2020/Happy.Film.2020.mkv': '1', 'altro/happy.film.nfo': '1', '.happy.film/x.mkv': '1' });
+  write(outside, { 'happy film segreto.mkv': '1' });
+  fs.symlinkSync(outside, path.join(root, 'fuga'));
+  fs.symlinkSync(root, path.join(root, 'altro', 'giro happy film'));
+  const { search } = createFiles({ guard });
+  const { entries, truncated } = await search({ query: 'happy film' });
+  assert.equal(truncated, false);
+  assert.equal(entries[0].name, 'Happy.Film.2020');
+  assert.deepEqual(entries.slice(1).map((entry) => entry.name).sort(), ['Happy.Film.2020.mkv', 'giro happy film', 'happy.film.nfo']);
+  const scoped = await search({ query: 'happy', path: path.join(root, 'altro') });
+  assert.ok(!scoped.entries.some((entry) => entry.name === 'Happy.Film.2020.mkv'));
+  await assert.rejects(search({ query: 'happy', path: outside }), { status: 403 });
+  await assert.rejects(search({ query: 'a' }), { status: 400 });
+});
