@@ -288,17 +288,21 @@ body:not(.light) .theme-switch .icon-moon {
   font-size: 11px;
 }
 
-.options-actions {
+.upload-bar {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  /* Sempre visibile, anche quando il pannello scorre. */
-  position: sticky;
-  bottom: -16px;
-  z-index: 5;
-  margin: auto -14px -16px;
-  padding: 12px 14px 16px;
+  justify-content: center;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
   background: var(--panel);
+}
+
+.upload-bar button {
+  width: min(320px, 100%);
+}
+
+.app:not([data-source="file"], [data-source="dir"]) .upload-bar,
+body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
+  display: none;
 }
 
 #uploadWizardModal .modal-content {
@@ -315,9 +319,6 @@ body:not(.light) .theme-switch .icon-moon {
     width: calc(100% - 24px);
   }
 
-  body:has(#uploadWizardModal:not(.hidden)) .options-actions {
-    visibility: hidden;
-  }
 }
 
 /* ===== File scelto: una riga nell'intestazione ===== */
@@ -388,10 +389,6 @@ body:not(.light) .theme-switch .icon-moon {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.workspace-body > .is-last {
-  order: 1;
 }
 
 .count-badge {
@@ -982,24 +979,15 @@ body:not(.light) .theme-switch .icon-moon {
 
   .app:is([data-source="file"], [data-source="dir"]):not(.browser-open) .file-browser,
   .app.browser-open .workspace-body,
-  .app.browser-open .options-panel > :not(.options-actions),
+  .app.browser-open :is(.options-panel, .upload-bar),
   .app:is([data-view="upload"], [data-view="mkv"]):not([data-source="file"], [data-source="dir"]) .workspace-body,
-  .app:not([data-source="file"], [data-source="dir"]) .options-panel > :not(.options-actions),
-  .app:not([data-source="file"], [data-source="dir"]) #openUploadWizardBtn,
-  .app:not([data-source="file"], [data-source="dir"]) .options-actions:has(#reopenLastUploadBtn.hidden) {
-    display: none;
-  }
-
   .app:not([data-source="file"], [data-source="dir"]) .options-panel {
-    padding: 0;
-    border: 0;
-    background: none;
+    display: none;
   }
 
   .app:not([data-source="file"], [data-source="dir"]) .file-browser,
   .app.browser-open .file-browser {
     flex: 1;
-    padding-bottom: 84px;
   }
 
   .options-list {
@@ -1008,18 +996,11 @@ body:not(.light) .theme-switch .icon-moon {
   }
 
   /* In colonna unica il pannello è in fondo alla pagina: il pulsante resta a portata. */
-  .options-actions {
+  .upload-bar {
     position: fixed;
     inset: auto 0 0;
     z-index: 20;
-    flex-direction: row;
-    margin: 0;
     padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--border);
-  }
-
-  .options-actions button {
-    flex: 1;
   }
 
   .options-panel {
@@ -1187,18 +1168,14 @@ body:not(.light) .theme-switch .icon-moon {
   display: none;
 }
 
-/* Al centro: in basso a destra coprirebbe il pulsante Upload Wizard. */
+/* Al centro, sopra il pulsante Upload. */
 .toast {
   right: auto;
+  bottom: 76px;
   left: 50%;
   translate: -50% 0;
 }
 
-@media (max-width: 1200px) {
-  .toast {
-    bottom: 76px;
-  }
-}
 
 .mkv-log {
   background: var(--toast-success-bg);

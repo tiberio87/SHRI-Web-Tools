@@ -154,7 +154,7 @@ docker compose up -d --build
 1. In **Upload** scegli un file. Per una stagione o un disco premi **Usa** accanto alla cartella.
 2. Solo per i Blu-ray: in **BDInfo** seleziona la playlist del film e avvia la scansione.
 3. Controlla **Titolo Upload**, **Metadata** e i dettagli. Correggi ciò che non torna.
-4. Scegli le opzioni (a destra, o in fondo alla pagina su telefono) e premi **Upload Wizard**.
+4. Scegli le opzioni (a destra, o in fondo alla pagina su telefono) e premi **Upload**.
 5. Se i nomi non seguono le regole, l'app chiede se vuoi rinominare: puoi farlo o continuare così. Poi partono gli screenshot, che vengono caricati sull'host immagini.
 6. Segui i passi: duplicati, torrent, screenshot e descrizione.
 7. Leggi il riepilogo e conferma. L'upload parte **solo dopo la conferma**.
@@ -166,7 +166,7 @@ docker compose up -d --build
 |---|---|
 | Nessuna cartella nell'elenco | I volumi montati e `SHRI_MEDIA_DIRS`: i percorsi sono quelli dentro il container |
 | Permesso negato su rinomina o tag | `PUID` e `PGID` devono poter scrivere nei media |
-| **Upload Wizard** non si apre con un Blu-ray | Manca la scansione BDInfo della playlist selezionata |
+| **Upload** non va avanti con un Blu-ray | Manca la scansione BDInfo della playlist selezionata |
 | L'upload resta bloccato sugli screenshot | Ne servono almeno 3 pronti: controlla la chiave dell'host immagini |
 | Titolo o anno sbagliati | Scrivi l'ID IMDb in **Metadata** e premi **Rileva** |
 | Il client torrent non risponde | Dentro un container `127.0.0.1` è il container stesso: usa l'IP del server |

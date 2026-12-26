@@ -149,7 +149,7 @@
 
         <section class="section hidden" id="mediaReportSection" data-in="upload">
           <div class="section-header">
-            <h2 id="mediaReportTitle">MediaInfo</h2>
+            <h2>BDInfo</h2>
             <div id="mediaReportActions" class="section-actions"></div>
           </div>
           <div id="mediaReport" class="media-report"></div>
@@ -438,6 +438,7 @@
             </div>
           </div>
           <div id="audioLangHint" class="hint">Lingue audio rilevate: -</div>
+          <div id="mediaInfoSummary" class="media-report"></div>
         </section>
 
         <section class="section" id="mkvTagsSection" data-in="mkv">
@@ -1064,6 +1065,10 @@
           </section>
         </div>
       </main>
+
+      <div class="upload-bar" data-in="upload">
+        <button id="openUploadWizardBtn" class="primary" type="button">Upload</button>
+      </div>
     </div>
 
     <aside class="options-panel" id="uploadOptionsPanel" data-in="upload" aria-label="Opzioni upload">
@@ -1111,10 +1116,6 @@
       </div>
       <button id="saveUploadOptionsBtn" class="secondary small" type="button" disabled>Salva come predefinite</button>
       <div class="hint">Prima dell’upload le rivedi nel riepilogo. Alcune richiedono permessi sul tracker.</div>
-      <div class="options-actions">
-        <button id="reopenLastUploadBtn" class="secondary hidden" type="button">Riapri ultimo upload</button>
-        <button id="openUploadWizardBtn" class="success" type="button">Upload Wizard</button>
-      </div>
     </aside>
   </div>
 
@@ -1205,7 +1206,7 @@
         <div id="warningList" class="warning-list"></div>
       </div>
       <div id="renameHint" class="hint" role="status"></div>
-      <label class="checkbox rename-ask"><input id="askRenameCheckbox" type="checkbox" />Chiedimelo ogni volta che apro l’Upload Wizard</label>
+      <label class="checkbox rename-ask"><input id="askRenameCheckbox" type="checkbox" />Chiedimelo ogni volta che premo Upload</label>
       <div class="confirm-actions">
         <button id="skipRenameBtn" class="secondary" type="button">Continua senza rinominare</button>
         <button id="applyRenameBtn" class="primary" type="button">Rinomina</button>
@@ -1289,7 +1290,7 @@
     <div class="modal-backdrop"></div>
     <div class="modal-content modal-wide wizard-modal">
       <div class="modal-header">
-        <h2>Upload Wizard</h2>
+        <h2>Upload</h2>
         <div class="modal-actions">
           <button id="closeUploadWizardBtn" class="secondary small">Chiudi</button>
         </div>
@@ -1332,8 +1333,8 @@
               </div>
               <div class="wizard-rules-footer">
                 Questo step verifica la coerenza dei nomi con le rules in base ai dati rilevati e alle impostazioni
-                correnti. Sei comunque libero di procedere. Se devi correggere qualcosa rinomina i file nella
-                schermata principale e poi riapri il Wizard
+                correnti. Sei comunque libero di procedere. Se devi correggere qualcosa chiudi questa
+                finestra, premi Rinomina accanto al titolo e poi di nuovo Upload.
               </div>
             </div>
           </section>

@@ -62,15 +62,14 @@ export function createRenameFlow({
     }
   }
 
-  // Scheda BDInfo (Blu-ray) o MediaInfo (file singoli e DVD).
+  // Per i Blu-ray la scheda BDInfo, in alto perché la scansione è obbligatoria.
+  // Per file singoli e DVD il riassunto MediaInfo, in fondo ai dettagli.
   function updateMediaReport() {
     const isBdmv = isBdmvStructure();
     const isDisc = state.kind === 'dir' && isDiscStructure();
     const isVisible = Boolean(state.targetPath && (isBdmv || (state.mainVideo && (state.kind === 'file' || isDisc))));
-    ui.mediaReportSection.classList.toggle('hidden', !isVisible);
-    // La scansione BDInfo è obbligatoria: per i Blu-ray la scheda sta in alto.
-    ui.mediaReportSection.classList.toggle('is-last', !isBdmv);
-    ui.mediaReportTitle.textContent = isBdmv ? 'BDInfo' : 'MediaInfo';
+    ui.mediaReportSection.classList.toggle('hidden', !isVisible || !isBdmv);
+    ui.mediaInfoSummary.replaceChildren();
     ui.mediaReportActions.replaceChildren();
     ui.mediaReport.replaceChildren();
     if (!isVisible) {
@@ -249,7 +248,7 @@ export function createRenameFlow({
       const info = document.createElement('pre');
       info.className = 'plan-mediainfo';
       info.textContent = buildMediaInfoShort();
-      ui.mediaReport.appendChild(info);
+      ui.mediaInfoSummary.appendChild(info);
     }
   }
 

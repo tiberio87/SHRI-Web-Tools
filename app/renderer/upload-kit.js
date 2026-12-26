@@ -4,8 +4,7 @@ import { state, debugState } from './state.js';
 import {
   UNIT3D_CATEGORY_ID,
   SHRI_TYPE_ID,
-  UNIT3D_RESOLUTION_ID,
-  LAST_UPLOAD_STORAGE_KEY
+  UNIT3D_RESOLUTION_ID
 } from './constants.js';
 import { renderBbcodePreview } from './bbcode.js';
 import { applyPathMappings } from './path-utils.js';
@@ -78,7 +77,6 @@ export function createUploadKit(deps) {
   let lastTorrentPageUrl = '';
   let lastTrackerTorrentPath = '';
   let lastJobDir = '';
-  let reopenMode = false;
   let appVersion = '';
   window.api?.getAppVersion?.().then((v) => { appVersion = v || ''; }).catch(() => {});
 
@@ -475,33 +473,6 @@ export function createUploadKit(deps) {
     return safe ? `${safe}.torrent` : 'tracker.torrent';
   }
 
-  function readLastUpload() {
-    try {
-      const raw = localStorage.getItem(LAST_UPLOAD_STORAGE_KEY);
-      if (!raw) {
-        return null;
-      }
-      return JSON.parse(raw);
-    } catch {
-      return null;
-    }
-  }
-
-  function writeLastUpload(data) {
-    if (!data) {
-      return;
-    }
-    localStorage.setItem(LAST_UPLOAD_STORAGE_KEY, JSON.stringify(data));
-  }
-
-  function updateReopenUploadButton() {
-    if (!ui.reopenLastUploadBtn) {
-      return;
-    }
-    const last = readLastUpload();
-    ui.reopenLastUploadBtn.classList.toggle('hidden', !last);
-  }
-
   function getClientMappings(settings, useTransmission) {
     const list = useTransmission ? settings?.transmissionPathMappings : settings?.qbitPathMappings;
     if (Array.isArray(list) && list.length) {
@@ -548,14 +519,6 @@ export function createUploadKit(deps) {
       return applyPathMappings(basePath, mappings);
     }
     return basePath;
-  }
-
-  function hasClientSavePath(settings) {
-    const client = settings?.torrentClient || 'qbit';
-    if (client === 'transmission') {
-      return Boolean(settings?.transmissionSavePath);
-    }
-    return Boolean(settings?.qbitSavePath);
   }
 
   function extractDownloadUrl(result) {
@@ -622,9 +585,6 @@ export function createUploadKit(deps) {
   function canSendToClient(settings) {
     const client = settings?.torrentClient || 'qbit';
     if (!lastTrackerTorrentPath) {
-      return false;
-    }
-    if (reopenMode && !hasClientSavePath(settings)) {
       return false;
     }
     if (client === 'transmission') {
@@ -717,7 +677,6 @@ export function createUploadKit(deps) {
     if (!ui.postUploadModal) {
       return;
     }
-    reopenMode = false;
     lastUploadDownloadUrl = extractDownloadUrl(result);
     const baseUrl = settings?.unit3dBaseUrl || '';
     lastTorrentPageUrl = extractTorrentPageUrl(result, baseUrl);
@@ -742,57 +701,12 @@ export function createUploadKit(deps) {
     ui.postUploadModal.classList.remove('hidden');
   }
 
-  function openLastUploadModal() {
-    const last = readLastUpload();
-    if (!last) {
-      reopenMode = false;
-      showToast('Nessun upload recente.', 'info');
-      updateReopenUploadButton();
-      return;
-    }
-    reopenMode = true;
-    const settings = loadSettings();
-    lastUploadDownloadUrl = last.downloadUrl || '';
-    lastTorrentPageUrl = last.torrentPageUrl || '';
-    lastTrackerTorrentPath = last.torrentPath || '';
-    setTorrentPageLink(lastTorrentPageUrl);
-    const outputDir = last.jobDir || buildTrackerOutputDir(settings, last.title || '');
-    lastJobDir = outputDir;
-    if (ui.downloadTrackerTorrentBtn) {
-      ui.downloadTrackerTorrentBtn.disabled = !lastUploadDownloadUrl || !outputDir;
-    }
-    updateSaveTorrentButton();
-    if (ui.sendToClientBtn) {
-      ui.sendToClientBtn.disabled = !canSendToClient(settings);
-    }
-    populateQbitCategorySelect(settings, last.category);
-    const timeLabel = last.createdAt ? new Date(last.createdAt).toLocaleString() : '';
-    const titleLabel = last.title ? `Ultimo upload: ${last.title}` : 'Ultimo upload';
-    const hintParts = [titleLabel, timeLabel].filter(Boolean);
-    const baseHint = hintParts.join(' · ');
-    const savePathMissing = !hasClientSavePath(settings);
-    if (savePathMissing) {
-      setPostUploadHint(`${baseHint} | Imposta un Save path nelle impostazioni per riaprire l'ultimo upload.`);
-    } else if (!outputDir) {
-      setPostUploadHint(`${baseHint} | Imposta la cartella output .torrent nelle impostazioni.`);
-    } else if (!lastUploadDownloadUrl) {
-      setPostUploadHint(`${baseHint} | URL di download non disponibile nella risposta del tracker.`);
-    } else {
-      setPostUploadHint(`${baseHint} | Salvataggio in: ${outputDir}`);
-    }
-    ui.postUploadModal.classList.remove('hidden');
-  }
-
   function closePostUploadModal() {
     ui.postUploadModal?.classList.add('hidden');
-    // Dopo un upload reale (non in modalità riapertura dell'ultimo upload),
-    // riporta l'utente alla schermata iniziale pulita: chiudi il wizard e
-    // azzera la sorgente analizzata, altrimenti il vecchio file resterebbe
-    // visibile nella zona sorgente dopo il caricamento.
-    if (!reopenMode) {
-      closeUploadWizard?.();
-      resetSource?.();
-    }
+    // Dopo l'upload si torna alla schermata iniziale: altrimenti il vecchio
+    // file resterebbe scelto.
+    closeUploadWizard?.();
+    resetSource?.();
   }
 
   async function downloadTrackerTorrent() {
@@ -820,7 +734,7 @@ export function createUploadKit(deps) {
       ui.downloadTrackerTorrentBtn.disabled = true;
     }
     try {
-      const fileName = buildTrackerTorrentFilename(reopenMode ? readLastUpload()?.title : '');
+      const fileName = buildTrackerTorrentFilename();
       const result = await window.api.unit3dDownloadTorrent({
         downloadUrl: lastUploadDownloadUrl,
         outputDir,
@@ -831,14 +745,6 @@ export function createUploadKit(deps) {
         updateSaveTorrentButton();
         showToast('Torrent scaricato.', 'success');
         setPostUploadHint(`Salvato in: ${result.outputPath || outputDir}`);
-        const last = readLastUpload() || {};
-        writeLastUpload({
-          ...last,
-          torrentPath: lastTrackerTorrentPath,
-          downloadUrl: lastUploadDownloadUrl || last.downloadUrl || '',
-          title: last.title || ui.uploadTitleInput?.value || '',
-          createdAt: last.createdAt || Date.now()
-        });
         if (ui.sendToClientBtn) {
           ui.sendToClientBtn.disabled = !canSendToClient(settings);
         }
@@ -873,10 +779,6 @@ export function createUploadKit(deps) {
     }
     if (isTransmission && !settings.transmissionHost) {
       showToast('Configura Transmission nelle Impostazioni.', 'warning');
-      return;
-    }
-    if (reopenMode && !hasClientSavePath(settings)) {
-      showToast('Imposta un Save path nelle impostazioni per riaprire l\'ultimo upload.', 'warning');
       return;
     }
     const clientMappings = isTransmission ? settings.transmissionPathMappings : settings.qbitPathMappings;
@@ -1875,8 +1777,6 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
           category: summary.category || '',
           createdAt: Date.now()
         };
-        writeLastUpload(snapshot);
-        updateReopenUploadButton();
         openPostUploadModal(result, settings, summary.category);
         try {
           let trackerHost = settings.unit3dBaseUrl || '';
@@ -3123,12 +3023,6 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         }
       });
     }
-    if (ui.reopenLastUploadBtn) {
-      ui.reopenLastUploadBtn.addEventListener('click', () => {
-        openLastUploadModal();
-      });
-    }
-
     if (ui.generateScreensBtn) {
       ui.generateScreensBtn.addEventListener('click', generateScreenshots);
     }
@@ -3222,7 +3116,6 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       });
     }
 
-    updateReopenUploadButton();
   }
 
   async function saveMediaInfoToJobDir() {

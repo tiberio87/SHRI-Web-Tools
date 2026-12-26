@@ -1,5 +1,4 @@
 export const THEME_STORAGE_KEY = 'shri-renamer-theme';
-export const LAST_UPLOAD_STORAGE_KEY = 'shri-renamer-last-upload';
 export const ANNOUNCE_BASE = 'https://shareisland.org/announce/';
 
 export const UNIT3D_CATEGORY_ID = {
@@ -200,7 +199,7 @@ export const RULES_SECTIONS = [
       {
         label: 'WEB-DL / WEBRip',
         pattern:
-          'Titolo Anno LINGUA Edizione Hybrid Repack Risoluzione UHD Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
+          'Titolo Anno LINGUA Edizione Hybrid Repack Risoluzione Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
       },
       {
         label: 'Encode',
@@ -225,7 +224,7 @@ export const RULES_SECTIONS = [
       {
         label: 'WEB-DL / WEBRip',
         pattern:
-          'Titolo Anno S## LINGUA Edizione Hybrid Repack Risoluzione UHD Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
+          'Titolo Anno S## LINGUA Edizione Hybrid Repack Risoluzione Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
       },
       {
         label: 'Encode',
@@ -250,7 +249,7 @@ export const RULES_SECTIONS = [
       {
         label: 'WEB-DL / WEBRip',
         pattern:
-          'Titolo Anno S##E## Tit_Ep Parte LINGUA Edizione Hybrid Repack Risoluzione UHD Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
+          'Titolo Anno S##E## Tit_Ep Parte LINGUA Edizione Hybrid Repack Risoluzione Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
       },
       {
         label: 'Encode',

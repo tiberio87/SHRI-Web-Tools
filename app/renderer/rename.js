@@ -16,6 +16,12 @@ import {
 } from './media-utils.js';
 import { extractTokensPresent } from './parsing-tools.js';
 
+// Regola 9.5.11: UHD solo per i 2160p da disco (Full Disc, Remux, Encode BluRay), mai per i WEB.
+export function isUhdRelease({ format, source, resolution }) {
+  return /2160p/i.test(String(resolution || ''))
+    && (format === 'Full Disc' || format === 'Remux' || (format === 'Encode' && /BLURAY/i.test(String(source || ''))));
+}
+
 export function createRenameTools(deps) {
   const {
     state,
@@ -146,18 +152,10 @@ export function createRenameTools(deps) {
     if (format === 'Full Disc' && data.region) {
       tokens.push(data.region);
     }
-    const is2160p = /2160p/i.test(String(data.resolution || ''));
-    const sourceIsBluray = typeof data.source === 'string' && /BLURAY/i.test(data.source);
-    const uhdFromEncodeBluray = format === 'Encode' && sourceIsBluray && is2160p;
-    // Il tag UHD va indicato solo per Full Disc, Remux o Encode BluRay in 2160p.
-    // Le release WEB (WEB-DL/WEBRip), anche in 2160p, non devono avere il tag UHD.
-    const uhdEligibleFormat = format === 'Full Disc'
-      || format === 'Remux'
-      || uhdFromEncodeBluray;
-    const isTv = isEpisode || isSeason;
+    const uhdRelease = isUhdRelease({ ...data, format });
     const wantsUhd = data.tokenStyle === 'title'
-      ? (data.uhd && !isTv && is2160p && uhdEligibleFormat)
-      : uhdFromEncodeBluray;
+      ? (data.uhd && uhdRelease)
+      : (uhdRelease && format === 'Encode');
     if (wantsUhd) {
       const sourceHasUhd = typeof data.source === 'string' && /\bUHD\b/i.test(data.source);
       if (!sourceHasUhd) {

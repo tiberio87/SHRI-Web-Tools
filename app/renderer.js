@@ -26,7 +26,7 @@ import {
 import { createUploadKit } from './renderer/upload-kit.js';
 import { createUploadHistory } from './renderer/upload-history.js';
 import { createMetadataTools, hasCjkChars } from './renderer/metadata.js';
-import { createRenameTools } from './renderer/rename.js';
+import { createRenameTools, isUhdRelease } from './renderer/rename.js';
 import { getParentPath, getPathBaseName, stripExtension } from './renderer/path-utils.js';
 import { createLogger } from './renderer/logger.js';
 import { createThemeTools } from './renderer/theme.js';
@@ -97,6 +97,18 @@ function updateRenameBadge(plan) {
 
 function setHint(target, text) {
   target.textContent = text || '';
+}
+
+// Si aggiorna da sola quando cambiano formato, sorgente o risoluzione. A parità
+// di questi resta come l'ha messa l'utente.
+let uhdFlagKey = '';
+function updateUhdFlag() {
+  const { format, source, resolution } = getFormState();
+  const key = [state.targetPath, format, source, resolution].join('|');
+  if (key !== uhdFlagKey) {
+    uhdFlagKey = key;
+    ui.uhdCheckbox.checked = isUhdRelease({ format, source, resolution });
+  }
 }
 
 function updateVideoCodecMenu() {
@@ -611,7 +623,7 @@ function setWizardStep(index) {
   if (clamped === 0) {
     updateWizardRulesCheck(getFormState());
     dupeCheck?.runWizardDupeCheck?.();
-    // La generazione screenshot in background parte entrando nell'Upload Wizard
+    // La generazione screenshot in background parte entrando nella finestra Upload
     // (step Rules Check), non alla selezione del file: così non va in conflitto
     // con la rinomina file/cartella (FFmpeg terrebbe occupato il file) ed evita
     // lavoro inutile per chi usa solo il tool di rinomina. Per i Blu-ray qui il
@@ -650,7 +662,7 @@ function showBdInfoBlocker() {
 
 function canOpenUploadWizard() {
   if (!state.targetPath) {
-    showToast('Carica un file o una cartella per avviare il wizard.', 'warning');
+    showToast('Carica un file o una cartella per fare l’upload.', 'warning');
     return false;
   }
   if (showBdInfoBlocker()) {
@@ -1756,7 +1768,10 @@ const renameFlow = createRenameFlow({
   cancelBdInfo,
   scanBdInfoPlaylist: () => scanSelectedBdInfoPlaylist(),
   updateVisibility,
-  updateFormatServiceSuggest,
+  updateFormatServiceSuggest: () => {
+    updateFormatServiceSuggest();
+    updateUhdFlag();
+  },
   getMediaInfoText: (path) => window.api.getMediaInfoText(path),
   previewRename: (payload) => window.api.previewRename(payload),
   copyToClipboard,

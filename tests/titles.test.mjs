@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRenameTools } from '../app/renderer/rename.js';
+import { createRenameTools, isUhdRelease } from '../app/renderer/rename.js';
 import { createMetadataTools } from '../app/renderer/metadata.js';
 import { applyFolderRenamePath, applyPathMappings, isSamePath, sanitizeName } from '../app/renderer/path-utils.js';
 import { buildMkvTitle, collectTrackEdits, formatEpisodeToken, pickReferenceLayout } from '../app/renderer/mkv-titles.js';
@@ -55,6 +55,16 @@ test('titolo: ordine dei campi per ogni formato', () => {
 test('titolo: UHD mai per le release WEB', () => {
   assert.doesNotMatch(title({ format: 'WEB-DL', service: 'NF', resolution: '2160p', uhd: true }), /UHD/);
   assert.match(title({ format: 'Encode', source: 'BluRay', resolution: '2160p', uhd: true }), /2160p UHD BluRay/);
+});
+
+test('UHD: solo i 2160p da disco, serie comprese (regola 9.5.11)', () => {
+  const uhd = (format, source, resolution = '2160p') => isUhdRelease({ format, source, resolution });
+  assert.ok(uhd('Remux', 'BluRay') && uhd('Full Disc', 'BluRay') && uhd('Encode', 'UHD BluRay'));
+  assert.ok(!uhd('WEB-DL', '') && !uhd('WEBRip', '') && !uhd('', '') && !uhd('Encode', '') && !uhd('Remux', 'BluRay', '1080p'));
+  assert.match(
+    title({ type: 'tv-season', season: '1', format: 'Remux', source: 'BluRay', resolution: '2160p', uhd: true }),
+    /S01 ITA - ENG 2160p UHD BluRay REMUX/
+  );
 });
 
 test('titolo: episodi, multi-episodio e stagioni', () => {
