@@ -43,12 +43,12 @@ import { createDupeCheckTools } from './renderer/dupe-check.js';
 import { createMkvTagger } from './renderer/mkv-tagger.js';
 import { initNavigation, showSettingsPage } from './renderer/navigation.js';
 import { createUploadOptions } from './renderer/upload-options.js';
+import { getUploadChecks, summarizeUploadChecks } from './renderer/upload-checks.js';
 
 // ===== Module state & runtime flags =====
 let currentTorrentRequestId = null;
 let settingsSnapshot = '';
 let settingsDirty = false;
-let wizardStepIndex = 0;
 let torrentGenerator = 'node';
 let sourceAskedForPath = '';
 let formatAskedForPath = '';
@@ -61,7 +61,6 @@ let updateAutoDetectControls = () => {};
 let manualDetectFromInputs = async () => {};
 let mkvTagger = null;
 const torrentLogLines = [];
-const WIZARD_STEP_COUNT = 3;
 
 // ===== Core services (logger/theme/feedback) =====
 const LANGUAGE_CODES_PATTERN = Array.from(new Set([...Object.values(LANG_MAP), 'MULTI']))
@@ -364,6 +363,7 @@ function resetAllInputs(options = {}) {
 
 function resetSource() {
   uploadKit?.resetScreensForSource?.();
+  dupeCheck.reset();
   state.targetPath = null;
   state.kind = null;
   state.videoFiles = [];
@@ -590,64 +590,56 @@ function updateSettingsDirtyFlag() {
   document.querySelector('.rail-link[data-view="impostazioni"]').classList.toggle('has-changes', settingsDirty);
 }
 
-function setWizardStep(index) {
-  if (!ui.uploadWizardTrack) {
-    return;
-  }
-  const safeIndex = Number.isFinite(index) ? index : 0;
-  const clamped = Math.max(0, Math.min(safeIndex, WIZARD_STEP_COUNT - 1));
-  wizardStepIndex = clamped;
-  ui.uploadWizardTrack.style.transform = `translateX(-${clamped * 100}%)`;
-  if (ui.uploadWizardSteps) {
-    const buttons = ui.uploadWizardSteps.querySelectorAll('.wizard-step-btn');
-    buttons.forEach((button) => {
-      const stepIndex = Number(button.dataset.step);
-      const isActive = stepIndex === clamped;
-      button.classList.toggle('active', isActive);
-      if (isActive) {
-        button.setAttribute('aria-current', 'step');
-      } else {
-        button.removeAttribute('aria-current');
-      }
+// Riempie la finestra Upload: una pagina sola, dal controllo dei nomi all'invio.
+async function prepareUploadPage() {
+  const sourcePath = state.targetPath;
+  updateWizardRulesCheck(getFormState());
+  dupeCheck.runWizardDupeCheck({ retry: true });
+  prepareTorrentStep();
+  refreshUploadChecks();
+  await uploadKit.prepareUploadKitStep();
+  // Gli screenshot partono qui e non alla selezione del file: FFmpeg lo terrebbe
+  // occupato durante la rinomina. Per i Blu-ray il BDInfo c'è già, quindi si sa
+  // da quale file prenderli.
+  if (state.mainVideo && state.targetPath === sourcePath) {
+    uploadKit.autoGenerateScreens().catch((err) => {
+      logDebug('screens: auto-generazione fallita', { error: err?.message || String(err) });
     });
-  }
-  if (ui.wizardStepStatus) {
-    ui.wizardStepStatus.textContent = `Step ${clamped + 1} di ${WIZARD_STEP_COUNT}`;
-  }
-  if (ui.wizardPrevBtn) {
-    ui.wizardPrevBtn.disabled = clamped === 0;
-  }
-  if (ui.wizardNextBtn) {
-    ui.wizardNextBtn.disabled = clamped === WIZARD_STEP_COUNT - 1;
-  }
-  if (clamped === 0) {
-    updateWizardRulesCheck(getFormState());
-    dupeCheck?.runWizardDupeCheck?.();
-    // La generazione screenshot in background parte entrando nella finestra Upload
-    // (step Rules Check), non alla selezione del file: così non va in conflitto
-    // con la rinomina file/cartella (FFmpeg terrebbe occupato il file) ed evita
-    // lavoro inutile per chi usa solo il tool di rinomina. Per i Blu-ray qui il
-    // BDInfo c'è già, quindi si sa da quale file prenderli.
-    if (state.mainVideo) {
-      uploadKit.autoGenerateScreens?.().catch((err) => {
-        logDebug('screens: auto-generazione fallita', { error: err?.message || String(err) });
-      });
-    }
-  } else if (clamped === 1) {
-    prepareTorrentStep();
-  } else if (clamped === 2) {
-    uploadKit?.prepareUploadKitStep?.();
   }
 }
 
-async function confirmWizardAdvance(targetStep) {
-  if (wizardStepIndex !== 0 || targetStep <= 0) {
-    return true;
+const CHECK_ICONS = { ok: '✓', warn: '!', missing: '✕', loading: '…' };
+
+function refreshUploadChecks() {
+  if (ui.uploadWizardModal.classList.contains('hidden')) {
+    return;
   }
-  if (!dupeCheck?.hasDupes?.()) {
-    return true;
-  }
-  return openConfirmModal('Sono stati trovati possibili duplicati. Vuoi continuare?');
+  const checks = getUploadChecks({
+    badNames: ui.uploadWizardModal.querySelectorAll('.wizard-rules-block:not(.hidden) .wizard-rule-badge.bad').length,
+    dupes: dupeCheck.getResult(),
+    torrentReady: Boolean(state.lastTorrentPath),
+    torrentBusy: ui.generateTorrentBtn.disabled,
+    ...uploadKit.getContentChecks()
+  });
+  ui.uploadChecks.replaceChildren(...checks.map((check) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `upload-check ${check.status}`;
+    chip.dataset.target = check.id;
+    const icon = document.createElement('span');
+    icon.className = 'upload-check-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = CHECK_ICONS[check.status];
+    const text = document.createElement('small');
+    text.textContent = check.text;
+    chip.append(icon, check.label, text);
+    return chip;
+  }));
+  ui.uploadChecksSummary.textContent = summarizeUploadChecks(checks);
+}
+
+function showUploadSection(id) {
+  ui.uploadWizardModal.querySelector(`[data-check="${id}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
 // Se manca la scansione BDInfo lo dice e porta al pulsante per avviarla.
@@ -677,12 +669,12 @@ function canOpenUploadWizard() {
   return true;
 }
 
-function openUploadWizard(step = 0) {
+function openUploadWizard() {
   if (!canOpenUploadWizard()) {
     return;
   }
   ui.uploadWizardModal.classList.remove('hidden');
-  setWizardStep(step);
+  prepareUploadPage();
 }
 
 // ===== Finestra di rinomina =====
@@ -886,9 +878,12 @@ function prepareTorrentStep() {
     ui.torrentRootName.textContent = rootName || '-';
   }
 
-  setHint(ui.torrentHint, '');
-  setTorrentGeneratorHint(useMkbrr ? 'mkbrr' : 'node');
-  resetTorrentProgress();
+  // Riaperta mentre il torrent si sta creando: l'avanzamento resta.
+  if (!ui.generateTorrentBtn.disabled) {
+    setHint(ui.torrentHint, '');
+    setTorrentGeneratorHint(useMkbrr ? 'mkbrr' : 'node');
+    resetTorrentProgress();
+  }
 
   // Ripristina automaticamente torrent dalla cartella job se già generato
   uploadKit?.restoreJobStateIfNeeded?.().then(() => {
@@ -896,19 +891,8 @@ function prepareTorrentStep() {
       const name = state.lastTorrentPath.replace(/\\/g, '/').split('/').pop();
       setHint(ui.torrentHint, `Torrent trovato: ${name}`);
     }
+    refreshUploadChecks();
   }).catch(() => {});
-}
-
-function openTorrentModal() {
-  if (!state.targetPath) {
-    showToast('Scegli prima un file o una cartella.', 'warning');
-    return;
-  }
-  openUploadWizard(1);
-}
-
-function closeTorrentModal() {
-  resetTorrentProgress();
 }
 
 function setTorrentProgress(value) {
@@ -1593,7 +1577,8 @@ const dupeCheck = createDupeCheckTools({
   loadSettings,
   getFormState,
   showToast,
-  logDebug
+  logDebug,
+  onChange: refreshUploadChecks
 });
 
 mkvTagger = createMkvTagger({
@@ -1771,6 +1756,7 @@ const renameFlow = createRenameFlow({
   updateFormatServiceSuggest: () => {
     updateFormatServiceSuggest();
     updateUhdFlag();
+    dupeCheck.schedule();
   },
   getMediaInfoText: (path) => window.api.getMediaInfoText(path),
   previewRename: (payload) => window.api.previewRename(payload),
@@ -2123,6 +2109,7 @@ async function loadPath(targetPath) {
   targetPath = scan.targetPath;
 
   uploadKit?.resetScreensForSource?.();
+  dupeCheck.reset();
   resetAllInputs({ skipPreview: true });
   clearWizardRulesCheck();
 
@@ -2244,7 +2231,9 @@ const uploadKit = createUploadKit({
   loadSettings,
   metadataTools,
   logDebug,
-  openWizardStep: (step) => openUploadWizard(step),
+  getDupeResult: () => dupeCheck.getResult(),
+  onChecksChange: refreshUploadChecks,
+  showUploadSection,
   openConfirmModal,
   setHint,
   showToast,
@@ -2400,12 +2389,6 @@ if (ui.applyNameSuggestBtn) {
   });
 }
 
-if (ui.openTorrentBtn) {
-  ui.openTorrentBtn.addEventListener('click', () => {
-    openTorrentModal();
-  });
-}
-
 ui.autoDetectBtn.addEventListener('click', async () => {
   await manualDetectFromInputs();
 });
@@ -2526,10 +2509,13 @@ if (ui.generateTorrentBtn) {
       mkbrrWorkers: settings.torrentMkbrrWorkers
     };
     ui.generateTorrentBtn.disabled = true;
+    state.lastTorrentPath = '';
+    refreshUploadChecks();
     ui.cancelTorrentBtn.classList.remove('hidden');
     const result = await window.api.createTorrent(payload);
     ui.generateTorrentBtn.disabled = false;
     ui.cancelTorrentBtn.classList.add('hidden');
+    refreshUploadChecks();
     if (state.targetPath !== payload.targetPath) {
       // Nel frattempo è stata scelta un'altra sorgente.
       showToast(result?.ok ? 'Torrent creato per la sorgente precedente.' : result?.error || 'Errore nella generazione.', 'info');
@@ -2538,6 +2524,7 @@ if (ui.generateTorrentBtn) {
     logDebug('createTorrent result', result);
     if (result?.ok) {
       state.lastTorrentPath = result.outputPath || '';
+      refreshUploadChecks();
       const toastMessage = result.warning
         ? `Torrent creato. ${result.warning}`
         : 'Torrent creato.';
@@ -2550,6 +2537,9 @@ if (ui.generateTorrentBtn) {
     } else {
       setHint(ui.torrentHint, result?.error || 'Errore nella generazione.');
       resetTorrentProgress();
+      // Se quello di prima è ancora buono si riprende.
+      await uploadKit.restoreJobStateIfNeeded();
+      refreshUploadChecks();
     }
   });
 }
@@ -2583,6 +2573,12 @@ window.addEventListener('beforeunload', (event) => {
 if (ui.openUploadWizardBtn) {
   ui.openUploadWizardBtn.addEventListener('click', startUploadWizard);
 }
+ui.uploadChecks.addEventListener('click', (event) => {
+  const chip = event.target.closest('[data-target]');
+  if (chip) {
+    showUploadSection(chip.dataset.target);
+  }
+});
 if (ui.closeUploadWizardBtn) {
   ui.closeUploadWizardBtn.addEventListener('click', closeUploadWizard);
 }
@@ -2591,44 +2587,6 @@ if (ui.uploadWizardModal) {
     if (event.target.classList.contains('modal-backdrop')) {
       closeUploadWizard();
     }
-  });
-}
-if (ui.uploadWizardSteps) {
-  ui.uploadWizardSteps.addEventListener('click', (event) => {
-    const button = event.target.closest('.wizard-step-btn');
-    if (!button) {
-      return;
-    }
-    const step = Number(button.dataset.step);
-    if (!Number.isFinite(step)) {
-      return;
-    }
-    if (step > wizardStepIndex) {
-      confirmWizardAdvance(step).then((proceed) => {
-        if (!proceed) {
-          return;
-        }
-        setWizardStep(step);
-      });
-      return;
-    }
-    setWizardStep(step);
-  });
-}
-if (ui.wizardPrevBtn) {
-  ui.wizardPrevBtn.addEventListener('click', () => {
-    setWizardStep(wizardStepIndex - 1);
-  });
-}
-if (ui.wizardNextBtn) {
-  ui.wizardNextBtn.addEventListener('click', () => {
-    const nextStep = wizardStepIndex + 1;
-    confirmWizardAdvance(nextStep).then((proceed) => {
-      if (!proceed) {
-        return;
-      }
-      setWizardStep(nextStep);
-    });
   });
 }
 if (ui.themeToggle) {
@@ -2648,18 +2606,6 @@ ui.mediaInfoBadge.addEventListener('click', async () => {
 });
 
 ui.closeMediaInfoBtn.addEventListener('click', closeMediaInfoModal);
-
-if (ui.closeTorrentBtn) {
-  ui.closeTorrentBtn.addEventListener('click', closeTorrentModal);
-}
-
-if (ui.torrentModal) {
-  ui.torrentModal.addEventListener('click', (event) => {
-    if (event.target.classList.contains('modal-backdrop')) {
-      closeTorrentModal();
-    }
-  });
-}
 
 bindConfirmHandlers();
 mkvTagger.bind();

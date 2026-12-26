@@ -156,9 +156,9 @@ docker compose up -d --build
 3. Controlla **Titolo Upload**, **Metadata** e i dettagli. Correggi ciò che non torna.
 4. Scegli le opzioni (a destra, o in fondo alla pagina su telefono) e premi **Upload**.
 5. Se i nomi non seguono le regole, l'app chiede se vuoi rinominare: puoi farlo o continuare così. Poi partono gli screenshot, che vengono caricati sull'host immagini.
-6. Segui i passi: duplicati, torrent, screenshot e descrizione.
+6. In alto vedi cosa è pronto e cosa manca: nomi, duplicati, torrent, screenshot e descrizione. Premi **Genera .torrent**, poi **Carica sul tracker**.
 7. Leggi il riepilogo e conferma. L'upload parte **solo dopo la conferma**.
-8. Scarica il torrent del tracker o invialo al client per il seed.
+8. Premi **Invia al client torrent**: l'app scarica il .torrent dal tracker e lo mette in seed.
 
 ## Problemi comuni
 

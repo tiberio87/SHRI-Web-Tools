@@ -7,13 +7,15 @@ import {
 import { formatBytes } from './media-utils.js';
 import { getPathBaseName, stripExtension } from './path-utils.js';
 
+// Senza zeri iniziali: il tracker dà l'IMDb come numero (111161, non tt0111161)
+// e usa 0 quando l'ID manca.
 function normalizeNumericId(value) {
   const raw = String(value || '').trim();
   if (!raw) {
     return '';
   }
   const match = raw.match(/(\d+)/);
-  return match ? match[1] : '';
+  return match ? match[1].replace(/^0+/, '') : '';
 }
 
 function parseOverrideMap(raw, normalizeKey) {
@@ -138,7 +140,7 @@ function normalizeFilename(value) {
     .replace(/\./g, ' ');
 }
 
-function filterByIds(items, { tmdbId, imdbId, tvdbId }) {
+export function filterByIds(items, { tmdbId, imdbId, tvdbId }) {
   const tmdb = normalizeNumericId(tmdbId);
   const imdb = normalizeNumericId(imdbId);
   const tvdb = normalizeNumericId(tvdbId);
@@ -317,7 +319,7 @@ function buildDupeMeta({ form, state }) {
   };
 }
 
-function filterUaDupes(items, meta) {
+export function filterUaDupes(items, meta) {
   if (!Array.isArray(items) || !items.length) {
     return [];
   }
@@ -432,7 +434,8 @@ export function createDupeCheckTools({
   loadSettings,
   getFormState,
   showToast,
-  logDebug
+  logDebug,
+  onChange
 }) {
   const dupeState = {
     key: '',
@@ -444,43 +447,33 @@ export function createDupeCheckTools({
   };
 
   function setStatus(status, message) {
-    if (!ui.wizardDupeStatus) {
-      return;
+    for (const node of [ui.wizardDupeStatus, ui.dupeNoticeStatus]) {
+      node.textContent = message;
+      node.className = `wizard-dupe-status ${status}`;
     }
-    ui.wizardDupeStatus.textContent = message;
-    ui.wizardDupeStatus.className = `wizard-dupe-status ${status}`;
+    ui.dupeNotice.classList.remove('hidden');
   }
 
-  function setBlockVisible(visible) {
-    if (!ui.wizardDupeBlock) {
-      return;
-    }
-    ui.wizardDupeBlock.classList.toggle('hidden', !visible);
-  }
-
-  function renderItems() {
-    if (!ui.wizardDupeList) {
-      return;
-    }
+  function renderList(list) {
     const limit = dupeState.expanded ? dupeState.items.length : 3;
     const visibleItems = dupeState.items.slice(0, limit);
-    ui.wizardDupeList.innerHTML = '';
+    list.innerHTML = '';
 
     if (dupeState.status === 'error') {
       const errorRow = document.createElement('div');
       errorRow.className = 'wizard-dupe-item';
       errorRow.textContent = dupeState.message || 'Verifica duplicati non disponibile.';
-      ui.wizardDupeList.appendChild(errorRow);
+      list.appendChild(errorRow);
     } else if (dupeState.status === 'loading') {
       const loadingRow = document.createElement('div');
       loadingRow.className = 'wizard-dupe-item';
       loadingRow.textContent = 'Attendi il completamento della verifica.';
-      ui.wizardDupeList.appendChild(loadingRow);
+      list.appendChild(loadingRow);
     } else if (!visibleItems.length) {
       const empty = document.createElement('div');
       empty.className = 'wizard-dupe-item';
       empty.textContent = 'Nessun duplicato trovato.';
-      ui.wizardDupeList.appendChild(empty);
+      list.appendChild(empty);
     } else {
       visibleItems.forEach((item) => {
         const row = document.createElement('div');
@@ -518,15 +511,23 @@ export function createDupeCheckTools({
         if (meta.textContent) {
           row.appendChild(meta);
         }
-        ui.wizardDupeList.appendChild(row);
+        list.appendChild(row);
       });
     }
+  }
 
+  function renderItems() {
+    renderList(ui.wizardDupeList);
+    ui.wizardDupeList.classList.toggle('hidden', dupeState.status === 'ok');
+    // Nella pagina principale basta una riga, più l'elenco se ce ne sono.
+    renderList(ui.dupeNoticeList);
+    ui.dupeNoticeList.classList.toggle('hidden', dupeState.status !== 'dupe');
     if (ui.wizardDupeMoreBtn) {
       const shouldShow = dupeState.items.length > 3;
       ui.wizardDupeMoreBtn.classList.toggle('hidden', !shouldShow);
       ui.wizardDupeMoreBtn.textContent = dupeState.expanded ? 'Mostra meno' : 'Mostra tutti';
     }
+    onChange?.();
   }
 
   function setError(message) {
@@ -557,28 +558,43 @@ export function createDupeCheckTools({
     renderItems();
   }
 
-  async function runWizardDupeCheck() {
-    const isIntegrated = true;
-    if (!isIntegrated || state.kind === 'tracker') {
-      setBlockVisible(false);
+  // Mancano i dati per cercare: si dice nella finestra Upload, non nella pagina principale.
+  function setUnavailable(message) {
+    dupeState.key = '';
+    setError(message);
+    ui.dupeNotice.classList.add('hidden');
+  }
+
+  function reset() {
+    clearTimeout(dupeState.pendingTimer);
+    dupeState.key = '';
+    dupeState.status = 'idle';
+    dupeState.items = [];
+    dupeState.expanded = false;
+    ui.dupeNotice.classList.add('hidden');
+    renderItems();
+  }
+
+  // Parte da sola appena il film è riconosciuto e a ogni cambio che conta.
+  function schedule(delay = 700) {
+    clearTimeout(dupeState.pendingTimer);
+    dupeState.pendingTimer = setTimeout(runWizardDupeCheck, delay);
+  }
+
+  async function runWizardDupeCheck({ retry = false } = {}) {
+    clearTimeout(dupeState.pendingTimer);
+    if (!state.targetPath || state.kind === 'tracker') {
       return;
     }
-
-    setBlockVisible(true);
     if (state.autoDetectRunning) {
-      setStatus('loading', 'In attesa dei metadati…');
-      renderItems();
-      if (dupeState.pendingTimer) {
-        clearTimeout(dupeState.pendingTimer);
-      }
-      dupeState.pendingTimer = setTimeout(runWizardDupeCheck, 500);
+      schedule(500);
       return;
     }
     const settings = loadSettings();
     const baseUrl = String(settings.unit3dBaseUrl || '').trim();
     const apiKey = String(settings.unit3dApiKey || '').trim();
     if (!baseUrl || !apiKey) {
-      setError('Config Unit3D non disponibile');
+      setUnavailable('Config Unit3D non disponibile');
       return;
     }
 
@@ -586,11 +602,11 @@ export function createDupeCheckTools({
     const mapping = getSearchMapping(form, settings);
     const tmdbId = normalizeNumericId(state.metadata?.tmdbId || state.metadata?.tmdb);
     if (!tmdbId) {
-      setError('TMDb mancante: verifica non disponibile');
+      setUnavailable('TMDb mancante: verifica non disponibile');
       return;
     }
     if (!mapping.categoryId || !mapping.resolutionId) {
-      setError('Dati insufficienti per la verifica');
+      setUnavailable('Dati insufficienti per la verifica');
       return;
     }
 
@@ -604,7 +620,7 @@ export function createDupeCheckTools({
       baseUrl,
       target: targetKey
     });
-    if (dupeState.key === key && dupeState.status !== 'idle') {
+    if (dupeState.key === key && dupeState.status !== 'idle' && !(retry && dupeState.status === 'error')) {
       return;
     }
     dupeState.key = key;
@@ -638,6 +654,9 @@ export function createDupeCheckTools({
         status: result?.status || 0,
         count: Array.isArray(result?.data?.data) ? result.data.data.length : 0
       });
+      if (dupeState.key !== key) {
+        return;
+      }
       if (!result?.ok) {
         setError(result?.error || 'Errore verifica duplicati');
         return;
@@ -668,16 +687,15 @@ export function createDupeCheckTools({
       });
       setOk(filtered);
     } catch (error) {
+      if (dupeState.key !== key) {
+        return;
+      }
       setError(error?.message || 'Errore verifica duplicati');
     }
   }
 
-  function hasDupes() {
-    return dupeState.status === 'dupe' && dupeState.items.length > 0;
-  }
-
-  function isLoading() {
-    return dupeState.status === 'loading';
+  function getResult() {
+    return { status: dupeState.status, count: dupeState.items.length };
   }
 
   function bindDupeHandlers() {
@@ -687,8 +705,8 @@ export function createDupeCheckTools({
         renderItems();
       });
     }
-    if (ui.wizardDupeList) {
-      ui.wizardDupeList.addEventListener('click', (event) => {
+    for (const list of [ui.wizardDupeList, ui.dupeNoticeList]) {
+      list.addEventListener('click', (event) => {
         const target = event.target.closest('[data-external]');
         if (target && target.dataset.external) {
           window.api?.openExternal?.(target.dataset.external);
@@ -701,7 +719,8 @@ export function createDupeCheckTools({
 
   return {
     runWizardDupeCheck,
-    hasDupes,
-    isLoading
+    schedule,
+    reset,
+    getResult
   };
 }

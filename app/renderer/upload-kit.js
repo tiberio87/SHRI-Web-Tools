@@ -39,7 +39,9 @@ export function createUploadKit(deps) {
     uploadOptions,
     metadataTools,
     logDebug,
-    openWizardStep,
+    getDupeResult,
+    onChecksChange,
+    showUploadSection,
     openConfirmModal,
     setHint,
     showToast,
@@ -77,6 +79,7 @@ export function createUploadKit(deps) {
   let lastTorrentPageUrl = '';
   let lastTrackerTorrentPath = '';
   let lastJobDir = '';
+  let sentToClient = false;
   let appVersion = '';
   window.api?.getAppVersion?.().then((v) => { appVersion = v || ''; }).catch(() => {});
 
@@ -582,15 +585,18 @@ export function createUploadKit(deps) {
     ui.postUploadHint.textContent = message || '';
   }
 
-  function canSendToClient(settings) {
-    const client = settings?.torrentClient || 'qbit';
-    if (!lastTrackerTorrentPath) {
-      return false;
-    }
-    if (client === 'transmission') {
-      return Boolean(settings?.transmissionHost);
+  function isClientConfigured(settings) {
+    if (settings?.torrentClient === 'transmission') {
+      return Boolean(settings.transmissionHost);
     }
     return Boolean(settings?.qbitHost && settings?.qbitUsername && settings?.qbitPassword);
+  }
+
+  function updatePostUploadButtons(busy = false) {
+    const canDownload = Boolean(lastUploadDownloadUrl && lastJobDir);
+    ui.sendToClientBtn.disabled = busy || sentToClient || !canDownload || !isClientConfigured(loadSettings());
+    ui.sendToClientBtn.textContent = sentToClient ? 'Inviato al client ✓' : 'Invia al client torrent';
+    ui.saveTrackerTorrentBtn.disabled = busy || !canDownload;
   }
 
   function parseQbitCategories(settings) {
@@ -667,12 +673,6 @@ export function createUploadKit(deps) {
     return `${trimmed}${separator}${safeTitle}`;
   }
 
-  function updateSaveTorrentButton() {
-    if (ui.saveTrackerTorrentBtn) {
-      ui.saveTrackerTorrentBtn.disabled = !lastTrackerTorrentPath;
-    }
-  }
-
   function openPostUploadModal(result, settings, uploadCategory) {
     if (!ui.postUploadModal) {
       return;
@@ -684,19 +684,15 @@ export function createUploadKit(deps) {
     const outputDir = buildTrackerOutputDir(settings, getJobFileTitle());
     lastJobDir = outputDir;
     lastTrackerTorrentPath = '';
-    if (ui.downloadTrackerTorrentBtn) {
-      ui.downloadTrackerTorrentBtn.disabled = !lastUploadDownloadUrl || !outputDir;
-    }
-    updateSaveTorrentButton();
-    if (ui.sendToClientBtn) {
-      ui.sendToClientBtn.disabled = !canSendToClient(settings);
-    }
+    sentToClient = false;
+    updatePostUploadButtons();
     populateQbitCategorySelect(settings, uploadCategory);
-    if (!outputDir) {
-    } else if (!lastUploadDownloadUrl) {
-      setPostUploadHint('URL di download non disponibile nella risposta del tracker.');
+    if (!lastUploadDownloadUrl) {
+      setPostUploadHint('Il tracker non ha indicato da dove scaricare il .torrent: aprilo dalla sua pagina.');
+    } else if (!isClientConfigured(settings)) {
+      setPostUploadHint('Nessun client configurato: impostalo in Impostazioni → Client torrent, oppure salva il file.');
     } else {
-      setPostUploadHint(`Salvataggio in: ${outputDir}`);
+      setPostUploadHint('');
     }
     ui.postUploadModal.classList.remove('hidden');
   }
@@ -709,78 +705,48 @@ export function createUploadKit(deps) {
     resetSource?.();
   }
 
-  async function downloadTrackerTorrent() {
-    const settings = loadSettings();
-    const baseUrl = settings.unit3dBaseUrl || '';
-    const apiKey = settings.unit3dApiKey || '';
-    const outputDir = lastJobDir;
-    if (!baseUrl || !apiKey) {
-      showToast('Imposta Base URL e API key UNIT3D.', 'warning');
+  // Il .torrent del tracker serve sia al client sia al salvataggio: si scarica una volta sola.
+  async function ensureTrackerTorrent() {
+    if (lastTrackerTorrentPath) {
       return;
     }
-    if (!outputDir) {
-      showToast('Imposta la cartella output .torrent.', 'warning');
-      return;
+    const result = await window.api.unit3dDownloadTorrent({
+      downloadUrl: lastUploadDownloadUrl,
+      outputDir: lastJobDir,
+      fileName: buildTrackerTorrentFilename()
+    });
+    if (!result?.ok || !result.outputPath) {
+      throw new Error(result?.error || 'Errore nel download del .torrent.');
     }
-    if (!lastUploadDownloadUrl) {
-      showToast('URL di download non disponibile.', 'warning');
-      return;
-    }
-    if (!window.api?.unit3dDownloadTorrent) {
-      showToast('Download .torrent non disponibile.', 'error');
-      return;
-    }
-    if (ui.downloadTrackerTorrentBtn) {
-      ui.downloadTrackerTorrentBtn.disabled = true;
-    }
+    lastTrackerTorrentPath = result.outputPath;
+  }
+
+  async function runPostUploadAction(message, action) {
+    updatePostUploadButtons(true);
+    setPostUploadHint(message);
     try {
-      const fileName = buildTrackerTorrentFilename();
-      const result = await window.api.unit3dDownloadTorrent({
-        downloadUrl: lastUploadDownloadUrl,
-        outputDir,
-        fileName
-      });
-      if (result?.ok) {
-        lastTrackerTorrentPath = result.outputPath || '';
-        updateSaveTorrentButton();
-        showToast('Torrent scaricato.', 'success');
-        setPostUploadHint(`Salvato in: ${result.outputPath || outputDir}`);
-        if (ui.sendToClientBtn) {
-          ui.sendToClientBtn.disabled = !canSendToClient(settings);
-        }
-      } else {
-        showToast(result?.error || 'Errore download.', 'error');
-        setPostUploadHint(result?.error || 'Errore download.');
-      }
+      await action();
+    } catch (error) {
+      showToast(error.message, 'error');
+      setPostUploadHint(error.message);
     } finally {
-      if (ui.downloadTrackerTorrentBtn) {
-        ui.downloadTrackerTorrentBtn.disabled = false;
-      }
+      updatePostUploadButtons();
     }
   }
 
   function saveTrackerTorrent() {
-    if (lastTrackerTorrentPath) {
+    return runPostUploadAction('Scarico il .torrent dal tracker…', async () => {
+      await ensureTrackerTorrent();
       window.api.downloadTorrentFile(lastTrackerTorrentPath);
-    }
+      setPostUploadHint('');
+    });
   }
 
-  async function sendToTorrentClient() {
+  // Un solo clic: scarica il .torrent dal tracker e lo passa al client.
+  function sendToTorrentClient() {
     const settings = loadSettings();
-    if (!lastTrackerTorrentPath) {
-      showToast('Scarica prima il .torrent del tracker.', 'warning');
-      return;
-    }
     const client = settings?.torrentClient || 'qbit';
     const isTransmission = client === 'transmission';
-    if (!isTransmission && (!settings.qbitHost || !settings.qbitUsername || !settings.qbitPassword)) {
-      showToast('Configura qBittorrent nelle Impostazioni.', 'warning');
-      return;
-    }
-    if (isTransmission && !settings.transmissionHost) {
-      showToast('Configura Transmission nelle Impostazioni.', 'warning');
-      return;
-    }
     const clientMappings = isTransmission ? settings.transmissionPathMappings : settings.qbitPathMappings;
     const hasPartialMapping = Array.isArray(clientMappings)
       && clientMappings.some((m) => (m?.local && !m?.remote) || (!m?.local && m?.remote));
@@ -796,27 +762,20 @@ export function createUploadKit(deps) {
       showToast('Percorso dati non valido.', 'error');
       return;
     }
-    if (ui.sendToClientBtn) {
-      ui.sendToClientBtn.disabled = true;
-    }
-    try {
+    runPostUploadAction('Scarico il .torrent e lo invio al client…', async () => {
+      await ensureTrackerTorrent();
       const categories = isTransmission ? [] : parseQbitCategories(settings);
       const category = categories.length > 1 ? ui.qbitCategorySelect?.value || categories[0] : categories[0] || '';
       const payload = { torrentPath: lastTrackerTorrentPath, savePath, category };
       const result = await window.api.clientAddTorrent(payload);
       logDebug?.('client add', { client, ...payload, result });
-      if (result?.ok) {
-        showToast('Torrent inviato al client.', 'success');
-        setPostUploadHint(`Inviato al client: ${result?.message || 'OK'}`);
-      } else {
-        showToast(result?.error || 'Errore invio al client.', 'error');
-        setPostUploadHint(result?.error || 'Errore invio al client.');
+      if (!result?.ok) {
+        throw new Error(result?.error || 'Errore invio al client.');
       }
-    } finally {
-      if (ui.sendToClientBtn) {
-        ui.sendToClientBtn.disabled = !canSendToClient(settings);
-      }
-    }
+      showToast('Torrent inviato al client.', 'success');
+      setPostUploadHint(`Inviato al client: ${result.message || 'OK'}`);
+      sentToClient = true;
+    });
   }
 
   function normalizeIntValue(value) {
@@ -1396,7 +1355,10 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     const dvdDisc = isDvdDisc(form);
     const needsRegion = fullDisc;
     const region = form.region || '';
+    const dupes = getDupeResult();
     return {
+      dupes: { ok: 'Nessuno', dupe: `${dupes.count} possibili sul tracker` }[dupes.status] || 'Non verificati',
+      warnDupes: dupes.status !== 'ok',
       title: title || '-',
       category: mapping.categoryKey || '-',
       type: mapping.typeKey || '-',
@@ -1498,6 +1460,10 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         <div class="confirm-row">
           <span class="confirm-label">Torrent:</span>
           <span class="confirm-value">${escapeHtml(summary.torrent)}</span>
+        </div>
+        <div class="confirm-row">
+          <span class="confirm-label">Duplicati:</span>
+          <span class="confirm-value ${summary.warnDupes ? 'warning' : ''}">${escapeHtml(summary.dupes)}</span>
         </div>
         ${regionRow}
         <div class="confirm-flags">
@@ -1631,6 +1597,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
   async function submitUnit3dUpload() {
     if (!state.lastTorrentPath) {
       showToast('Genera prima il .torrent.', 'warning');
+      showUploadSection('torrent');
       return;
     }
     const settings = loadSettings();
@@ -1660,7 +1627,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       (manualDescription ? getDescriptionBlocker(manualDescription, state.screenshots) : '');
     if (screensBlocker) {
       showToast(screensBlocker, 'warning');
-      ui.screensHint?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      showUploadSection(getScreenshotsBlocker(state.screenshots, screensBusy) ? 'screens' : 'description');
       return;
     }
     if (isFullDisc(form) && !form.region) {
@@ -1870,6 +1837,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     if (!ui.screensList) {
       return;
     }
+    onChecksChange?.();
     ui.screensList.innerHTML = '';
     if (!state.screenshots.length) {
       ui.screensList.textContent = 'Nessuno screenshot generato.';
@@ -2357,13 +2325,16 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
 
     renderUploadWarnings(buildUploadWarnings(form, settings));
     updateFfmpegHint(settings);
-    ui.screensHint.textContent = settings.ffmpegPath
-      ? ''
-      : 'FFmpeg non configurato.';
-    resetScreensProgress();
+    // Riaperta mentre gli screenshot sono in corso: l'avanzamento resta.
+    if (!screensBusy) {
+      ui.screensHint.textContent = settings.ffmpegPath
+        ? ''
+        : 'FFmpeg non configurato.';
+      resetScreensProgress();
+    }
     await restoreJobStateIfNeeded();
     renderScreensList();
-    if (state.screenshots.length) {
+    if (state.screenshots.length && !screensBusy) {
       const okCount = state.screenshots.filter((s) => s.ok).length;
       ui.screensHint.textContent = `Screenshot ripristinati: ${okCount}/${state.screenshots.length}`;
     }
@@ -2377,20 +2348,6 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     setUploadKitCollapsed('uploadMiSection', true);
     setUploadKitCollapsed('uploadDescSection', true);
     return true;
-  }
-
-  function closeUploadKitModal() {
-    return;
-  }
-
-  async function openUploadKitModal() {
-    const ready = await prepareUploadKitStep();
-    if (!ready) {
-      return;
-    }
-    if (typeof openWizardStep === 'function') {
-      openWizardStep(2);
-    }
   }
 
   async function restoreJobStateIfNeeded() {
@@ -2614,6 +2571,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     }
 
     screensBusy = true;
+    onChecksChange?.();
     const runSeq = ++screensGenerationSeq;
     const runSourcePath = state.targetPath;
     const isCurrentRun = () => runSeq === screensGenerationSeq && runSourcePath === state.targetPath;
@@ -2747,6 +2705,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       if (runSeq === screensGenerationSeq) {
         screensBusy = false;
         screensProgressRequestId = '';
+        onChecksChange?.();
         if (ui.generateScreensBtn) {
           ui.generateScreensBtn.disabled = false;
         }
@@ -2802,6 +2761,16 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     await runScreenshots({ auto: true });
   }
 
+  function getContentChecks() {
+    return {
+      screensBusy,
+      screensReady: state.screenshots.filter((shot) => shot.ok && shot.displayUrl).length,
+      screensBlocker: getScreenshotsBlocker(state.screenshots, screensBusy),
+      descriptionManual: Boolean(manualDescription),
+      descriptionBlocker: manualDescription ? getDescriptionBlocker(manualDescription, state.screenshots) : ''
+    };
+  }
+
   function updateDescriptionHint() {
     ui.uploadDescHint?.classList.toggle('hidden', !manualDescription);
   }
@@ -2826,6 +2795,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     if (ui.uploadDescText.dataset.editing === 'true') {
       return;
     }
+    onChecksChange?.();
     const content = manualDescription || buildUploadDescription(getFormState());
     ui.uploadDescText.value = content || '-';
     updateDescriptionHint();
@@ -2838,14 +2808,6 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
   }
 
   function initUploadKitEvents() {
-    if (ui.openUploadKitBtn) {
-      ui.openUploadKitBtn.addEventListener('click', () => {
-        openUploadKitModal();
-      });
-    }
-    if (ui.closeUploadKitBtn) {
-      ui.closeUploadKitBtn.addEventListener('click', closeUploadKitModal);
-    }
     if (ui.uploadToUnit3dBtn) {
       ui.uploadToUnit3dBtn.addEventListener('click', submitUnit3dUpload);
     }
@@ -2995,9 +2957,6 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       });
     }
 
-    if (ui.downloadTrackerTorrentBtn) {
-      ui.downloadTrackerTorrentBtn.addEventListener('click', downloadTrackerTorrent);
-    }
     if (ui.saveTrackerTorrentBtn) {
       ui.saveTrackerTorrentBtn.addEventListener('click', saveTrackerTorrent);
     }
@@ -3134,12 +3093,11 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     buildUploadDescription,
     buildUploadWarnings,
     buildUploadTitle,
-    closeUploadKitModal,
     generateScreenshots,
     autoGenerateScreens,
     resetScreensForSource,
     initUploadKitEvents,
-    openUploadKitModal,
+    getContentChecks,
     prepareUploadKitStep,
     refreshUploadDescription,
     renderScreensList,

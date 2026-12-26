@@ -309,7 +309,143 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
   height: calc(100dvh - 24px);
 }
 
-/* Il wizard lascia visibile il pannello: le opzioni servono alla fine. */
+#uploadWizardModal .modal-header {
+  padding: 10px 18px;
+}
+
+#uploadWizardModal .modal-header h2 {
+  margin: 0;
+}
+
+/* ===== Finestra Upload: una pagina sola ===== */
+.upload-checks {
+  display: flex;
+  gap: 8px;
+  padding: 10px 18px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.upload-check {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-inline);
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+}
+
+.upload-check small {
+  grid-column: 2;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.upload-check-icon {
+  grid-row: 1 / 3;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  font-size: 11px;
+}
+
+.upload-check.ok .upload-check-icon {
+  color: var(--plan-new);
+}
+
+.upload-check.warn .upload-check-icon {
+  color: var(--accent);
+}
+
+.upload-check.missing {
+  border-color: var(--toast-error);
+}
+
+.upload-check.missing .upload-check-icon {
+  color: var(--toast-error);
+}
+
+.upload-check.loading .upload-check-icon {
+  color: var(--muted);
+}
+
+.upload-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+.upload-page > .upload-section {
+  flex: none;
+  padding: 12px 14px;
+  gap: 10px;
+}
+
+.upload-page > .upload-section.hidden,
+.wizard-rules-block.hidden,
+.wizard-dupe-list.hidden,
+.progress-row.hidden {
+  display: none;
+}
+
+.upload-page .section-header {
+  flex-wrap: wrap;
+}
+
+.upload-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 18px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+
+.upload-footer-title,
+.upload-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.upload-footer-actions button {
+  white-space: nowrap;
+}
+
+.upload-footer-actions span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dupe-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.dupe-notice.hidden {
+  display: none;
+}
+
+.dupe-notice .wizard-dupe-list {
+  width: 100%;
+}
+
+/* La finestra lascia visibile il pannello: le opzioni servono alla fine. */
 @media (min-width: 1201px) {
   #uploadWizardModal {
     right: 290px;
@@ -1153,13 +1289,44 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
 
 /* Senza minmax(0, …) i campi larghi allargano la griglia oltre lo schermo. */
 @media (max-width: 600px) {
-  .upload-kit-grid,
-  #screensList {
-    grid-template-columns: minmax(0, 1fr);
+  /* Cinque controlli in una riga, senza scorrere: il dettaglio è nelle schede. */
+  .upload-checks {
+    gap: 4px;
+    padding: 8px 10px;
   }
 
-  .upload-kit-grid .section-header {
-    flex-wrap: wrap;
+  .upload-check {
+    flex: 1 1 0;
+    min-width: 0;
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 4px;
+    padding: 6px 2px;
+    font-size: 10px;
+  }
+
+  .upload-check-icon {
+    grid-row: auto;
+  }
+
+  .upload-check small {
+    display: none;
+  }
+
+  .upload-page {
+    padding: 10px;
+  }
+
+  .upload-footer .upload-title-line {
+    flex-wrap: nowrap;
+  }
+
+  .upload-footer .upload-title-line .preview {
+    flex: 1 1 0;
+  }
+
+  #screensList {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1174,6 +1341,10 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
   bottom: 76px;
   left: 50%;
   translate: -50% 0;
+}
+
+body:has(#uploadWizardModal:not(.hidden)) .toast {
+  bottom: 170px;
 }
 
 
