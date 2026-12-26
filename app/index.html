@@ -41,7 +41,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
           <span>Impostazioni</span>
         </a>
-        <button id="themeToggle" class="rail-link theme-switch" type="button" aria-label="Attiva tema chiaro">
+        <button id="themeToggle" class="rail-link theme-switch" type="button" title="Tema" aria-label="Attiva tema chiaro">
           <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
@@ -51,7 +51,7 @@
           </svg>
           <span>Tema</span>
         </button>
-        <button id="logoutBtn" class="rail-link" type="button">
+        <button id="logoutBtn" class="rail-link" type="button" title="Esci" aria-label="Esci">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/></svg>
           <span>Esci</span>
         </button>
@@ -88,11 +88,22 @@
 
     <div class="workspace">
       <header class="workspace-header">
-        <div>
+        <div class="workspace-title">
           <h1 id="viewTitle">Upload</h1>
           <p id="viewSubtitle"></p>
+          <div class="source-info" data-in="upload mkv">
+            <strong id="selectedPath"></strong>
+            <span id="scanHint" class="scan-hint">
+              <span id="scanHintLabel" class="hidden"></span>
+              <span id="scanHintValue" class="hidden"></span>
+            </span>
+          </div>
         </div>
         <div class="workspace-actions">
+          <div class="source-actions" data-in="upload mkv">
+            <button id="changeSourceBtn" class="secondary small" type="button" aria-controls="fileBrowser" aria-expanded="false">Cambia</button>
+            <button id="resetSourceBtn" class="secondary small hidden" type="button" title="Chiude il file scelto, senza modificarlo">Chiudi file</button>
+          </div>
           <div id="appHealth" data-in="upload analisi mkv storico" class="app-health" data-status="red" aria-label="Stato app">
             <span class="app-health-dot" aria-hidden="true"></span>
             <span class="app-health-label">Health Check</span>
@@ -124,18 +135,16 @@
           </div>
         </section>
 
-        <section class="section" id="sourceSection" data-in="upload mkv">
+        <section class="empty-source" data-in="upload mkv">
+          <h2>Scegli da dove partire</h2>
+          <p>Dal pannello <strong>File</strong> apri un film o un episodio, oppure premi <strong>Usa</strong> accanto alla cartella di una stagione o di un disco.</p>
+        </section>
+
+        <section class="section plan-section" data-in="analisi">
           <div class="section-header">
-            <h2>Sorgente</h2>
+            <h2>Risultato</h2>
           </div>
-          <div id="selectedPath" class="path">Scegli un video o una cartella dal pannello File.</div>
-          <div class="scan-row">
-            <div id="scanHint" class="hint scan-hint">
-              <span id="scanHintLabel" class="scan-hint-label"></span>
-              <span id="scanHintValue" class="scan-hint-value"></span>
-            </div>
-            <button id="resetSourceBtn" class="secondary small">Reset</button>
-          </div>
+          <div id="trackerResult" class="plan-list"></div>
         </section>
 
         <section class="section hidden" id="mediaReportSection" data-in="upload">
@@ -146,30 +155,15 @@
           <div id="mediaReport" class="media-report"></div>
         </section>
 
-        <section class="section plan-section" data-in="upload analisi">
-          <div class="section-header">
-            <h2 data-in="upload">Rinomina</h2>
-            <h2 data-in="analisi">Risultato</h2>
-            <div class="section-actions" data-in="upload">
-              <div id="renameBadge" class="status status-slot hidden"></div>
-            </div>
-          </div>
-          <div id="renamePlanList" class="plan-list"></div>
-          <div id="warningList" class="warning-list"></div>
-          <div class="rename-actions" data-in="upload">
-            <label class="checkbox"><input id="renameFolderCheckbox" type="checkbox" checked />Rinomina cartella</label>
-            <label class="checkbox"><input id="renameFileCheckbox" type="checkbox" checked />Rinomina file</label>
-            <button id="applyRenameBtn" class="primary" type="button">Applica rinomina</button>
-          </div>
-          <div id="renameHint" class="hint" data-in="upload"></div>
-        </section>
-
         <section class="section" data-in="upload analisi">
           <div class="section-header">
             <h2>Titolo Upload</h2>
+            <div class="section-actions" data-in="upload">
+              <button id="openRenameBtn" class="secondary small" type="button">Rinomina<span id="renameBadge" class="count-badge hidden"></span></button>
+            </div>
           </div>
           <div class="upload-title-line">
-            <input id="mainUploadTitleInput" class="preview" type="text" readonly value="-" />
+            <textarea id="mainUploadTitleInput" class="preview" rows="1" readonly spellcheck="false" aria-label="Titolo upload">-</textarea>
             <button
               id="editMainUploadTitleBtn"
               class="secondary small upload-title-edit"
@@ -197,19 +191,27 @@
               <button id="autoDetectBtn" class="secondary">Rileva</button>
             </div>
           </div>
+          <div class="fetch-line">
+            <div id="fetchBadge" class="badge hidden"></div>
+            <div id="fetchStatus" class="hint"></div>
+          </div>
+          <div class="row title-row">
+            <div class="field">
+              <label for="titleInput">Titolo</label>
+              <input id="titleInput" type="text" placeholder="Titolo ufficiale" />
+            </div>
+            <div class="field">
+              <label for="yearInput">Anno</label>
+              <input id="yearInput" type="text" placeholder="2024" />
+            </div>
+            <div class="field checkbox-field">
+              <label class="checkbox">
+                <input id="includeYear" type="checkbox" checked />
+                Includi anno
+              </label>
+            </div>
+          </div>
           <div class="row metadata-row">
-            <div class="field">
-              <label for="imdbInput">IMDb ID (fallback)</label>
-              <input id="imdbInput" type="text" placeholder="tt1234567" />
-            </div>
-            <div class="field">
-              <label for="tvdbInput">TVDB ID (fallback)</label>
-              <input id="tvdbInput" type="text" placeholder="12345" />
-            </div>
-            <div class="field">
-              <label for="malInput">MAL ID (fallback)</label>
-              <input id="malInput" type="text" placeholder="12345" />
-            </div>
             <div class="field manual-field">
               <label for="typeSelect">Tipo</label>
               <div class="inline-field-row">
@@ -228,22 +230,17 @@
                 </div>
               </div>
             </div>
-          </div>
-          <div class="row">
             <div class="field">
-              <label for="titleInput">Titolo</label>
-              <input id="titleInput" type="text" placeholder="Titolo ufficiale" />
+              <label for="imdbInput">IMDb ID</label>
+              <input id="imdbInput" type="text" placeholder="tt1234567" />
             </div>
             <div class="field">
-              <label for="yearInput">Anno</label>
-              <input id="yearInput" type="text" placeholder="2024" />
+              <label for="tvdbInput">TVDB ID</label>
+              <input id="tvdbInput" type="text" placeholder="12345" />
             </div>
-            <div class="field checkbox-field">
-              <label>&nbsp;</label>
-              <label class="checkbox">
-                <input id="includeYear" type="checkbox" checked />
-                Includi anno
-              </label>
+            <div class="field">
+              <label for="malInput">MAL ID</label>
+              <input id="malInput" type="text" placeholder="12345" />
             </div>
           </div>
           <div id="seasonEpisodeGroup" class="row">
@@ -265,10 +262,6 @@
               <label for="partInput">Parte</label>
               <input id="partInput" type="text" placeholder="Part 1" />
             </div>
-          </div>
-          <div class="fetch-line">
-            <div id="fetchBadge" class="badge hidden"></div>
-            <div id="fetchStatus" class="hint"></div>
           </div>
         </section>
 
@@ -1193,6 +1186,30 @@
         Seleziona i badge qui sotto per aggiungerli o rimuoverli dalla lista dei tuoi tag.
       </div>
       <div id="groupDefaultsList" class="group-list"></div>
+    </div>
+  </div>
+
+  <div id="renameModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="renameTitle">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content rename-modal">
+      <div class="modal-header">
+        <h2 id="renameTitle">Rinomina</h2>
+        <button id="closeRenameBtn" class="secondary small" type="button">Chiudi</button>
+      </div>
+      <div class="rename-choices">
+        <label class="checkbox"><input id="renameFolderCheckbox" type="checkbox" />Cartella</label>
+        <label class="checkbox"><input id="renameFileCheckbox" type="checkbox" />File</label>
+      </div>
+      <div class="rename-plan">
+        <div id="renamePlanList" class="plan-list"></div>
+        <div id="warningList" class="warning-list"></div>
+      </div>
+      <div id="renameHint" class="hint" role="status"></div>
+      <label class="checkbox rename-ask"><input id="askRenameCheckbox" type="checkbox" />Chiedimelo ogni volta che apro l’Upload Wizard</label>
+      <div class="confirm-actions">
+        <button id="skipRenameBtn" class="secondary" type="button">Continua senza rinominare</button>
+        <button id="applyRenameBtn" class="primary" type="button">Rinomina</button>
+      </div>
     </div>
   </div>
 

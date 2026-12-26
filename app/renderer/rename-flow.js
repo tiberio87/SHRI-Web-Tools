@@ -257,13 +257,11 @@ export function createRenameFlow({
     if (!state.targetPath) {
       updateMediaReport();
       ui.renamePlanList.innerHTML = '';
+      ui.trackerResult.innerHTML = '';
       ui.warningList.innerHTML = '';
       updateRenameBadge(null);
       clearWizardRulesCheck();
       return;
-    }
-    if (ui.applyRenameBtn) {
-      ui.applyRenameBtn.disabled = false;
     }
     if (state.kind === 'tracker') {
       updateMediaReport();
@@ -290,6 +288,7 @@ export function createRenameFlow({
         ui.applyRenameBtn.disabled = true;
       }
       ui.renamePlanList.innerHTML = '';
+      ui.trackerResult.innerHTML = '';
       ui.warningList.innerHTML = '';
       updateRenameBadge(null);
       clearWizardRulesCheck();
@@ -297,7 +296,7 @@ export function createRenameFlow({
       const trackerLabel = document.createElement('div');
       trackerLabel.className = 'plan-label';
       trackerLabel.textContent = 'Tracker';
-      ui.renamePlanList.appendChild(trackerLabel);
+      ui.trackerResult.appendChild(trackerLabel);
 
       const trackerInfo = document.createElement('div');
       trackerInfo.className = 'plan-info';
@@ -305,12 +304,12 @@ export function createRenameFlow({
       currentLine.className = 'plan-text old';
       currentLine.textContent = state.trackerName || 'Titolo non disponibile';
       trackerInfo.appendChild(currentLine);
-      ui.renamePlanList.appendChild(trackerInfo);
+      ui.trackerResult.appendChild(trackerInfo);
 
       const suggestedLabel = document.createElement('div');
       suggestedLabel.className = 'plan-label';
       suggestedLabel.textContent = 'Titolo suggerito';
-      ui.renamePlanList.appendChild(suggestedLabel);
+      ui.trackerResult.appendChild(suggestedLabel);
 
       const suggestedInfo = document.createElement('div');
       suggestedInfo.className = 'plan-info with-copy';
@@ -347,7 +346,7 @@ export function createRenameFlow({
         }
       });
       suggestedInfo.appendChild(copySuggestedBtn);
-      ui.renamePlanList.appendChild(suggestedInfo);
+      ui.trackerResult.appendChild(suggestedInfo);
 
       const normalizeImdbId = (value) => {
         if (!value) {
@@ -486,7 +485,7 @@ export function createRenameFlow({
           mismatchWrap.appendChild(mismatchBadge);
         }
         if (mismatchWrap.children.length) {
-          ui.renamePlanList.appendChild(mismatchWrap);
+          ui.trackerResult.appendChild(mismatchWrap);
         }
         if (ids.length) {
           const suggestedBadge = document.createElement('span');
@@ -514,7 +513,7 @@ export function createRenameFlow({
           });
 
           idsWrap.appendChild(suggestedBadge);
-          ui.renamePlanList.appendChild(idsWrap);
+          ui.trackerResult.appendChild(idsWrap);
         }
       }
 
@@ -527,12 +526,12 @@ export function createRenameFlow({
         infoLabel.textContent = 'MediaInfo (sintetico)';
 
         infoHeader.appendChild(infoLabel);
-        ui.renamePlanList.appendChild(infoHeader);
+        ui.trackerResult.appendChild(infoHeader);
 
         const info = document.createElement('pre');
         info.className = 'plan-mediainfo tracker-mediainfo';
         info.textContent = buildMediaInfoShort();
-        ui.renamePlanList.appendChild(info);
+        ui.trackerResult.appendChild(info);
       }
       return;
     }
@@ -645,14 +644,14 @@ export function createRenameFlow({
     } else if (!folderOp && !ui.renameFileCheckbox.checked && !ui.renameFolderCheckbox.checked) {
       const off = document.createElement('div');
       off.className = 'plan-item empty';
-      off.textContent = 'Rinomina disattivata: spunta cosa vuoi rinominare.';
+      off.textContent = 'Spunta cosa vuoi rinominare.';
       itemsContainer.appendChild(off);
     } else if (!folderOp || !discStructure) {
       const empty = document.createElement('div');
       empty.className = `plan-item empty${hasWarnings ? '' : ' success'}`;
       empty.textContent = hasWarnings
         ? 'Nessuna operazione pronta.'
-        : 'Nessuna rinomina necessaria con le configurazioni attuali.';
+        : 'I nomi sono già corretti.';
       itemsContainer.appendChild(empty);
     }
 

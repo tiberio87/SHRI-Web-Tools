@@ -31,6 +31,7 @@ const DEFAULT_SETTINGS = {
   renameLangInFolders: true,
   renameLangInFiles: true,
   renameOmitNoGroupInPaths: false,
+  askRename: true,
   torrentMkbrrWorkers: 1,
   screenshotsCount: 6,
   screenshotTonemap: true,

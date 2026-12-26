@@ -568,14 +568,6 @@ body:not(.light) .theme-toggle .icon-moon {
   box-shadow: 0 6px 12px var(--shadow);
 }
 
-#renameBadge {
-  min-width: 120px;
-  min-height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .content-grid {
   flex: 1;
   min-height: 0;

@@ -49,7 +49,7 @@
 .app[data-view="analisi"] [data-in]:not([data-in~="analisi"]),
 .app[data-view="impostazioni"] [data-in]:not([data-in~="impostazioni"]),
 /* Senza un torrent analizzato i dati mostrati sarebbero quelli del file scelto in Upload. */
-.app[data-view="analisi"]:not([data-source="tracker"]) .workspace-body > [data-in~="upload"],
+.app[data-view="analisi"]:not([data-source="tracker"]) .workspace-body > :is([data-in~="upload"], .plan-section),
 .app[data-view="storico"] [data-in]:not([data-in~="storico"]) {
   display: none;
 }
@@ -320,6 +320,69 @@ body:not(.light) .theme-switch .icon-moon {
   }
 }
 
+/* ===== File scelto: una riga nell'intestazione ===== */
+.workspace-title {
+  min-width: 0;
+}
+
+.source-info {
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.source-info strong {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.source-info .scan-hint {
+  display: inline;
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+.source-info .scan-hint span:not(.hidden) {
+  display: inline;
+}
+
+.source-actions {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Serve solo dove l'elenco dei file si chiude dopo la scelta. */
+#changeSourceBtn {
+  display: none;
+}
+
+/* Finché non si sceglie un file le schede sarebbero vuote. */
+.app:not([data-source="file"], [data-source="dir"]) :is(.source-info, .source-actions),
+.app:is([data-view="upload"], [data-view="mkv"]):not([data-source="file"], [data-source="dir"]) .workspace-body > :not(.empty-source),
+.app:is([data-source="file"], [data-source="dir"]) .empty-source,
+.app:is([data-view="upload"], [data-view="mkv"]):is([data-source="file"], [data-source="dir"]) #viewSubtitle {
+  display: none;
+}
+
+.empty-source {
+  max-width: 420px;
+  margin: auto;
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty-source h2 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.empty-source p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 /* ===== Schede di Upload ===== */
 .media-report {
   display: flex;
@@ -331,17 +394,99 @@ body:not(.light) .theme-switch .icon-moon {
   order: 1;
 }
 
-.rename-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 18px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+.count-badge {
+  display: inline-block;
+  min-width: 17px;
+  margin-left: 7px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #1b1408;
+  font-size: 10px;
+  text-align: center;
 }
 
-.rename-actions button {
-  margin-left: auto;
+.count-badge.hidden {
+  display: none;
+}
+
+.title-row {
+  grid-template-columns: minmax(0, 1fr) 110px auto;
+  align-items: end;
+}
+
+.workspace-body .metadata-row {
+  grid-template-columns: minmax(200px, 1.6fr) repeat(3, minmax(80px, 0.7fr));
+}
+
+.workspace-body .title-row .checkbox-field > .checkbox {
+  visibility: visible;
+  height: auto;
+  margin-bottom: 7px;
+  white-space: nowrap;
+}
+
+/* Il titolo intero si legge anche su telefono: il campo cresce con il testo. */
+.upload-title-line textarea.preview {
+  field-sizing: content;
+  min-height: 0;
+  font-family: inherit;
+  resize: none;
+  overflow-wrap: anywhere;
+}
+
+@supports not (field-sizing: content) {
+  @media (max-width: 600px) {
+    .upload-title-line textarea.preview {
+      height: 4em;
+    }
+  }
+}
+
+/* ===== Finestra di rinomina ===== */
+.rename-modal {
+  max-height: calc(100dvh - 32px);
+}
+
+.rename-modal h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.rename-choices {
+  display: flex;
+  gap: 20px;
+}
+
+.rename-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rename-plan .plan-text {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.rename-modal .hint:empty {
+  display: none;
+}
+
+.rename-ask {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.rename-modal .confirm-actions {
+  margin-top: 0;
+}
+
+#skipRenameBtn.hidden {
+  display: none;
 }
 
 /* Nell'analisi il risultato viene prima dei dettagli. */
@@ -799,9 +944,67 @@ body:not(.light) .theme-switch .icon-moon {
     padding: 6px 4px;
   }
 
+  .rail-link {
+    flex: none;
+  }
+
   .file-browser,
   .options-panel {
     border-width: 0 0 1px;
+  }
+
+  /* Intestazione, poi l'elenco dei file, poi le schede. */
+  .workspace {
+    display: contents;
+  }
+
+  .workspace-header,
+  .update-banner {
+    order: 1;
+  }
+
+  .file-browser,
+  .settings-nav {
+    order: 2;
+  }
+
+  .workspace-body {
+    order: 3;
+  }
+
+  .options-panel {
+    order: 4;
+  }
+
+  #changeSourceBtn {
+    display: inline-block;
+  }
+
+  .app:is([data-source="file"], [data-source="dir"]):not(.browser-open) .file-browser,
+  .app.browser-open .workspace-body,
+  .app.browser-open .options-panel > :not(.options-actions),
+  .app:is([data-view="upload"], [data-view="mkv"]):not([data-source="file"], [data-source="dir"]) .workspace-body,
+  .app:not([data-source="file"], [data-source="dir"]) .options-panel > :not(.options-actions),
+  .app:not([data-source="file"], [data-source="dir"]) #openUploadWizardBtn,
+  .app:not([data-source="file"], [data-source="dir"]) .options-actions:has(#reopenLastUploadBtn.hidden) {
+    display: none;
+  }
+
+  .app:not([data-source="file"], [data-source="dir"]) .options-panel {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .app:not([data-source="file"], [data-source="dir"]) .file-browser,
+  .app.browser-open .file-browser {
+    flex: 1;
+    padding-bottom: 84px;
+  }
+
+  .options-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   }
 
   /* In colonna unica il pannello è in fondo alla pagina: il pulsante resta a portata. */
@@ -853,13 +1056,111 @@ body:not(.light) .theme-switch .icon-moon {
   }
 
   .browser-list {
-    max-height: 320px;
+    flex: none;
+    overflow: visible;
   }
 }
 
 @media (max-width: 600px) {
   .workspace-body .row {
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+
+  /* Tutte le sezioni in una riga, senza scorrere: Tema ed Esci solo con l'icona. */
+  .rail {
+    justify-content: space-between;
+    gap: 0;
+    padding: 6px 4px;
+  }
+
+  .rail-group {
+    gap: 0;
+  }
+
+  .rail-link {
+    min-width: 44px;
+    padding: 6px;
+    font-size: 10px;
+  }
+
+  .rail-bottom button.rail-link {
+    align-self: stretch;
+    justify-content: center;
+    min-width: 34px;
+    padding: 6px 4px;
+  }
+
+  .rail-bottom button.rail-link span {
+    display: none;
+  }
+
+  .workspace-header {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+
+  .workspace-title {
+    flex: 1 1 0;
+  }
+
+  /* I nomi dei file sono lunghi: i pulsanti vanno sotto. */
+  .app:is([data-view="upload"], [data-view="mkv"]):is([data-source="file"], [data-source="dir"]) :is(.workspace-title, .workspace-actions) {
+    flex: 1 1 100%;
+  }
+
+  .source-info .scan-hint {
+    display: block;
+    margin: 2px 0 0;
+  }
+
+  .workspace-actions .app-health {
+    margin-left: auto;
+  }
+
+  #mkvTagsSection .section-header {
+    flex-wrap: wrap;
+  }
+
+  .app-health-label {
+    display: none;
+  }
+
+  .upload-title-line {
+    flex-wrap: wrap;
+  }
+
+  .upload-title-line .preview {
+    flex: 1 1 100%;
+  }
+
+  .workspace-body .title-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .title-row .field:first-child,
+  .workspace-body .metadata-row .manual-field {
+    grid-column: 1 / -1;
+  }
+
+  .workspace-body .metadata-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .options-list small {
+    display: none;
+  }
+
+  .options-list {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .option-text,
+  .option-select {
+    grid-column: 1 / -1;
+  }
+
+  .rename-modal .confirm-actions {
+    flex-direction: column-reverse;
   }
 }
 

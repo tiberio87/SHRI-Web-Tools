@@ -518,7 +518,8 @@ export function createRenameTools(deps) {
     }
 
     if (state.targetPath) {
-      ui.selectedPath.textContent = state.targetPath;
+      ui.selectedPath.textContent = getPathBaseName(state.targetPath);
+      ui.selectedPath.title = state.targetPath;
     }
     if (state.mainVideo) {
       // Solo il valore: scanHint contiene anche l'etichetta.

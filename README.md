@@ -8,7 +8,11 @@
 
 SHRI-Web-Tools prepara e carica le release su **ShareIsland**. Rinomina file e cartelle secondo le regole del tracker, recupera i metadata, crea screenshot, descrizione BBCode e torrent, controlla i duplicati, carica e mette in seed. Gira in un container Docker accanto ai tuoi file e si usa da computer, tablet o telefono.
 
-<img src="docs/images/upload.png" alt="Pagina Upload: file del server, rinomina proposta, metadata e opzioni" width="1920" />
+<img src="docs/images/upload.png" alt="Pagina Upload: file del server, titolo, metadata e opzioni" width="1920" />
+
+<p align="center">
+  <img src="docs/images/telefono.png" alt="Su telefono: scelta del file, dati rilevati e finestra di rinomina" width="900" />
+</p>
 
 <img src="docs/images/mkv.png" alt="Pagina Tag MKV: tracce e titoli di una stagione intera" width="1920" />
 
@@ -150,8 +154,8 @@ docker compose up -d --build
 1. In **Upload** scegli un file. Per una stagione o un disco premi **Usa** accanto alla cartella.
 2. Solo per i Blu-ray: in **BDInfo** seleziona la playlist del film e avvia la scansione.
 3. Controlla **Titolo Upload**, **Metadata** e i dettagli. Correggi ciò che non torna.
-4. Se vuoi rinominare, spunta file o cartella in **Rinomina** e premi **Applica rinomina**.
-5. A destra scegli le opzioni e premi **Upload Wizard**. Da qui partono gli screenshot, che vengono caricati sull'host immagini.
+4. Scegli le opzioni (a destra, o in fondo alla pagina su telefono) e premi **Upload Wizard**.
+5. Se i nomi non seguono le regole, l'app chiede se vuoi rinominare: puoi farlo o continuare così. Poi partono gli screenshot, che vengono caricati sull'host immagini.
 6. Segui i passi: duplicati, torrent, screenshot e descrizione.
 7. Leggi il riepilogo e conferma. L'upload parte **solo dopo la conferma**.
 8. Scarica il torrent del tracker o invialo al client per il seed.

@@ -6,7 +6,9 @@ Dettagli su ogni funzione di SHRI-Web-Tools. Per installarlo e fare il primo upl
 
 - **A sinistra** le sezioni: Upload, Tag MKV, Analisi, Storico; in basso Impostazioni, Tema, Esci.
 - **Accanto** i file del server, comuni a Upload e Tag MKV: il file scelto resta selezionato passando dall'una all'altra. Un clic sul nome di una cartella la apre; **Usa** la sceglie come sorgente (stagione o disco), e lo stesso fa **Usa questa cartella** quando ci sei dentro. Per un disco puoi scegliere anche `BDMV` o `VIDEO_TS`: si usa la cartella che li contiene.
-- **Al centro** i controlli della sezione aperta.
+- **In alto** il nome del file scelto. **Chiudi file** lo toglie dall'app senza toccarlo.
+- **Al centro** i dati del file scelto: compaiono solo dopo la scelta.
+- **Su telefono e tablet** l'elenco dei file si chiude dopo la scelta; **Cambia** lo riapre. Le opzioni sono in fondo alla pagina e **Upload Wizard** resta sempre in basso.
 - **A destra**, in Upload, le opzioni: Anonimo, Personal release, Coda moderazione, Internal, Refundable, Double Upload, Free. Valgono finché non le cambi; **Salva come predefinite** le ripropone a ogni apertura. Restano modificabili anche nel riepilogo prima dell'upload.
 - **Impostazioni** è una pagina divisa per categorie. Le modifiche valgono dopo **Salva impostazioni**; un punto sull'icona segnala quelle non salvate.
 
@@ -40,7 +42,7 @@ Scegli un file `.mkv` o la cartella di una stagione (**Usa**), poi **Carica trac
 - **Rilevamento release Scene** (srrDB e predb.net): riconosce le release Scene dal nome esatto e recupera l'NFO da srrDB.
 - Correzione automatica di titolo/anno quando il titolo inizia con un anno.
 - Gestione multi-episode (es. S01E01-E02).
-- Anteprima del piano di rinomina prima di applicare.
+- **Finestra di rinomina**: si apre dal pulsante **Rinomina** accanto al titolo, dove un numero dice quanti nomi cambierebbero. Mostra i nomi attuali e quelli proposti, e lascia scegliere tra cartella e file. Si apre anche con l'Upload Wizard se i nomi non seguono le regole; per non riceverla più togli la spunta in fondo alla finestra.
 - Regole di naming allineate al tracker (vedi [RULES.txt](RULES.txt)).
 
 ### 2. Modalità Integrata (Upload Wizard)

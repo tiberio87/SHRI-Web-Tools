@@ -3,7 +3,7 @@
 Versione web self-hosted (Docker) di SHRI-Tools, nata dall'app Electron
 `tiberio87/SHRI-Tools`. Il lavoro sulla versione web si fa solo in questo repo.
 
-> **Stato: versione 6.0.0 stabile, tutte le funzioni completate.**
+> **Stato: versione 6.0 stabile, tutte le funzioni completate.**
 
 ## Vincoli (decisi dal proprietario)
 

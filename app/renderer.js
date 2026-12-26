@@ -83,24 +83,16 @@ function setMediaInfoBadgeVisible(isVisible) {
   ui.mediaInfoBadge.classList.toggle('clickable', isVisible);
 }
 
-function updateRenameBadge(plan) {
-  if (!ui.renameBadge) {
-    return;
-  }
-  if (!state.targetPath) {
-    ui.renameBadge.classList.add('hidden');
-    ui.renameBadge.textContent = '';
-    return;
-  }
-  if (state.kind === 'tracker') {
-    ui.renameBadge.classList.add('hidden');
-    ui.renameBadge.textContent = '';
-    return;
-  }
+// Ultimo piano calcolato: è quello mostrato nella finestra di rinomina.
+let renamePlan = null;
 
-  const totalOps = Array.isArray(plan?.ops) ? plan.ops.length : 0;
-  ui.renameBadge.textContent = `Rinomine: ${totalOps}`;
-  ui.renameBadge.classList.remove('hidden');
+function updateRenameBadge(plan) {
+  renamePlan = state.targetPath && state.kind !== 'tracker' ? plan : null;
+  const count = renamePlan?.ops?.length || 0;
+  const isBlocked = Boolean(renamePlan?.blocked);
+  ui.renameBadge.textContent = isBlocked ? '!' : String(count);
+  ui.renameBadge.classList.toggle('hidden', !count && !isBlocked);
+  ui.applyRenameBtn.disabled = !count || isBlocked;
 }
 
 function setHint(target, text) {
@@ -141,13 +133,11 @@ function formatMasked(value) {
   return `${text.slice(0, 2)}***${text.slice(-3)}`;
 }
 
-function truncateMiddle(value, maxLength = 78) {
-  const text = String(value || '');
-  if (text.length <= maxLength) {
-    return text;
-  }
-  const keep = Math.floor((maxLength - 1) / 2);
-  return `${text.slice(0, keep)}…${text.slice(-keep)}`;
+// Sugli schermi stretti l'elenco dei file si chiude dopo la scelta (web.css).
+function setBrowserOpen(isOpen) {
+  document.querySelector('.app').classList.toggle('browser-open', isOpen);
+  ui.changeSourceBtn.setAttribute('aria-expanded', String(isOpen));
+  ui.changeSourceBtn.textContent = isOpen ? 'Annulla' : 'Cambia';
 }
 
 function setSelectedPath(pathValue) {
@@ -155,9 +145,9 @@ function setSelectedPath(pathValue) {
   if (!ui.selectedPath) {
     return;
   }
-  const text = pathValue || 'Seleziona un file/cartella o trascinalo qui.';
-  ui.selectedPath.textContent = truncateMiddle(text);
-  ui.selectedPath.title = text;
+  ui.selectedPath.textContent = state.kind === 'tracker' ? '' : getPathBaseName(pathValue || '');
+  ui.selectedPath.title = pathValue || '';
+  setBrowserOpen(false);
 }
 
 function setScanHint(label, value) {
@@ -334,10 +324,8 @@ function resetAllInputs(options = {}) {
   if (ui.mediaInfoBadge) {
     setMediaInfoBadgeVisible(false);
   }
-  if (ui.renameBadge) {
-    ui.renameBadge.classList.add('hidden');
-    ui.renameBadge.textContent = '';
-  }
+  updateRenameBadge(null);
+  closeRenameModal();
 
   // Ripristina lo stato del titolo upload: se era in modifica manuale, lo
   // stato "editing" bloccherebbe l'aggiornamento della preview (regione,
@@ -660,27 +648,63 @@ function showBdInfoBlocker() {
   return Boolean(blocker);
 }
 
-function openUploadWizard(step = 0) {
-  if (!ui.uploadWizardModal) {
-    return;
-  }
+function canOpenUploadWizard() {
   if (!state.targetPath) {
     showToast('Carica un file o una cartella per avviare il wizard.', 'warning');
-    return;
+    return false;
   }
   if (showBdInfoBlocker()) {
-    return;
+    return false;
   }
   const form = getFormState();
   if (form?.format === 'Full Disc' && !form.region) {
     showToast('Regione obbligatoria per Full Disc: imposta la regione prima di procedere.', 'error');
-    if (ui.regionInput) {
-      ui.regionInput.focus();
-    }
+    ui.regionInput?.focus();
+    return false;
+  }
+  return true;
+}
+
+function openUploadWizard(step = 0) {
+  if (!canOpenUploadWizard()) {
     return;
   }
   ui.uploadWizardModal.classList.remove('hidden');
   setWizardStep(step);
+}
+
+// ===== Finestra di rinomina =====
+let continueToWizard = false;
+let renameAskedForPath = '';
+
+function openRenameModal({ beforeWizard = false } = {}) {
+  continueToWizard = beforeWizard;
+  document.getElementById('renameTitle').textContent = beforeWizard ? 'Vuoi rinominare prima dell’upload?' : 'Rinomina';
+  ui.applyRenameBtn.textContent = beforeWizard ? 'Rinomina e continua' : 'Rinomina';
+  ui.skipRenameBtn.classList.toggle('hidden', !beforeWizard);
+  ui.askRenameCheckbox.checked = loadSettings().askRename !== false;
+  setHint(ui.renameHint, renameTools.getMissingRenameRequirements(getFormState()).join(' '));
+  ui.renameModal.classList.remove('hidden');
+}
+
+function closeRenameModal() {
+  continueToWizard = false;
+  ui.renameModal.classList.add('hidden');
+}
+
+// Dopo la creazione del torrent i nomi non si possono più cambiare: si chiede prima.
+async function startUploadWizard() {
+  if (!canOpenUploadWizard()) {
+    return;
+  }
+  if (loadSettings().askRename !== false && renameAskedForPath !== state.targetPath) {
+    await refreshPreview();
+    if (renamePlan?.ops?.length || renamePlan?.blocked) {
+      openRenameModal({ beforeWizard: true });
+      return;
+    }
+  }
+  openUploadWizard();
 }
 
 function closeUploadWizard() {
@@ -2137,8 +2161,11 @@ async function loadPath(targetPath) {
   }
 
   setSelectedPath(targetPath);
+  window.scrollTo(0, 0);
   ui.resetSourceBtn.classList.remove('hidden');
-  if (scan.mainVideo) {
+  if (scan.kind === 'file' && scan.mainVideo) {
+    setScanHint('', '');
+  } else if (scan.mainVideo) {
     setScanHint('File analizzato:', getPathBaseName(scan.mainVideo));
   } else if (scan.kind === 'dir') {
     setScanHint('Cartella analizzata:', getPathBaseName(targetPath));
@@ -2157,25 +2184,13 @@ async function loadPath(targetPath) {
     setMediaInfoBadgeVisible(Boolean(scan.mainVideo));
   }
 
-  if (scan.kind === 'dir') {
-    ui.renameFolderCheckbox.disabled = false;
-  } else {
-    ui.renameFolderCheckbox.checked = false;
-    ui.renameFolderCheckbox.disabled = true;
-  }
-
-  if (ui.renameFileCheckbox) {
-    if (scan.kind === 'dir') {
-      const discStructure = isDiscStructure();
-      ui.renameFileCheckbox.disabled = discStructure;
-      // Per le cartelle con episodi singoli (non strutture disco) abilita di
-      // default la rinomina dei file, così anche i singoli episodi vengono
-      // rinominati insieme alla cartella.
-      ui.renameFileCheckbox.checked = !discStructure;
-    } else {
-      ui.renameFileCheckbox.disabled = false;
-    }
-  }
+  // Si propone tutto: nulla cambia sul disco finché non si conferma nella finestra.
+  const hasFolder = scan.kind === 'dir';
+  const hasFiles = !hasFolder || !isDiscStructure();
+  ui.renameFolderCheckbox.disabled = !hasFolder;
+  ui.renameFolderCheckbox.checked = hasFolder;
+  ui.renameFileCheckbox.disabled = !hasFiles;
+  ui.renameFileCheckbox.checked = hasFiles;
 
   // Solo le strutture Blu-ray (BDMV) usano lo scan BDInfo.
   // I DVD (VIDEO_TS) non hanno struttura BD: si affidano a MediaInfo.
@@ -2310,6 +2325,8 @@ if (ui.mainUploadTitleInput) {
     if (ui.mainUploadTitleInput.readOnly) {
       return;
     }
+    // È un'area di testo solo per andare a capo da sola: il titolo resta su una riga.
+    ui.mainUploadTitleInput.value = ui.mainUploadTitleInput.value.replace(/[\r\n]+/g, ' ');
     uploadKit.syncUploadTitleOverride(ui.mainUploadTitleInput.value);
     if (ui.mainUploadTitleHint) {
       ui.mainUploadTitleHint.textContent = 'Titolo modificato manualmente.';
@@ -2320,6 +2337,10 @@ if (ui.mainUploadTitleInput) {
 // ===== Event bindings =====
 ui.resetSourceBtn.addEventListener('click', () => {
   resetSource();
+});
+
+ui.changeSourceBtn.addEventListener('click', () => {
+  setBrowserOpen(!document.querySelector('.app').classList.contains('browser-open'));
 });
 
 const fileBrowser = createFileBrowser({
@@ -2383,80 +2404,63 @@ ui.autoDetectToggle.addEventListener('change', async () => {
   }
 });
 
+ui.openRenameBtn.addEventListener('click', async () => {
+  await refreshPreview();
+  openRenameModal();
+});
+ui.closeRenameBtn.addEventListener('click', closeRenameModal);
+ui.renameModal.querySelector('.modal-backdrop').addEventListener('click', closeRenameModal);
+ui.skipRenameBtn.addEventListener('click', () => {
+  renameAskedForPath = state.targetPath;
+  closeRenameModal();
+  openUploadWizard();
+});
+ui.askRenameCheckbox.addEventListener('change', () => {
+  saveSettings({ askRename: ui.askRenameCheckbox.checked }).catch((error) => showToast(error.message, 'error'));
+});
+
 ui.applyRenameBtn.addEventListener('click', async () => {
-  if (!state.targetPath) {
-    setHint(ui.renameHint, 'Seleziona un file o una cartella.');
-    return;
-  }
-  if (state.kind === 'tracker') {
-    setHint(ui.renameHint, 'In modalità tracker non vengono rinominati file o cartelle.');
-    return;
-  }
-
-  const form = getFormState();
-  const missing = renameTools.getMissingRenameRequirements(form);
-
+  const shownPlanId = renamePlan?.planId;
   const { folderName, fileRenames } = renameTools.buildRenameTargets();
-  if (!fileRenames.length && !folderName) {
-    setHint(ui.renameHint, 'Inserisci i campi minimi per generare il nome.');
-    return;
-  }
-
-  const renameFiles = ui.renameFileCheckbox.checked && !isDiscStructure();
-  const renameFolder = state.kind === 'dir' && ui.renameFolderCheckbox.checked;
   const payload = {
     targetPath: state.targetPath,
-    renameFiles,
-    renameFolder,
+    renameFiles: ui.renameFileCheckbox.checked && !isDiscStructure(),
+    renameFolder: state.kind === 'dir' && ui.renameFolderCheckbox.checked,
     folderName: state.kind === 'dir' ? folderName : '',
     fileRenames
   };
-  // La conferma riguarda esattamente questo piano: planId lo identifica sul server.
+  // Si applica solo il piano che si vede nella finestra: planId lo identifica.
   const plan = await window.api.previewRename(payload);
-  if (plan.blocked) {
-    const reason = plan.warnings.join(' ');
-    setHint(ui.renameHint, `Rinomina bloccata. ${reason}`);
-    showToast('Rinomina bloccata: controlla gli avvisi nel piano.', 'error');
-    schedulePreview();
-    return;
-  }
-  if (!plan.ops.length) {
-    setHint(ui.renameHint, 'Nessuna rinomina necessaria.');
+  if (plan.blocked || !plan.ops.length || plan.planId !== shownPlanId) {
+    setHint(ui.renameHint, 'I nomi proposti sono cambiati: ricontrollali e conferma di nuovo.');
+    await refreshPreview();
     return;
   }
   payload.planId = plan.planId;
-  const fileCount = plan.ops.filter((op) => op.type === 'file').length;
-  const folderCount = plan.ops.length - fileCount;
-  const parts = [];
-  if (folderCount > 0) {
-    parts.push(`${folderCount} ${folderCount === 1 ? 'cartella' : 'cartelle'}`);
-  }
-  if (fileCount > 0) {
-    parts.push(`${fileCount} file`);
-  }
-  const confirmMessage = `${missing.length ? `${missing.join('\n')}\n\n` : ''}Stai per rinominare ${
-    parts.length ? parts.join(' e ') : '0 elementi'
-  }. Confermi?`;
-  const proceed = await openConfirmModal(confirmMessage);
-  if (!proceed) {
-    return;
-  }
 
+  ui.applyRenameBtn.disabled = true;
   const result = await window.api.applyRename(payload);
   logDebug('applyRename result', result);
-  if (result.ok) {
-    setHint(ui.renameHint, 'Rinomina completata.');
-    showToast('Rinomina completata.', 'success');
-    renameTools.applyRenameResults(result, payload);
-    await mkvTagger.refreshPaths();
-  } else {
+  if (!result.ok) {
     // Il server applica tutto o niente: i percorsi restano quelli di prima.
     const warning = result.warnings.join(' ') || 'Errore nella rinomina.';
     setHint(ui.renameHint, warning);
     showToast(warning, 'error');
+    await refreshPreview();
+    await fileBrowser.refresh(state.targetPath);
+    return;
   }
-  schedulePreview();
+  const openWizard = continueToWizard;
+  closeRenameModal();
+  showToast('Rinomina completata.', 'success');
+  renameTools.applyRenameResults(result, payload);
+  renameAskedForPath = state.targetPath;
+  await mkvTagger.refreshPaths();
+  await refreshPreview();
   await fileBrowser.refresh(state.targetPath);
+  if (openWizard) {
+    openUploadWizard();
+  }
 });
 
 if (ui.generateTorrentBtn) {
@@ -2562,7 +2566,7 @@ window.addEventListener('beforeunload', (event) => {
 });
 
 if (ui.openUploadWizardBtn) {
-  ui.openUploadWizardBtn.addEventListener('click', () => openUploadWizard());
+  ui.openUploadWizardBtn.addEventListener('click', startUploadWizard);
 }
 if (ui.closeUploadWizardBtn) {
   ui.closeUploadWizardBtn.addEventListener('click', closeUploadWizard);
