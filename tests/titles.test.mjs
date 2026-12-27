@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRenameTools, isUhdRelease } from '../app/renderer/rename.js';
-import { detectAudioMeta, formatLangName, getTrackChannels, mapAudioCodec, mapVideoCodec, normalizeLangTag } from '../app/renderer/media-utils.js';
+import { detectAudioMeta, formatLangName, getTrackChannels, isForeignRelease, mapAudioCodec, mapVideoCodec, normalizeLangTag } from '../app/renderer/media-utils.js';
 import { detectNameTags, detectService } from '../app/renderer/name-tags.js';
 import { detectFormatFromName, detectSourceFromName, extractRegionFromName, getDvdSource } from '../app/renderer/parsing-tools.js';
 import { createMetadataTools } from '../app/renderer/metadata.js';
@@ -55,12 +55,14 @@ test('titolo: ordine dei campi per ogni formato', () => {
   );
 });
 
-test('titolo: UHD mai per le release WEB', () => {
-  assert.doesNotMatch(title({ format: 'WEB-DL', service: 'NF', resolution: '2160p', uhd: true }), /UHD/);
+test('titolo: UHD nelle release WEB solo se spuntato', () => {
+  assert.doesNotMatch(title({ format: 'WEB-DL', service: 'NF', resolution: '2160p', uhd: false }), /UHD/);
+  assert.match(title({ format: 'WEB-DL', service: 'NF', resolution: '2160p', uhd: true }), /2160p UHD NF WEB-DL/);
+  assert.doesNotMatch(title({ format: 'WEB-DL', service: 'NF', uhd: true }), /UHD/);
   assert.match(title({ format: 'Encode', source: 'BluRay', resolution: '2160p', uhd: true }), /2160p UHD BluRay/);
 });
 
-test('UHD: solo i 2160p da disco, serie comprese (regola 9.5.11)', () => {
+test('UHD: solo i 2160p da disco, serie comprese (regola 9.5.8)', () => {
   const uhd = (format, source, resolution = '2160p') => isUhdRelease({ format, source, resolution });
   assert.ok(uhd('Remux', 'BluRay') && uhd('Full Disc', 'BluRay') && uhd('Encode', 'UHD BluRay'));
   assert.ok(!uhd('WEB-DL', '') && !uhd('WEBRip', '') && !uhd('', '') && !uhd('Encode', '') && !uhd('Remux', 'BluRay', '1080p'));
@@ -96,7 +98,7 @@ test('audio: codec e Atmos riconosciuti da MediaInfo, scritti secondo le regole'
     [{ Format: 'AAC', Format_AdditionalFeatures: 'LC' }, '2.0', 'AAC 2.0', 'AAC2.0'],
     [{ Format: 'MLP FBA', Format_Commercial_IfAny: 'Dolby TrueHD with Dolby Atmos', Format_AdditionalFeatures: '16-ch' }, '7.1', 'TrueHD 7.1 Atmos', 'TrueHD.7.1.Atmos'],
     [{ Format: 'DTS', Format_Commercial_IfAny: 'DTS-HD Master Audio', Format_AdditionalFeatures: 'XLL' }, '5.1', 'DTS-HD MA 5.1', 'DTS-HD.MA.5.1'],
-    [{ Format: 'DTS', Format_Commercial_IfAny: 'DTS-HD High Resolution Audio', Format_AdditionalFeatures: 'XBR' }, '5.1', 'DTS-HD HRA 5.1', 'DTS-HD.HRA.5.1'],
+    [{ Format: 'DTS', Format_Commercial_IfAny: 'DTS-HD High Resolution Audio', Format_AdditionalFeatures: 'XBR' }, '5.1', 'DTS-HD HR 5.1', 'DTS-HD.HR.5.1'],
     [{ Format: 'DTS', Format_Commercial_IfAny: 'DTS-HD MA + DTS:X', Format_AdditionalFeatures: 'XLL X' }, '7.1', 'DTS:X 7.1', 'DTSX.7.1'],
     [{ Format: 'DTS', Format_Commercial_IfAny: 'DTS-HD MA + IMAX Enhanced', Format_AdditionalFeatures: 'XLL X IMAX' }, '7.1', 'DTS:X 7.1', 'DTSX.7.1'],
     [{ Format: 'DTS', Format_Commercial_IfAny: 'DTS-ES Matrix', Format_AdditionalFeatures: 'ES' }, '6.1', 'DTS-ES 6.1', 'DTS-ES.6.1'],
@@ -222,6 +224,7 @@ test('nome: edizione, Hybrid, 3D e repack, mai presi dal titolo', () => {
     'The.Final.Cut.2004.1080p.BluRay.x264-GRP': '',
     'Serie.S01E05.Extended.ITA.1080p.NF.WEB-DL.H.264-GRP': '',
     'Serie.S01E05.Titolo.ITA.Extended.PROPER.1080p.NF.WEB-DL.H.264-GRP': 'Extended|PROPER',
+    'Film.1980.ITA.Criterion.Collection.4K.Restoration.1080p.BluRay.x264-GRP': 'Criterion Collection 4K Restoration',
     'Serie.S01.Uncut.1080p.BluRay.x264-GRP': 'Uncut'
   };
   for (const [name, expected] of Object.entries(cases)) {
@@ -253,12 +256,14 @@ test('nome: formato, sorgente e regione', () => {
   assert.equal(detectSourceFromName('Film.2020.1080p.HD-DVD.REMUX'), 'HD DVD');
   assert.equal(detectSourceFromName('Film.2020.DVDRip.x264'), 'DVD');
   assert.equal(getDvdSource('DVD9', { Height: '576' }), 'PAL DVD9');
+  assert.equal(getDvdSource('DVD', { Height: '304', FrameRate: '25.000' }), 'PAL DVD');
+  assert.equal(getDvdSource('DVD', { Height: '304', FrameRate: '23.976' }), 'NTSC DVD');
   assert.equal(getDvdSource('DVD5', { Height: '480', Standard: 'NTSC' }), 'NTSC DVD5');
   const regions = {
     'Film.2020.ITA.1080p.Blu-ray.AVC-GRP': '',
-    'Film.2020.1080p.ITA.Blu-ray.AVC-GRP': 'IT',
-    'Film.2020.1080p.IT.Blu-ray.AVC-GRP': 'IT',
-    'Film.2020.2160p.JPN.UHD.Blu-ray.HEVC-GRP': 'JP',
+    'Film.2020.1080p.ITA.Blu-ray.AVC-GRP': 'ITA',
+    'Film.2020.1080p.IT.Blu-ray.AVC-GRP': 'ITA',
+    'Film.2020.2160p.JPN.UHD.Blu-ray.HEVC-GRP': 'JPN',
     'Film.2020.EUR.1080p.Blu-ray.AVC-GRP': 'EUR',
     'Film.2020.GER.1080p.Blu-ray.AVC-USA': ''
   };
@@ -267,7 +272,11 @@ test('nome: formato, sorgente e regione', () => {
   }
 });
 
-test('titolo: DVD scritti secondo la regola 9.5.14', () => {
+test('titolo: DVD scritti secondo la regola 9.5.10', () => {
+  assert.match(title({ format: 'Encode', source: 'PAL DVD', resolution: '576p' }), /576p PAL DVD DD\+/);
+  assert.match(title({ format: 'WEB-DL', hybrid: true, repack: 'REPACK' }), / HYBRID REPACK 1080p/);
+  assert.doesNotMatch(title({ format: 'WEB-DL', repack: 'PROPER' }), /PROPER/);
+  assert.match(file({ format: 'WEB-DL', repack: 'PROPER' }), /PROPER/);
   assert.match(title({ format: 'Encode', source: 'DVD', resolution: '576p' }), /576p DVDRip DD\+/);
   assert.match(title({ format: 'Full Disc', source: 'PAL DVD5', resolution: '576i', videoCodec: 'MPEG-2' }), /576i PAL DVD5 MPEG-2/);
   assert.match(title({ format: 'Remux', source: 'NTSC DVD', resolution: '480i', videoCodec: 'MPEG-2' }), /480i NTSC DVD REMUX MPEG-2/);
@@ -277,7 +286,7 @@ test('MediaInfo: lingua, risoluzione, HDR, codec e canali secondo le regole', ()
   assert.deepEqual(['fr', 'fre', 'French', 'de', 'cn', 'da', 'und', ''].map(normalizeLangTag), ['FRA', 'FRA', 'FRA', 'GER', 'CHI', 'DAN', '', '']);
   assert.deepEqual(['fr', 'de', 'zh'].map(formatLangName), ['Francese', 'Tedesco', 'Cinese']);
   const lang = (...langs) => metadata.buildLanguageTag(langs, '');
-  assert.equal(lang('ENG', 'ITA'), 'ITA - ENG');
+  assert.equal(lang('ENG', 'ITA'), 'ENG - ITA');
   assert.equal(lang('ita'), 'ITA');
   assert.equal(lang('fr'), 'FRA');
   assert.equal(lang('ENG', 'FRA', 'ITA'), 'ITA - MULTI');
@@ -306,4 +315,10 @@ test('MediaInfo: lingua, risoluzione, HDR, codec e canali secondo le regole', ()
   assert.equal(getTrackChannels({ Channels: '3', ChannelLayout: 'L R LFE' }), '2.1');
   assert.equal(getTrackChannels({ Channels: '6', ChannelLayout: 'L R C LFE Ls Rs' }), '5.1');
   assert.equal(getTrackChannels({ Channels: '3', ChannelLayout: 'L R C' }), '3.0');
+});
+
+test('film senza audio italiano: categoria Foreign Movie (regola 2.5)', () => {
+  const foreign = (type, languageTag, langs) => isForeignRelease({ type, languageTag }, langs);
+  assert.ok(foreign('movie', 'ENG', ['ENG']) && foreign('movie', '', ['ENG', 'FRA']));
+  assert.ok(!foreign('movie', 'ENG - ITA', ['ENG', 'ITA']) && !foreign('movie', 'ENG', []) && !foreign('tv-season', 'ENG', ['ENG']));
 });

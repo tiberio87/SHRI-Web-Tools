@@ -14,6 +14,7 @@ import { getBdInfoBlocker, isDiscStructure } from './parsing-tools.js';
 import { MIN_SCREENSHOTS, findStreamFile, getDescriptionBlocker, getScreenshotsBlocker, pickDvdVob } from './screens-source.js';
 import {
   formatLangName,
+  isForeignRelease,
   getAudioTracks,
   getGeneralTrack,
   getTrackChannels,
@@ -58,6 +59,7 @@ export function createUploadKit(deps) {
   let uploadMiMode = 'short';
   let uploadMiShortCache = '';
   let uploadMiFullCache = '';
+  let dvdVobInfo = { path: '', text: '' };
   let uploadMiCopyLabel = 'MediaInfo copiato.';
   let uploadIdsText = '';
   let screensProgressUnsub = null;
@@ -349,9 +351,13 @@ export function createUploadKit(deps) {
         : (state.mainVideo || state.targetPath || '');
       tag = metadataTools?.extractGroupTagFromName?.(path, [], { allowNoGroup: true }) || '';
     }
+    // Guida ai tag: un 10-bit senza HDR si dichiara, nel posto dell'HDR.
+    const isTenBit = String(getTrackValue(getVideoTrack(state.mediaInfo), ['BitDepth', 'Bit_depth']) || '').startsWith('10');
     const form = {
       ...baseForm,
-      title,
+      // "El Camino: A Breaking Bad Movie" sul tracker è "El Camino - A Breaking Bad Movie".
+      title: String(title || '').replace(/\s*:\s+/g, ' - '),
+      hdrTokens: baseForm.hdrTokens.length || !isTenBit ? baseForm.hdrTokens : ['10-bit'],
       tag: uploadOptions.value('noTag') ? '' : tag,
       ...(uploadOptions.value('noYear') && { year: '' }),
       ...(uploadOptions.value('noSeason') && { season: '' }),
@@ -822,12 +828,12 @@ export function createUploadKit(deps) {
   function getUploadMapping(form, settings) {
     const resolvedSettings = settings || loadSettings();
     const isTv = form.type.includes('tv') || form.type.includes('anime');
-    const categoryKey = isTv ? 'TV' : 'MOVIE';
     const categoryOverrides = parseOverrideMap(
       resolvedSettings.unit3dCategoryOverrides,
       (key) => key.trim().toUpperCase()
     );
     const categoryMap = { ...UNIT3D_CATEGORY_ID, ...categoryOverrides };
+    const categoryKey = isTv ? 'TV' : isForeignRelease(form, state.audioLangs) && categoryMap.FOREIGN ? 'FOREIGN' : 'MOVIE';
     const categoryId = categoryMap[categoryKey] || '';
     const typeKey = form.format === 'WEB-DL'
       ? 'WEBDL'
@@ -979,8 +985,8 @@ export function createUploadKit(deps) {
     } else if (videoFormatUpper.includes('VC-1') || videoFormatUpper.includes('VC1')) {
       videoCodec = 'VC-1';
     }
-    const bitDepthValue = getTrackValue(video, ['BitDepth', 'Bit_depth']) || 10;
-    const bitDepth = `${bitDepthValue} bits`;
+    const bitDepthValue = getTrackValue(video, ['BitDepth', 'Bit_depth']);
+    const bitDepth = bitDepthValue ? `${bitDepthValue} bits` : 'N/D';
     const videoBitrateRaw = getTrackValue(video, ['BitRate', 'BitRate/String', 'BitRate_Maximum']);
     const videoBitrateNum = Number(videoBitrateRaw);
     const videoBitrate = Number.isFinite(videoBitrateNum) ? `${(videoBitrateNum / 1000000).toFixed(1)} Mb/s` : String(videoBitrateRaw || '');
@@ -1059,33 +1065,6 @@ export function createUploadKit(deps) {
       lang: audioLang,
       subs
     };
-  }
-
-  function buildLinksSection(form) {
-    const imdbId = state.metadata?.imdbId || '';
-    const tmdbId = state.metadata?.tmdbId || '';
-    if (!imdbId && !tmdbId) {
-      return '';
-    }
-    const type = state.metadata?.tmdbType || (form.type.startsWith('tv') || form.type.startsWith('anime') ? 'tv' : 'movie');
-    const imdbSlug = imdbId ? (imdbId.startsWith('tt') ? imdbId : `tt${imdbId}`) : '';
-    let lines = '\n[size=13][b][color=#e8024b]--- LINKS ---[/color][/b][/size]\n';
-    if (imdbSlug) {
-      lines += `[size=11][color=#FFFFFF]IMDb: https://www.imdb.com/title/${imdbSlug}/[/color][/size]\n`;
-    }
-    if (tmdbId) {
-      lines += `[size=11][color=#FFFFFF]TMDb: https://www.themoviedb.org/${type}/${tmdbId}[/color][/size]\n`;
-    }
-    const tvdbSeriesId = state.metadata?.tvdbSeriesId || '';
-    if (type === 'tv' && tvdbSeriesId) {
-      const tvdbSlug = state.metadata?.tvdbSeriesSlug;
-      const tvdbLink = tvdbSlug
-        ? `https://www.thetvdb.com/series/${tvdbSlug}`
-        : `https://www.thetvdb.com/?tab=series&id=${tvdbSeriesId}`;
-      lines += `[size=11][color=#FFFFFF]TheTVDB: ${tvdbLink}[/color][/size]\n`;
-    }
-    lines += '\n';
-    return lines;
   }
 
   function buildReleaseNotesSection(form) {
@@ -1191,15 +1170,10 @@ export function createUploadKit(deps) {
 
   function buildUploadDescription(form, opts = {}) {
     const title = state.metadata?.title || form.title || 'Unknown';
-    const rawSummary = state.metadata?.tmdbOverview || '';
-    const summary = rawSummary.trim()
-      ? rawSummary.replace(/\s+/g, ' ')
-      : 'Riassunto non disponibile.';
     const infoLine = buildUploadInfoLine(form);
     const screens = buildScreensGridBbcode();
     const logoUrl = state.metadata?.tmdbLogoUrl || '';
     const logoSection = logoUrl ? `[center][img=250]${logoUrl}[/img][/center]\n` : '';
-    const linksSection = buildLinksSection(form);
     const releaseNotesSection = buildReleaseNotesSection(form);
     const encodeExtrasSection = buildEncodeExtrasSection(form);
     const shoutouts = buildShoutouts(form);
@@ -1248,12 +1222,10 @@ ${logoSection}[center][size=13][b][color=#e8024b]${categoryHeader}[/color][/b][/
 [center][size=13][b][color=#ffffff]${title}[/color][/b][/size][/center]
 [center][size=13][color=#ffffff]${infoLine}[/color][/size][/center]
 
-[center][size=13][b][color=#e8024b]--- RIASSUNTO ---[/color][/b][/size][/center]
-${summary}
-
 [center][size=13][b][color=#e8024b]--- SCREENS ---[/color][/b][/size][/center]
 ${screens}${buildMenusSection()}
-${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSection}${encodeExtrasSection}${buildExtraTextSection()}
+
+${useBdInfo ? bdinfoSection : mediainfoSection}${buildDvdVobSection()}${releaseNotesSection}${encodeExtrasSection}${buildExtraTextSection()}
 
 [size=13][b][color=#e8024b]--- SHOUTOUTS ---[/color][/b][/size]
 [size=11][color=#FFFFFF]${shoutouts}[/color][/size]
@@ -1321,6 +1293,25 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     return warnings;
   }
 
+  // Regola 11.2.1: per i DVD il MediaInfo è quello dell'IFO, quello di un VOB va nella descrizione.
+  async function readUploadMediaInfo() {
+    const mainPath = state.mainVideo;
+    const result = await window.api.getMediaInfoText(mainPath);
+    const vobPath = /\.ifo$/i.test(mainPath) ? pickDvdVob(state.videoFiles, mainPath) : '';
+    if (vobPath) {
+      const vob = await window.api.getMediaInfoText(vobPath);
+      dvdVobInfo = { path: mainPath, text: vob?.text || '' };
+      refreshUploadDescription();
+    }
+    return result?.text || result?.error || 'Nessun output disponibile.';
+  }
+
+  function buildDvdVobSection() {
+    return dvdVobInfo.text && dvdVobInfo.path === state.mainVideo
+      ? `[spoiler=MediaInfo VOB]${dvdVobInfo.text.trim()}[/spoiler]\n\n`
+      : '';
+  }
+
   async function ensureUploadMiFullCache() {
     if (!state.mainVideo) {
       return '';
@@ -1332,8 +1323,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     if (ui.uploadMiText && uploadMiMode === 'full') {
       ui.uploadMiText.textContent = uploadMiFullCache;
     }
-    const result = await window.api.getMediaInfoText(state.mainVideo);
-    uploadMiFullCache = result?.text || result?.error || 'Nessun output disponibile.';
+    uploadMiFullCache = await readUploadMediaInfo();
     if (ui.uploadMiText && uploadMiMode === 'full') {
       ui.uploadMiText.textContent = uploadMiFullCache;
     }
@@ -1367,6 +1357,19 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       .replace(/'/g, '&#39;');
   }
 
+  function getRuleNotes(form, mapping) {
+    const notes = [];
+    if (isForeignRelease(form, state.audioLangs)) {
+      notes.push(mapping.categoryKey === 'FOREIGN'
+        ? 'Manca l’audio italiano: servono i sottotitoli italiani ufficiali (2.5).'
+        : 'Manca l’audio italiano: servono la categoria Foreign Movie (aggiungi FOREIGN=ID nelle Impostazioni, Categorie) e i sottotitoli italiani ufficiali (2.5).');
+    }
+    if (!isFullDisc(form) && state.mainVideo && !/\.mkv$/i.test(state.mainVideo)) {
+      notes.push('Il contenitore richiesto è MKV (6).');
+    }
+    return notes.join(' ');
+  }
+
   function buildUploadSummaryData(form, settings) {
     const mapping = getUploadMapping(form, settings);
     const { title } = buildUploadTitle();
@@ -1384,6 +1387,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     return {
       dupes: { ok: 'Nessuno', dupe: `${dupes.count} possibili sul tracker` }[dupes.status] || 'Non verificati',
       warnDupes: dupes.status !== 'ok',
+      ruleNotes: getRuleNotes(form, mapping),
       title: title || '-',
       category: mapping.categoryKey || '-',
       type: mapping.typeKey || '-',
@@ -1447,7 +1451,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       ? `
         <div class="confirm-row confirm-row-input">
           <label class="confirm-label" for="confirmRegionInput">Regione:</label>
-          <input id="confirmRegionInput" class="confirm-input" type="text" placeholder="Es. 1 / 2 / A / B / C" />
+          <input id="confirmRegionInput" class="confirm-input" type="text" placeholder="EUR / USA / ITA / SPA / GER" />
         </div>
         <div class="confirm-row confirm-row-hint">
           <span class="confirm-hint">Regione obbligatoria per Full Disc.</span>
@@ -1491,6 +1495,11 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
           <span class="confirm-label">Duplicati:</span>
           <span class="confirm-value ${summary.warnDupes ? 'warning' : ''}">${escapeHtml(summary.dupes)}</span>
         </div>
+        ${summary.ruleNotes ? `
+        <div class="confirm-row">
+          <span class="confirm-label">Regolamento:</span>
+          <span class="confirm-value warning">${escapeHtml(summary.ruleNotes)}</span>
+        </div>` : ''}
         ${regionRow}
         <div class="confirm-flags">
           <div class="confirm-flags-title">Opzioni upload</div>
@@ -1552,10 +1561,10 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
   async function buildUnit3dPayload(form, settings, flagOverrides = {}) {
     const mapping = getUploadMapping(form, settings);
     const { title } = buildUploadTitle();
-    const description = manualDescription || buildUploadDescription(form);
     const useBdInfo = shouldUseBdInfo(form);
     const bdinfoSummary = useBdInfo ? getBdInfoSummaryText() : '';
     const mediainfo = useBdInfo ? '' : await ensureUploadMiFullCache();
+    const description = manualDescription || buildUploadDescription(form);
     const tmdb = normalizeNumericId(state.metadata?.tmdbId || state.metadata?.tmdb);
     const imdb = normalizeImdbValue(state.metadata?.imdbId || state.metadata?.imdb);
     const tvdbSource = mapping.isTv ? (state.metadata?.tvdbSeriesId || state.metadata?.tvdbId) : '';
@@ -2366,8 +2375,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         ui.uploadMiText.textContent = uploadMiFullCache || '-';
       }
       if (state.mainVideo) {
-        const result = await window.api.getMediaInfoText(state.mainVideo);
-        uploadMiFullCache = result?.text || result?.error || 'Nessun output disponibile.';
+        uploadMiFullCache = await readUploadMediaInfo();
         if (uploadMiMode === 'full' && ui.uploadMiText) {
           ui.uploadMiText.textContent = uploadMiFullCache;
         }

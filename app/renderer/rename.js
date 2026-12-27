@@ -16,7 +16,7 @@ import {
 } from './media-utils.js';
 import { cleanEpisodeName, detectService } from './name-tags.js';
 
-// Regola 9.5.11: UHD solo per i 2160p da disco (Full Disc, Remux, Encode BluRay), mai per i WEB.
+// Regola 9.5.8: UHD indica un BluRay 4K. Nei WEB le regole sono ambigue: si mette solo spuntandolo.
 export function isUhdRelease({ format, source, resolution }) {
   return /2160p/i.test(String(resolution || ''))
     && (format === 'Full Disc' || format === 'Remux' || (format === 'Encode' && /BLURAY/i.test(String(source || ''))));
@@ -142,9 +142,10 @@ export function createRenameTools(deps) {
       tokens.push(data.edition);
     }
     if (data.hybrid) {
-      tokens.push('Hybrid');
+      tokens.push(data.tokenStyle === 'title' ? 'HYBRID' : 'Hybrid');
     }
-    if (data.repack) {
+    // PROPER è fra i tag proibiti della guida; gli esempi del regolamento usano REPACK.
+    if (data.repack && (data.tokenStyle !== 'title' || data.repack === 'REPACK')) {
       tokens.push(data.repack);
     }
     if (data.resolution) {
@@ -155,7 +156,7 @@ export function createRenameTools(deps) {
     }
     const uhdRelease = isUhdRelease({ ...data, format });
     const wantsUhd = data.tokenStyle === 'title'
-      ? (data.uhd && uhdRelease)
+      ? (data.uhd && (uhdRelease || (/^WEB/.test(format) && /2160p/i.test(data.resolution || ''))))
       : (uhdRelease && format === 'Encode');
     if (wantsUhd) {
       const sourceHasUhd = typeof data.source === 'string' && /\bUHD\b/i.test(data.source);
@@ -206,7 +207,9 @@ export function createRenameTools(deps) {
       }
     } else if (format === 'Encode') {
       if (data.source) {
-        tokens.push(/DVD/.test(data.source) && !/HD DVD/.test(data.source) ? 'DVDRip' : data.source);
+        // PAL DVD o NTSC DVD; DVDRip, deprecato, solo se lo standard non si conosce.
+        const dvd = /HD DVD/.test(data.source) ? null : /(?:(PAL|NTSC) )?DVD/.exec(data.source);
+        tokens.push(dvd ? (dvd[1] ? `${dvd[1]} DVD` : 'DVDRip') : data.source);
       }
       if (data.audioCodec) {
         tokens.push(data.audioCodec);
@@ -298,7 +301,7 @@ export function createRenameTools(deps) {
     }
 
     const clean = sanitizeName(name);
-    // Nel titolo sul tracker i due punti sono ammessi e la regola 9.5.17 li vuole.
+    // Nel titolo sul tracker i due punti sono ammessi e la regola 9.5.14 li vuole.
     return data.tokenStyle === 'title' && data.audioCodec === 'DTS:X' ? clean.replace(/\bDTSX\b/, 'DTS:X') : clean;
   }
 

@@ -294,8 +294,8 @@ export function createMetadataTools(deps) {
       return langs[0];
     }
 
-    // Regola 9.5.6.3: prima l'italiano, poi la lingua originale (ITA - GER).
-    return langs.sort((a, b) => (b === 'ITA') - (a === 'ITA')).join(separator);
+    // Guida ai tag: prima la lingua con l'audio migliore (ITA - ENG o ENG - ITA).
+    return langs.join(separator);
   }
 
   function extractYear(raw) {

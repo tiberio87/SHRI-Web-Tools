@@ -48,7 +48,7 @@ function normalizeAudioCodec(value) {
   if (raw.includes('dtsxll') || raw.includes('dtshdma') || (raw.includes('dtshd') && raw.includes('master'))) {
     return 'dtshdma';
   }
-  if (raw.includes('dtshra') || (raw.includes('dtshd') && raw.includes('high'))) {
+  if (/dts(?:hd)?hr/.test(raw) || (raw.includes('dtshd') && raw.includes('high'))) {
     return 'dtshra';
   }
   if (raw.includes('truehd') || raw.includes('mlp')) {
@@ -152,8 +152,8 @@ function extractAudioCodecFromName(name) {
   if (/\bDTS[-\s]?HD[.\s_-]*MA\b/.test(upper) || /\bDTSHDMA\b/.test(upper)) {
     return 'DTS-HD MA';
   }
-  if (/\bDTS[-\s]?HD[.\s_-]*HRA\b/.test(upper) || /\bDTSHDHRA\b/.test(upper)) {
-    return 'DTS-HD HRA';
+  if (/\bDTS[-\s]?HD[.\s_-]*HRA?\b/.test(upper) || /\bDTSHDHRA?\b/.test(upper)) {
+    return 'DTS-HD HR';
   }
   if (/\bDTS[-.\s]?ES\b/.test(upper)) {
     return 'DTS-ES';
@@ -179,8 +179,8 @@ function extractAudioCodecFromName(name) {
   if (/\bOPUS\b/.test(upper)) {
     return 'OPUS';
   }
-  if (/\bPCM\b/.test(upper)) {
-    return 'PCM';
+  if (/\bL?PCM\b/.test(upper)) {
+    return 'LPCM';
   }
   return '';
 }
@@ -215,7 +215,7 @@ function cleanEpisodeTitle(raw, tokensToRemove) {
   cleaned = cleaned.replace(/\b(H\.?265|H\.?264|X265|X264|HEVC|AVC|AV1)\b/gi, ' ');
   cleaned = cleaned.replace(/\b(H|X)\s*26[45]\b/gi, ' ');
   cleaned = cleaned.replace(/DD\+/gi, ' ');
-  cleaned = cleaned.replace(/\b(DDP|DD|DTS(?:-HD)?|TRUEHD|ATMOS|AAC|FLAC|PCM|OPUS|MP3|EAC3)\b/gi, ' ');
+  cleaned = cleaned.replace(/\b(DDP|DD|DTS(?:-HD)?|TRUEHD|ATMOS|AAC|FLAC|L?PCM|OPUS|MP3|EAC3)\b/gi, ' ');
   cleaned = cleaned.replace(/\b([1-7])\s*0\b/gi, ' ');
   cleaned = cleaned.replace(/\b([1-7])\s*1\b/gi, ' ');
   cleaned = cleaned.replace(/\b(HDR10\+|HDR10PLUS|HDR10|HDR|DV|DOLBYVISION)\b/gi, ' ');

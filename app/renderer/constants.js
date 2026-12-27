@@ -196,7 +196,7 @@ export const RULES_SECTIONS = [
       },
       {
         label: 'Lingue audio',
-        pattern: 'Tag in maiuscolo: solo italiano ITA, italiano e originale ITA - ENG, tre o più lingue ITA - MULTI.'
+        pattern: 'Tag in maiuscolo: solo italiano ITA, italiano e originale ITA - ENG, tre o più lingue ITA - MULTI. Con due lingue va prima quella con l’audio migliore.'
       },
       {
         label: 'Tag gruppo',
@@ -210,22 +210,22 @@ export const RULES_SECTIONS = [
       {
         label: 'WEB-DL / WEBRip',
         pattern:
-          'Titolo Anno LINGUA Edizione Hybrid Repack Risoluzione Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
+          'Titolo Anno LINGUA Edizione HYBRID REPACK Risoluzione Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
       },
       {
         label: 'Encode',
         pattern:
-          'Titolo Anno LINGUA Edizione Hybrid Repack Risoluzione UHD Src ACodec Canali Meta HDR VCodec-Tag'
+          'Titolo Anno LINGUA Edizione HYBRID REPACK Risoluzione UHD Src ACodec Canali Meta HDR VCodec-Tag'
       },
       {
         label: 'Remux',
         pattern:
-          'Titolo Anno 3D LINGUA Edizione Hybrid Repack Risoluzione UHD Src REMUX HDR VCodec ACodec Canali Meta-Tag'
+          'Titolo Anno 3D LINGUA Edizione HYBRID REPACK Risoluzione UHD Src REMUX HDR VCodec ACodec Canali Meta-Tag'
       },
       {
         label: 'Full Disc',
         pattern:
-          'Titolo Anno 3D Edizione Repack Risoluzione Regione UHD Src HDR VCodec ACodec Canali Meta-Tag'
+          'Titolo Anno 3D Edizione REPACK Risoluzione Regione UHD Src HDR VCodec ACodec Canali Meta-Tag'
       }
     ]
   },
@@ -235,22 +235,22 @@ export const RULES_SECTIONS = [
       {
         label: 'WEB-DL / WEBRip',
         pattern:
-          'Titolo Anno S## LINGUA Edizione Hybrid Repack Risoluzione Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
+          'Titolo Anno S## LINGUA Edizione HYBRID REPACK Risoluzione Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
       },
       {
         label: 'Encode',
         pattern:
-          'Titolo Anno S## LINGUA Edizione Hybrid Repack Risoluzione UHD Src ACodec Canali Meta HDR VCodec-Tag'
+          'Titolo Anno S## LINGUA Edizione HYBRID REPACK Risoluzione UHD Src ACodec Canali Meta HDR VCodec-Tag'
       },
       {
         label: 'Remux',
         pattern:
-          'Titolo Anno S## 3D LINGUA Edizione Hybrid Repack Risoluzione UHD Src REMUX HDR VCodec ACodec Canali Meta-Tag'
+          'Titolo Anno S## 3D LINGUA Edizione HYBRID REPACK Risoluzione UHD Src REMUX HDR VCodec ACodec Canali Meta-Tag'
       },
       {
         label: 'Full Disc',
         pattern:
-          'Titolo Anno S## 3D Edizione Repack Risoluzione Regione UHD Src HDR VCodec ACodec Canali Meta-Tag'
+          'Titolo Anno S## 3D Edizione REPACK Risoluzione Regione UHD Src HDR VCodec ACodec Canali Meta-Tag'
       }
     ]
   },
@@ -260,17 +260,17 @@ export const RULES_SECTIONS = [
       {
         label: 'WEB-DL / WEBRip',
         pattern:
-          'Titolo Anno S##E## Tit_Ep Parte LINGUA Edizione Hybrid Repack Risoluzione Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
+          'Titolo Anno S##E## Tit_Ep Parte LINGUA Edizione HYBRID REPACK Risoluzione Servizio WEB-DL ACodec Canali Meta HDR VCodec-Tag'
       },
       {
         label: 'Encode',
         pattern:
-          'Titolo Anno S##E## Tit_Ep Parte LINGUA Edizione Hybrid Repack Risoluzione UHD Src ACodec Canali Meta HDR VCodec-Tag'
+          'Titolo Anno S##E## Tit_Ep Parte LINGUA Edizione HYBRID REPACK Risoluzione UHD Src ACodec Canali Meta HDR VCodec-Tag'
       },
       {
         label: 'Remux',
         pattern:
-          'Titolo Anno S##E## Tit_Ep Parte 3D LINGUA Edizione Hybrid Repack Risoluzione UHD Src REMUX HDR VCodec ACodec Canali Meta-Tag'
+          'Titolo Anno S##E## Tit_Ep Parte 3D LINGUA Edizione HYBRID REPACK Risoluzione UHD Src REMUX HDR VCodec ACodec Canali Meta-Tag'
       }
     ]
   }
@@ -280,9 +280,9 @@ export const AUDIO_CODEC_SCORE = {
   'DTS:X': 90,
   'TrueHD': 88,
   'DTS-HD MA': 86,
-  'PCM': 82,
+  'LPCM': 82,
   'FLAC': 80,
-  'DTS-HD HRA': 75,
+  'DTS-HD HR': 75,
   'DTS-ES': 72,
   'DTS': 70,
   'DD+': 65,

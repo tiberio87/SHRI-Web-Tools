@@ -73,7 +73,7 @@ export function mapAudioCodec(track) {
       return 'DTS-HD MA';
     }
     if (combined.includes('HIGH') || features.includes('XBR')) {
-      return 'DTS-HD HRA';
+      return 'DTS-HD HR';
     }
     return combined.includes('DTS-ES') || features.includes('ES') ? 'DTS-ES' : 'DTS';
   }
@@ -81,7 +81,7 @@ export function mapAudioCodec(track) {
     return 'TrueHD';
   }
   if (combined.includes('LPCM') || combined.includes('PCM')) {
-    return 'PCM';
+    return 'LPCM';
   }
   if (combined.includes('E-AC-3') || combined.includes('EAC3') || combined.includes('DD+') || combined.includes('DIGITAL PLUS')) {
     return 'DD+';
@@ -94,6 +94,9 @@ export function mapAudioCodec(track) {
   }
   if (combined.includes('AAC')) {
     return 'AAC';
+  }
+  if (combined.includes('VORBIS')) {
+    return 'VORBIS';
   }
   if (combined.includes('OPUS')) {
     return 'OPUS';
@@ -139,7 +142,16 @@ export function orderAudioLangsByQuality(tracks) {
       bestScore.set(lang, score);
     }
   }
-  return [...bestScore.keys()].sort((a, b) => bestScore.get(b) - bestScore.get(a));
+  // A parità di qualità prima l'italiano.
+  return [...bestScore.keys()].sort((a, b) => bestScore.get(b) - bestScore.get(a) || (b === 'ITA') - (a === 'ITA'));
+}
+
+// Regola 2.5: un film senza audio italiano va nella categoria Foreign Movie.
+export function isForeignRelease(form, audioLangs) {
+  return form.type === 'movie'
+    && !/\bITA\b/.test(form.languageTag || '')
+    && audioLangs?.length > 0
+    && !audioLangs.includes('ITA');
 }
 
 function getChannelCount(track) {
@@ -337,7 +349,7 @@ export function mapVideoCodec(videoTrack, releaseFormat) {
     return 'VC-1';
   }
   if (formatRaw.includes('MPEG-4')) {
-    // Non è fra i codec della regola 9.5.16, ma di certo non è MPEG-2.
+    // Non è fra i codec della regola 9.5.13, ma di certo non è MPEG-2.
     return /xvid/i.test(videoTrack?.Encoded_Library || videoTrack?.CodecID || '') ? 'XviD' : 'MPEG-4';
   }
   if (formatRaw.includes('MPEG')) {
@@ -430,13 +442,13 @@ function mapBdInfoCodecName(name) {
   if (n.includes('TRUEHD')) return 'TrueHD';
   if (n.includes('DTS:X')) return 'DTS:X';
   if (n.includes('DTS-HD') && n.includes('MASTER')) return 'DTS-HD MA';
-  if (n.includes('DTS-HD') && n.includes('HIGH')) return 'DTS-HD HRA';
+  if (n.includes('DTS-HD') && n.includes('HIGH')) return 'DTS-HD HR';
   if (n.includes('DTS-ES')) return 'DTS-ES';
   if (n.includes('DTS')) return 'DTS';
   if (n.includes('DIGITAL PLUS') || n.includes('DD PLUS') || n.includes('E-AC')) return 'DD+';
   if (n.includes('DIGITAL EX')) return 'DD-EX';
   if (n.includes('DOLBY DIGITAL') || n.includes('AC-3') || n.includes('AC3')) return 'DD';
-  if (n.includes('LPCM') || n.includes('PCM')) return 'PCM';
+  if (n.includes('LPCM') || n.includes('PCM')) return 'LPCM';
   if (n.includes('FLAC')) return 'FLAC';
   if (n.includes('AAC')) return 'AAC';
   return '';
@@ -456,15 +468,15 @@ function parseBdInfoAudioLine(line) {
   const bitrateMatch = bitrateStr.match(/(\d+)/);
   const bitrate = bitrateMatch ? parseInt(bitrateMatch[1], 10) : 0;
   const isItalian = /\b(italian|italiano|ita)\b/i.test(language);
-  const isLossless = ['TrueHD', 'DTS-HD MA', 'DTS-HD HRA', 'DTS:X', 'PCM', 'FLAC'].includes(codec);
+  const isLossless = ['TrueHD', 'DTS-HD MA', 'DTS-HD HR', 'DTS:X', 'LPCM', 'FLAC'].includes(codec);
   const isAtmos = /atmos/i.test(codecName);
 
   return { codec, channels, bitrate, isItalian, isLossless, isAtmos };
 }
 
 const BDINFO_CODEC_SCORE = {
-  TrueHD: 100, 'DTS-HD MA': 90, 'DTS:X': 88, PCM: 85, FLAC: 85,
-  'DTS-HD HRA': 80, 'DD+': 60, 'DTS-ES': 52, DTS: 50, 'DD-EX': 42, DD: 40, AAC: 30
+  TrueHD: 100, 'DTS-HD MA': 90, 'DTS:X': 88, LPCM: 85, FLAC: 85,
+  'DTS-HD HR': 80, 'DD+': 60, 'DTS-ES': 52, DTS: 50, 'DD-EX': 42, DD: 40, AAC: 30
 };
 
 export function pickBestItalianAudioFromBdInfo(audioLines) {

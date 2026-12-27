@@ -75,6 +75,8 @@ export function renderBbcodePreview(raw) {
     const classAttr = widthClass ? ` class="${widthClass}"` : '';
     return `<img src="${safeUrl}" alt=""${classAttr}>`;
   });
+  output = output.replace(/\[spoiler(?:=([^\]]*))?]/gi, (_match, label) => `<details><summary>${label || 'Spoiler'}</summary>`);
+  output = output.replace(/\[\/spoiler]/gi, '</details>');
   output = output.replace(/\[center]/gi, '<div class="bbcode-center">');
   output = output.replace(/\[\/center]/gi, '</div>');
   output = output.replace(/\[right]/gi, '<div class="bbcode-right">');

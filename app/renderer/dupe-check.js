@@ -4,7 +4,7 @@ import {
   SHRI_TYPE_ID,
   UNIT3D_RESOLUTION_ID
 } from './constants.js';
-import { formatBytes } from './media-utils.js';
+import { formatBytes, isForeignRelease } from './media-utils.js';
 import { getPathBaseName, stripExtension } from './path-utils.js';
 
 // Senza zeri iniziali: il tracker dà l'IMDb come numero (111161, non tt0111161)
@@ -41,14 +41,14 @@ function parseOverrideMap(raw, normalizeKey) {
   return map;
 }
 
-function getSearchMapping(form, settings) {
+function getSearchMapping(form, settings, audioLangs) {
   const isTv = form.type.includes('tv') || form.type.includes('anime');
-  const categoryKey = isTv ? 'TV' : 'MOVIE';
   const categoryOverrides = parseOverrideMap(
     settings.unit3dCategoryOverrides,
     (key) => key.trim().toUpperCase()
   );
   const categoryMap = { ...UNIT3D_CATEGORY_ID, ...categoryOverrides };
+  const categoryKey = isTv ? 'TV' : isForeignRelease(form, audioLangs) && categoryMap.FOREIGN ? 'FOREIGN' : 'MOVIE';
   const categoryId = categoryMap[categoryKey] || '';
   const typeKey = form.format === 'WEB-DL'
     ? 'WEBDL'
@@ -599,7 +599,7 @@ export function createDupeCheckTools({
     }
 
     const form = getFormState();
-    const mapping = getSearchMapping(form, settings);
+    const mapping = getSearchMapping(form, settings, state.audioLangs);
     const tmdbId = normalizeNumericId(state.metadata?.tmdbId || state.metadata?.tmdb);
     if (!tmdbId) {
       setUnavailable('TMDb mancante: verifica non disponibile');

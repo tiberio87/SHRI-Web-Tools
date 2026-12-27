@@ -62,6 +62,25 @@ function analyzeWith(getInstance, filePath) {
 
 const analyzeMedia = (filePath) => analyzeWith(getMediaInfo, filePath);
 
+// L'IFO dei DVD non dice se il video è interlacciato (576i o 576p): lo dice il primo VOB.
+async function addDvdScanType(mediaInfo, mainVideo, videoFiles) {
+  const vobName = /_0\.IFO$/i.test(mainVideo) && path.basename(mainVideo).replace(/_0\.IFO$/i, '_1.VOB').toUpperCase();
+  const vob = vobName && videoFiles.find((file) => path.basename(file).toUpperCase() === vobName);
+  const findVideo = (info) => info?.media?.track?.find((track) => track['@type'] === 'Video');
+  const video = findVideo(mediaInfo);
+  if (!vob || !video || video.ScanType) {
+    return;
+  }
+  try {
+    const scanType = findVideo(await analyzeMedia(vob))?.ScanType;
+    if (scanType) {
+      video.ScanType = scanType;
+    }
+  } catch {
+    // Senza VOB leggibile la risoluzione resta quella dell'IFO.
+  }
+}
+
 async function analyzeMediaText(filePath) {
   return ensureMediaInfoCompleteName(await analyzeWith(getMediaInfoText, filePath), filePath);
 }
@@ -383,6 +402,7 @@ async function scanPath(targetPath) {
     } catch (error) {
       mediaInfo = { error: String(error) };
     }
+    await addDvdScanType(mediaInfo, mainVideo, videoFiles);
   }
 
   // La dimensione totale distingue DVD5 (single layer) da DVD9 (dual layer):

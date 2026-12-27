@@ -8,7 +8,7 @@ const LANGUAGE_RE = new RegExp(`\\b(?:${[...new Set(Object.values(LANG_MAP)), 'F
 const EPISODE_RE = /\bS\d{1,2}[ -]?E\d{1,3}|\b\d{1,2}x\d{1,3}\b/i;
 const SEASON_RE = /\bS\d{1,2}\b/i;
 
-// Nomi come nella regola 9.5.7. L'ordine conta: le voci più specifiche vengono prima.
+// Nomi come nella regola 9.5.6 e nella Guida ai tag, distributori compresi. L'ordine conta: le voci più specifiche vengono prima.
 const EDITIONS = [
   [/\b(\d+(?:st|nd|rd|th) )?anniversary(?: edition)?\b/i, (match) => `${match[1] || ''}Anniversary`],
   [/\bdirector'?s? (?:cut|edition)\b/i, "Director's Cut"],
@@ -18,15 +18,22 @@ const EDITIONS = [
   [/\blimited edition\b/i, 'Limited Edition'],
   [/\bultimate(?: edition| cut)\b/i, 'Ultimate Edition'],
   [/\bfinal cut\b/i, 'Final Cut'],
-  [/\btheatrical(?: cut| edition)?\b/i, 'Theatrical'],
+  [/\btheatrical(?: cut| edition)?\b/i, 'Theatrical Cut'],
   [/\bextended(?: cut| edition)?\b/i, 'Extended'],
   [/\bunrated(?: cut| edition)?\b/i, 'Unrated'],
   [/\buncut\b/i, 'Uncut'],
   [/\bopen matte\b/i, 'Open Matte'],
   [/\b4k remaster(?:ed)?\b/i, '4K Remaster'],
+  [/\b4k restor(?:ation|ed)\b/i, '4K Restoration'],
   [/\bremastered\b/i, 'Remastered'],
   [/\brestored\b/i, 'Restored'],
-  [/\bimax\b/i, 'IMAX']
+  [/\bimax\b/i, 'IMAX'],
+  [/\bworkprint\b/i, 'Workprint'],
+  [/\b2in1\b/i, '2in1'],
+  [/\bextras\b/i, 'Extras'],
+  [/\bcriterion(?: collection)?\b/i, 'Criterion Collection'],
+  [/\bmasters of cinema\b|\bMoC\b/i, 'Masters of Cinema'],
+  [/\bwarner archive(?: collection)?\b/i, 'Warner Archive Collection']
 ];
 
 // "Episodio 5" e "TBA" non sono titoli: ripeterebbero SxxExx.

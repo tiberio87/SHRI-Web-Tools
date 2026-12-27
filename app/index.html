@@ -331,10 +331,10 @@
                   <button class="dropdown-item" type="button" data-value="HD DVD">HD DVD</button>
                   <button class="dropdown-item" type="button" data-value="PAL DVD5">PAL DVD5</button>
                   <button class="dropdown-item" type="button" data-value="PAL DVD9">PAL DVD9</button>
-                  <button class="dropdown-item" type="button" data-value="PAL DVD">PAL DVD (Remux)</button>
+                  <button class="dropdown-item" type="button" data-value="PAL DVD">PAL DVD (Remux, Encode)</button>
                   <button class="dropdown-item" type="button" data-value="NTSC DVD5">NTSC DVD5</button>
                   <button class="dropdown-item" type="button" data-value="NTSC DVD9">NTSC DVD9</button>
-                  <button class="dropdown-item" type="button" data-value="NTSC DVD">NTSC DVD (Remux)</button>
+                  <button class="dropdown-item" type="button" data-value="NTSC DVD">NTSC DVD (Remux, Encode)</button>
                   <button class="dropdown-item" type="button" data-value="DVDRip">DVDRip (Encode)</button>
                   <button class="dropdown-item" type="button" data-value="HDTV">HDTV (obsoleta)</button>
                 </div>
@@ -355,7 +355,7 @@
             </div>
             <div class="field manual-field" id="regionWrapper">
               <label for="regionInput">Regione</label>
-              <input id="regionInput" type="text" placeholder="EUR / USA / IT / JP" />
+              <input id="regionInput" type="text" placeholder="EUR / USA / ITA / SPA / GER" />
             </div>
             <div class="field manual-field">
               <label for="repackSelect">Repack</label>
@@ -456,12 +456,12 @@
                   <button class="dropdown-item" type="button" data-value="DTS">DTS</button>
                   <button class="dropdown-item" type="button" data-value="DTS-ES">DTS-ES</button>
                   <button class="dropdown-item" type="button" data-value="DTS-HD MA">DTS-HD MA</button>
-                  <button class="dropdown-item" type="button" data-value="DTS-HD HRA">DTS-HD HRA</button>
+                  <button class="dropdown-item" type="button" data-value="DTS-HD HR">DTS-HD HR</button>
                   <button class="dropdown-item" type="button" data-value="DTS:X">DTS:X</button>
                   <button class="dropdown-item" type="button" data-value="AAC">AAC</button>
                   <button class="dropdown-item" type="button" data-value="FLAC">FLAC</button>
                   <button class="dropdown-item" type="button" data-value="OPUS">OPUS</button>
-                  <button class="dropdown-item" type="button" data-value="PCM">PCM</button>
+                  <button class="dropdown-item" type="button" data-value="LPCM">LPCM</button>
                 </div>
                 <input id="audioCodecInput" type="hidden" value="" />
               </div>
@@ -1096,7 +1096,7 @@
                 <div class="setting-head">
                   <label for="unit3dCategoryOverridesInput">Categorie</label>
                 </div>
-                <textarea id="unit3dCategoryOverridesInput" rows="4" placeholder="Es. MOVIE=1"></textarea>
+                <textarea id="unit3dCategoryOverridesInput" rows="4" placeholder="Es. MOVIE=1, FOREIGN=ID di Foreign Movie"></textarea>
               </div>
               <div class="setting">
                 <div class="setting-head">
@@ -1241,6 +1241,7 @@
         <div id="warningList" class="warning-list"></div>
       </div>
       <div id="renameHint" class="hint" role="status"></div>
+      <p class="hint">Le release di altri gruppi vanno caricate con i nomi originali (regola 8.4): rinomina solo le tue.</p>
       <label class="checkbox rename-ask"><input id="askRenameCheckbox" type="checkbox" />Chiedimelo ogni volta che premo Upload</label>
       <div class="confirm-actions">
         <button id="skipRenameBtn" class="secondary" type="button">Continua senza rinominare</button>

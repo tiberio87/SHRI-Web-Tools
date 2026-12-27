@@ -59,11 +59,15 @@ function getBdInfoBlocker() {
   return '';
 }
 
-// PAL o NTSC, richiesti dalla regola 9.5.14 per i DVD.
+// PAL o NTSC, richiesti dalla regola 9.5.10 per i DVD.
 function getDvdSource(source, videoTrack) {
   const height = normalizeNumber(videoTrack?.Height);
   const standard = String(videoTrack?.Standard || '').toUpperCase();
-  const prefix = /PAL|NTSC/.exec(standard)?.[0] || { 576: 'PAL', 288: 'PAL', 480: 'NTSC', 240: 'NTSC' }[height];
+  const rate = parseFloat(videoTrack?.FrameRate) || 0;
+  const prefix = /PAL|NTSC/.exec(standard)?.[0]
+    || (rate === 25 || rate === 50 ? 'PAL' : '')
+    || (rate > 23 && rate < 24 || rate > 29 && rate < 30 ? 'NTSC' : '')
+    || { 576: 'PAL', 288: 'PAL', 480: 'NTSC', 240: 'NTSC' }[height];
   return prefix ? `${prefix} ${source}` : source;
 }
 
@@ -577,16 +581,16 @@ function extractTokensPresent(name, tokens) {
   return matches;
 }
 
-// Regola 9.5.12. Le sigle che indicano anche una lingua valgono solo dopo la
+// Regola 9.5.2. Le sigle che indicano anche una lingua valgono solo dopo la
 // risoluzione, dove la regola 9.1 mette la regione: prima sono la lingua.
 const REGION_CODES = new Set([
-  'USA', 'EUR', 'GBR', 'ESP', 'NOR', 'DNK', 'AUS', 'NZL', 'TWN', 'HKG', 'CHN', 'CAN', 'BRA', 'ARG', 'MEX', 'CZE',
-  'PRT', 'BEL', 'CHE', 'AUT', 'TUR'
+  'USA', 'EUR', 'GBR', 'NOR', 'DNK', 'AUS', 'NZL', 'TWN', 'HKG', 'CHN', 'CAN', 'BRA', 'ARG', 'MEX', 'CZE', 'PRT',
+  'BEL', 'CHE', 'AUT', 'TUR'
 ]);
 const REGION_CODES_AFTER_RESOLUTION = new Set([
-  'IT', 'JP', 'UK', 'US', 'FR', 'DE', 'ES', 'GER', 'FRA', 'NLD', 'SWE', 'FIN', 'KOR', 'RUS', 'POL', 'HUN'
+  'ITA', 'SPA', 'GER', 'FRA', 'JPN', 'NLD', 'SWE', 'FIN', 'KOR', 'RUS', 'POL', 'HUN'
 ]);
-const REGION_ALIASES = { ITA: 'IT', JPN: 'JP' };
+const REGION_ALIASES = { IT: 'ITA', JP: 'JPN', UK: 'GBR', US: 'USA', FR: 'FRA', DE: 'GER', DEU: 'GER', ES: 'SPA', ESP: 'SPA' };
 
 function extractRegionFromName(name) {
   // Strip group tag (trailing -TAG) then tokenize.

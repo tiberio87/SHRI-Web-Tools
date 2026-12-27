@@ -1307,7 +1307,7 @@ function updateFormatServiceSuggest() {
     format = 'Encode';
     formatReason = 'Rilevato da parsing del nome file: sorgente rilevata (fallback Encode)';
   }
-  if (format === 'Remux' && source === 'DVD') {
+  if ((format === 'Remux' || format === 'Encode') && source === 'DVD') {
     source = getDvdSource('DVD', getVideoTrack(state.mediaInfo));
   }
   // Se il formato suggerito è Remux ma il nome contiene x264/x265, potrebbe essere un GPU encode
@@ -2140,6 +2140,7 @@ async function loadPath(targetPath) {
   state.videoFiles = scan.videoFiles || [];
   state.mainVideo = scan.mainVideo;
   state.mediaInfo = scan.mediaInfo;
+  state.audioLangs = [];
   state.totalSize = scan.totalSize || 0;
   state.bdInfoRaw = '';
   state.bdInfoParsed = null;
