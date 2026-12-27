@@ -39,7 +39,8 @@ export const state = {
   trackerMediaInfoText: '',
   trackerNeedsReport: false,
   trackerRelease: null,
-  trackerReportName: ''
+  trackerFileName: '',
+  trackerIsPack: false
 };
 
 // In-memory debug log (UI only, not persisted).

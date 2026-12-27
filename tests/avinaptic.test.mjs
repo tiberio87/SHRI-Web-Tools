@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { convertAvinapticReport, isAvinapticReport } from '../app/renderer/avinaptic.js';
 import { getTrackChannels, mapAudioCodec, mapVideoCodec } from '../app/renderer/media-utils.js';
-import { createMetadataTools } from '../app/renderer/metadata.js';
 import { inferRelease } from '../app/renderer/parsing-tools.js';
 import { createRenameTools } from '../app/renderer/rename.js';
 import { parseMediaInfoText } from '../app/renderer/tracker-analysis.js';
@@ -122,6 +121,8 @@ test('titolo di un AVI: formato e sorgente secondo il regolamento', () => {
   assert.equal(infer('Full Disc', 'Film.Blu-ray.avi', null), 'Encode | BluRay');
   assert.equal(infer('Full Disc', 'Film 1080p Blu-ray AVC-GRP', null), 'Full Disc | BluRay');
   assert.equal(infer('HDTV', 'Serie.S01E01.HDTV.XviD-GRP'), 'HDTV | HDTV');
+  const report = inferRelease({ type: 'HDTV', names: ['Film.BDRip.XviD.avi', 'Film HDTV'], video: xvid(25), preferNames: true });
+  assert.deepEqual(report, { format: 'Encode', source: 'BluRay' }, 'il rapporto vince sul tracker');
   assert.equal(infer('', 'Serie.S01E01.HDTVRip.XviD-GRP'), 'Encode | HDTV');
   assert.equal(infer('', 'Serie.S01E01.SATRip.XviD-GRP'), 'Encode | SATRip');
   assert.equal(infer('', 'Serie.S01E01.DTTRip.XviD-GRP'), 'Encode | DTTRip');
@@ -137,13 +138,4 @@ test('titolo di un AVI: formato e sorgente secondo il regolamento', () => {
   assert.equal(title('Encode', 'Film.BDRip.XviD'), 'Film 2019 ITA 360p BluRay DD 5.1 XviD-GRP');
   assert.equal(title('HDTV', 'Film.HDTV.XviD'), 'Film 2019 ITA 360p HDTV DD 5.1 XviD-GRP');
   assert.equal(title('Encode', 'Film.DVDRip.XviD'), 'Film 2019 ITA 360p PAL DVD DD 5.1 XviD-GRP');
-});
-
-test('gruppo: un nome che finisce con la sorgente non ne ha uno', () => {
-  const { extractGroupTagFromName } = createMetadataTools({ state: {}, ui: {}, logDebug() {} });
-  const tag = (name, options) => extractGroupTagFromName(name, [], options);
-  assert.equal(tag('Film 2019 360p Blu-ray', { source: 'tracker' }), '');
-  assert.equal(tag('Film 2019 XviD BD-Rip', { source: 'tracker', allowNoGroup: true }), 'NoGroup');
-  assert.equal(tag('Film.2019.iTALiAN.BDRip.XviD-GRP.avi'), 'GRP');
-  assert.equal(tag('Film 2019 1080p Blu-ray AVC-GRP', { source: 'tracker' }), 'GRP');
 });

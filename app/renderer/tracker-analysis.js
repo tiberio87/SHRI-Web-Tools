@@ -337,36 +337,52 @@ export function createTrackerAnalysis({
   }
 
   // Il MediaInfo può precisare la sorgente, per esempio da DVD a PAL DVD.
-  function applyRelease(names) {
-    const release = inferRelease({ type: state.trackerData?.attributes?.type, names, video: getVideoTrack(state.mediaInfo) });
+  function applyRelease(names, preferNames = false) {
+    const release = inferRelease({ type: state.trackerData?.attributes?.type, names, video: getVideoTrack(state.mediaInfo), preferNames });
     const isOldEncode = /xvid|divx/i.test([mapVideoCodec(getVideoTrack(state.mediaInfo)), ...names].join(' '));
     state.trackerRelease = isOldEncode || state.trackerNeedsReport ? release : null;
-    if (ui.formatSelect.value === 'Full Disc' && release.format !== 'Full Disc') {
-      ui.formatSelect.dataset.manual = 'false';
-    }
     setInputAuto(ui.formatSelect, release.format);
     setInputAuto(ui.sourceInput, release.source);
     return release;
   }
 
-  function handleReport() {
+  // Il rapporto descrive il file vero: vince su tipo, categoria e nome scelti sul tracker,
+  // e anche su quanto già scritto nei campi che riempie.
+  async function handleReport() {
     const text = ui.trackerReportInput.value.trim();
     const mediaInfoText = isAvinapticReport(text) ? convertAvinapticReport(text) : text;
-    const hasVideo = parseMediaInfoText(mediaInfoText)?.media.track.some((track) => track['@type'] === 'Video');
-    if (!hasVideo) {
+    const tracks = parseMediaInfoText(mediaInfoText)?.media.track || [];
+    if (!tracks.some((track) => track['@type'] === 'Video')) {
       showToast('Non è un rapporto AVInaptic completo: manca la sezione "Traccia video".', 'warning');
       return;
     }
-    // Il nome del file nel rapporto completa quello del torrent, se lì manca qualcosa.
-    const reportName = parseMediaInfoText(mediaInfoText).media.track.find((track) => track['@type'] === 'General')?.Complete_name || '';
-    const names = [state.trackerName, state.mainVideo, reportName].filter(Boolean);
-    setMediaInfoText(mediaInfoText, names.find((name) => extractLangsFromName(name).length) || '');
-    applyRelease(names);
+    const reportName = tracks.find((track) => track['@type'] === 'General')?.Complete_name || '';
+    const names = [reportName, state.trackerFileName, state.trackerName].filter(Boolean);
+    for (const input of [ui.formatSelect, ui.sourceInput, ui.resolutionInput, ui.videoCodecInput, ui.audioCodecInput, ui.audioChannelsInput, ui.languageTagInput]) {
+      input.dataset.manual = 'false';
+    }
+    ui.languageTagInput.value = '';
+    setMediaInfoText(mediaInfoText, reportName);
+    applyRelease(names, true);
     applyNameTags(names);
-    state.trackerReportName = reportName;
-    updateTagSuggestion(loadSettings());
-    updateTagOptions(loadSettings());
     metadataTools.fillFromMediaInfo();
+    // Più tracce ma una sola lingua nota: le altre può dirle solo il nome.
+    const nameLangs = extractLangsFromName(reportName);
+    if (nameLangs.length > 1 && tracks.filter((track) => track['@type'] === 'Audio').length > 1) {
+      ui.languageTagInput.value = metadataTools.buildLanguageTag(nameLangs, ui.originalLanguageInput.value);
+    }
+
+    const guess = metadataTools.guessMetadataFromName(reportName);
+    const typeHint = guess.episode ? 'tv-episode' : 'tv-season';
+    const isAnime = ui.typeSelect.value.startsWith('anime');
+    if (guess.season && !state.trackerIsPack && !isAnime && ui.typeSelect.value !== typeHint) {
+      ui.typeSelect.value = typeHint;
+      ui.seasonInput.value = guess.season;
+      ui.episodeInput.value = guess.episode || '';
+      ui.trackerReportBtn.disabled = true;
+      await fetchMetadataAuto({ title: guess.title, year: guess.year, season: guess.season, episode: guess.episode, typeHint });
+      ui.trackerReportBtn.disabled = false;
+    }
     updateVisibility();
     schedulePreview();
     refreshUploadDescription?.();
@@ -395,6 +411,8 @@ export function createTrackerAnalysis({
     state.kind = 'tracker';
     state.videoFiles = [];
     state.mainVideo = fileName || name;
+    state.trackerFileName = fileName;
+    state.trackerIsPack = hasMultipleFiles;
     setMediaInfoText(mediaInfoText, nameForGuess || name);
     const { mediaInfo } = state;
     // Un disco ha il BDInfo al posto del MediaInfo.
@@ -403,7 +421,6 @@ export function createTrackerAnalysis({
     state.trackerData = payload;
     state.trackerId = payload?.id || '';
     state.trackerName = name;
-    state.trackerReportName = '';
     state.trackerVideoCodecFallback = '';
     state.trackerIdMismatch = null;
     state.metadata = null;

@@ -347,8 +347,7 @@ export function createMetadataTools(deps) {
       return '';
     }
 
-    // "Blu-ray" e simili in fondo al nome: il trattino non introduce un gruppo.
-    if (NO_GROUP_PATTERN.test(base) || /\b(?:blu-ray|web-(?:dl|rip)|(?:bd|br|dvd|sat|dtt|dvb|tv|vhs|hdtv)-rip)$/i.test(base)) {
+    if (NO_GROUP_PATTERN.test(base)) {
       logDebug?.('tag detect', { mode: 'invalid-token', base });
       return allowNoGroup ? 'NoGroup' : '';
     }

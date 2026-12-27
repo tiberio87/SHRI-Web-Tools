@@ -170,7 +170,8 @@ const RELEASE_FORMATS = ['WEB-DL', 'WEBRip', 'Encode', 'Remux', 'Full Disc', 'HD
 
 // Formato e sorgente di un torrent già caricato: dal tipo scelto sul tracker, dai nomi
 // (il primo che lo dice) e dal MediaInfo.
-function inferRelease({ type = '', names = [], video = null }) {
+// Con `preferNames` il tipo del tracker vale solo se i nomi non dicono nulla.
+function inferRelease({ type = '', names = [], video = null, preferNames = false }) {
   const first = (detect) => names.map(detect).find(Boolean) || '';
   // XviD e DivX sono sempre ricodifiche: mai un WEB-DL o un Remux.
   const isOldEncode = /xvid|divx|dx50/i.test([video?.CodecID, video?.Encoded_Library, ...names].join(' '));
@@ -183,7 +184,8 @@ function inferRelease({ type = '', names = [], video = null }) {
     source = getDvdSource(source, video);
   }
   const isValidType = RELEASE_FORMATS.includes(type) && !(isFile && type === 'Full Disc');
-  let format = isValidType ? type : first(detectFormatFromName);
+  const nameFormat = first(detectFormatFromName) || (source && isOldEncode ? 'Encode' : '');
+  let format = isValidType && !(preferNames && nameFormat) ? type : nameFormat;
   if (isFile && format === 'Full Disc') {
     format = 'Encode';
   }
