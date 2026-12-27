@@ -565,6 +565,12 @@ body:not(.light) .theme-switch .icon-moon {
   font-size: 12px;
 }
 
+.arr-changes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
 .arr-warning {
   color: var(--accent);
   font-size: 12px;

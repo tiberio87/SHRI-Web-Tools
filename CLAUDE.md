@@ -105,6 +105,10 @@ tests/
   `auto` e `move` sposterebbero l'originale, che può essere in seed.
 - Quel comando ignora i motivi di rifiuto e sostituisce il file in libreria:
   l'anteprima li mostra e l'importazione ricontrolla il piano (409 se è cambiato).
+- Le correzioni della scheda (`arr-corrections.js`) viaggiano nei campi del comando;
+  `folderName` diventa il nome della release, che leggono i Custom Format. Il file
+  originale non si rinomina mai. In Sonarr le lingue di un file già in libreria si
+  salvano solo con `episodefile/editor`.
 - Dopo l'upload vero basta la loro categoria in qBittorrent: niente torrent finti.
 
 ## Tag MKV

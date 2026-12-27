@@ -36,6 +36,9 @@ Le opzioni sono divise in gruppi: un clic sul titolo apre o chiude il gruppo. Pu
 Si configurano in **Impostazioni → Radarr e Sonarr**: indirizzo, API key e, se vedono i file con un percorso diverso, il mapping. Il film o la serie deve essere già nella loro libreria.
 
 - **Senza condividere**: accanto a **Upload** c'è **Invia a Radarr** per i film o **Invia a Sonarr** per serie e anime. Una finestra mostra a quale film o episodio va ogni file e avvisa se ne sostituisce uno già in libreria; dopo **Importa** ci pensano loro. Non serve un torrent.
+- **Nomi incompleti**: gruppo, qualità, lingue, REPACK, edizione (Radarr) e servizio arrivano dalla scheda, comprese le tue modifiche. La finestra mostra cosa cambia; togli **Usa le correzioni di SHRI Web Tools** per lasciar decidere a Radarr e Sonarr. Codec, audio e HDR li leggono sempre dal file.
+- **Già importato male?** Apri lo stesso file, sistema la scheda e premi di nuovo **Invia a…**: il pulsante diventa **Correggi** e cambiano solo i dati e il nome nella libreria.
+- **Cartelle con più serie**: i file che sembrano di un'altra serie restano fuori.
 - **L'originale non si sposta mai**. Se in Radarr o Sonarr gli hardlink sono attivi e i file stanno sullo stesso disco, non si occupa altro spazio.
 - **Dopo l'upload**: nella finestra finale puoi scegliere per qBittorrent la categoria di Radarr o Sonarr, così importano da soli il torrent vero. L'opzione **Categoria di Radarr o Sonarr** la propone sempre. Se il file è già nella loro libreria si usa la categoria normale.
 - Per l'import dopo l'upload Radarr e Sonarr devono avere qBittorrent fra i loro client, con la stessa categoria. Se lì è attiva la rimozione dei download completati, a fine seed possono togliere il torrent.

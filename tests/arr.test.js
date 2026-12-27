@@ -6,6 +6,7 @@ const http = require('http');
 const path = require('path');
 const { createPathGuard } = require('../server/paths');
 const { createArr, parseEpisodes } = require('../server/services/arr');
+const { correct, getReleaseName, parseFix, qualityNames } = require('../server/services/arr-corrections');
 const { SECRET_PLACEHOLDER } = require('../server/settings');
 const { tempDir, write } = require('./helpers/temp');
 
@@ -63,7 +64,7 @@ test('Radarr: importa in copia solo il file principale, sul film scelto', async 
   assert.equal(main.warnings.length, 1);
   assert.equal(main.file, undefined);
 
-  assert.deepEqual(await arr.run(arr.parse({ ...body, plan: preview.plan })), { ok: true, imported: 1 });
+  assert.deepEqual(await arr.run(arr.parse({ ...body, plan: preview.plan })), { ok: true, imported: 1, updated: 0 });
   const command = calls.find(({ route }) => route === 'command').body;
   assert.equal(command.importMode, 'copy');
   assert.deepEqual(command.files.map((file) => [file.path, file.movieId]), [['/dati/Il.Film.mkv', 7]]);
@@ -128,4 +129,92 @@ test('episodi letti dal nome', () => {
   assert.deepEqual(parseEpisodes('Serie.S01E01E02.mkv'), { season: 1, episodes: [1, 2] });
   assert.deepEqual(parseEpisodes('Serie.S01E01-E04.mkv'), { season: 1, episodes: [1, 2, 3, 4] });
   assert.equal(parseEpisodes('Film.2020.mkv'), null);
+});
+
+const HDTV = { quality: { id: 16, name: 'HDTV-2160p' }, revision: { version: 1, real: 0, isRepack: false } };
+const catalog = {
+  qualitydefinition: [HDTV.quality, { id: 18, name: 'WEBDL-2160p' }].map((entry) => ({ quality: entry })),
+  language: [{ id: 5, name: 'Italian' }, { id: 1, name: 'English' }]
+};
+const fix = { title: 'War', group: 'CTRLHITS', format: 'WEB-DL', resolution: '2160p', languages: ['ITA', 'ENG'], releaseName: 'War.S01E01.ITA-ENG.2160p.WEB-DL.H.265-CTRLHITS', season: '1', episode: '1' };
+
+test('correzioni della scheda: arrivano a Sonarr e sistemano anche un file già in libreria', async (t) => {
+  let library = [];
+  const name = 'War꞉ Il divorzio del secolo S01E01 È Fatta 2160p DVHDR10.mkv';
+  const { arr, root, calls } = await setup(t, {
+    ...catalog,
+    manualimport: [film(name, 50, { quality: HDTV, languages: [{ id: 0, name: 'Unknown' }] })],
+    series: [{ id: 3, title: 'War', tmdbId: 43 }],
+    episode: () => [{ id: 101, seasonNumber: 1, episodeNumber: 1, episodeFileId: library.length ? 9 : 0 }],
+    episodefile: () => library,
+    'episodefile/9': ({ method, body }) => { if (method === 'PUT') { library[0] = { ...body, languages: library[0].languages }; } return library[0]; },
+    // Come Sonarr vero: la rotta del file ignora le lingue, l'editor le salva.
+    'episodefile/editor': ({ body }) => { library[0].languages = body.languages; return []; },
+    'config/naming': { renameEpisodes: true },
+    command: { id: 1, status: 'completed' }
+  }, { appName: 'Sonarr' });
+  write(root, { [name]: 'x' });
+  const body = { service: 'sonarr', path: path.join(root, name), tmdbId: 43 };
+
+  assert.deepEqual((await arr.preview(arr.parse(body))).files[0].changes, []);
+  const preview = await arr.preview(arr.parse({ ...body, fix }));
+  assert.deepEqual(preview.files[0].changes, [
+    { label: 'Gruppo', from: '', to: 'CTRLHITS' },
+    { label: 'Qualità', from: 'HDTV-2160p', to: 'WEBDL-2160p' },
+    { label: 'Lingue', from: '', to: 'Italian, English' }
+  ]);
+  // Il piano vale solo con le stesse correzioni.
+  await assert.rejects(arr.run(arr.parse({ ...body, plan: preview.plan })), /cambiata/);
+  await arr.run(arr.parse({ ...body, fix, plan: preview.plan }));
+  const [sent] = calls.find(({ route }) => route === 'command').body.files;
+  assert.deepEqual([sent.releaseGroup, sent.quality.quality.id, sent.folderName], ['CTRLHITS', 18, fix.releaseName]);
+
+  library = [{ id: 9, size: 50, quality: HDTV, languages: [{ id: 5, name: 'Italian' }], relativePath: 'S01E01 HDTV.mkv' }];
+  const again = await arr.preview(arr.parse({ ...body, fix }));
+  assert.equal(again.files[0].update, true);
+  assert.equal(again.inLibrary, true);
+  assert.deepEqual(await arr.run(arr.parse({ ...body, fix, plan: again.plan })), { ok: true, imported: 0, updated: 1 });
+  assert.deepEqual([library[0].releaseGroup, library[0].quality.quality.name, library[0].size], ['CTRLHITS', 'WEBDL-2160p', 50]);
+  assert.deepEqual(calls.filter(({ route }) => route === 'command').map(({ body: sentBody }) => sentBody.name), ['ManualImport', 'RenameFiles']);
+  assert.match((await arr.preview(arr.parse({ ...body, fix }))).files[0].problem, /già in libreria/);
+});
+
+test('Sonarr: le serie annidate nella cartella restano fuori, un file senza SxxEyy usa la scheda', async (t) => {
+  let names = ['MobLand/MobLand.S01E01.mkv', 'MobLand/Pluribus/Pluribus.S01E02.mkv', 'MobLand/Altra/Altra.S01E02.mkv'];
+  const { arr, root } = await setup(t, {
+    ...catalog,
+    manualimport: () => names.map((name) => film(name, 50, name.includes('Altra') ? { series: { id: 8 }, episodes: [{ id: 800 }] } : {})),
+    series: [{ id: 3, title: 'Terra di mafia', tmdbId: 43 }],
+    episode: [1, 2].map((number) => ({ id: 100 + number, seasonNumber: 1, episodeNumber: number })),
+    episodefile: []
+  }, { appName: 'Sonarr' });
+  write(root, { 'S01/a.mkv': 'x', 'puntata.mkv': 'x' });
+  const preview = (value, extra) => arr.preview(arr.parse({ service: 'sonarr', path: path.join(root, value), tmdbId: 43, ...extra }));
+  const { files } = await preview('S01');
+  assert.deepEqual(files.map((file) => [file.name, /altra serie/.test(file.problem)]), [['Altra.S01E02.mkv', true], ['MobLand.S01E01.mkv', false], ['Pluribus.S01E02.mkv', true]]);
+  // La risoluzione è quella del file e non si usano lingue e nome letti, forse, da un'altra serie.
+  names = ['MobLand.S01E01.mkv', 'Pluribus/Pluribus.S01E02.mkv'];
+  quality.quality.resolution = 2160;
+  const [mixed] = (await preview('S01', { fix: { ...fix, title: 'MobLand', resolution: '1080p' } })).files;
+  delete quality.quality.resolution;
+  assert.deepEqual([mixed.quality, mixed.changes.map(({ label }) => label)], ['WEBDL-2160p', ['Gruppo', 'Qualità']]);
+  names = ['puntata.mkv'];
+  assert.match((await preview('puntata.mkv')).files[0].problem, /non riconosciuto/);
+  assert.equal((await preview('puntata.mkv', { fix: { season: '1', episode: '2' } })).files[0].target, 'Terra di mafia S01E02');
+});
+
+test('qualità, nome della release e valori non validi', () => {
+  assert.deepEqual(qualityNames({ format: 'Remux', source: 'UHD BluRay', resolution: 2160 }), ['Remux-2160p', 'Bluray-2160p Remux', 'Bluray-2160p']);
+  assert.deepEqual(qualityNames({ format: 'Encode', source: 'BluRay', resolution: 1080 }), ['Bluray-1080p']);
+  assert.deepEqual(qualityNames({ format: 'Remux', source: 'PAL DVD', resolution: 576 }), ['DVD']);
+  assert.deepEqual(qualityNames({ format: 'WEB-DL', source: '', resolution: 0 }), []);
+  assert.equal(getReleaseName('La.Serie.S01.1080p-GRP', [{ seasonNumber: 1, episodeNumber: 4 }, { seasonNumber: 1, episodeNumber: 5 }]), 'La.Serie.S01E04E05.1080p-GRP');
+  assert.equal(getReleaseName('La.Serie.1080p-GRP', [{ seasonNumber: 1, episodeNumber: 4 }]), '');
+  const bad = parseFix({ group: '../x', releaseName: 'a/b', languages: ['__proto__', 'ITA'], resolution: 'x', edition: 5 });
+  assert.deepEqual([bad.group, bad.releaseName, bad.languages, bad.resolution, bad.edition], ['', '', ['Italian'], 0, '']);
+  assert.equal(parseFix({ group: 'NoGroup' }).group, '');
+  // Scheda vuota: nessuna correzione.
+  assert.deepEqual(correct({ quality: HDTV, releaseGroup: 'A' }, parseFix({}), { qualities: [], languages: [] }).changes, []);
+  const { values } = correct({ quality: HDTV, edition: '' }, parseFix({ repack: 'REPACK', edition: 'IMAX' }), { qualities: [], languages: [], withEdition: true });
+  assert.deepEqual([values.quality.revision.version, values.quality.revision.isRepack, values.edition], [2, true, 'IMAX']);
 });

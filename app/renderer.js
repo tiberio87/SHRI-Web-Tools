@@ -2298,6 +2298,16 @@ const arrTools = createArrTools({
   loadSettings,
   getSettings,
   getFormState,
+  getReleaseName: () => {
+    const form = getFormState();
+    const series = form.type !== 'movie' && state.kind === 'dir';
+    return renameTools.computeBaseName(form, {
+      ...(series && { type: 'tv-season', season: form.season || '1' }),
+      separatorStyle: 'dots',
+      tag: /^nogroup$/i.test(form.tag) ? '' : form.tag,
+      ...renameTools.getAudioOverrides()
+    });
+  },
   isFullDisc: () => ui.formatSelect.value === 'Full Disc',
   setHint,
   showToast

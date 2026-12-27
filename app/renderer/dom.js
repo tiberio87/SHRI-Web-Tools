@@ -271,6 +271,7 @@ export const ui = {
   arrSendBtn: document.getElementById('arrSendBtn'),
   arrModal: document.getElementById('arrModal'),
   arrTitle: document.getElementById('arrTitle'),
+  arrFixToggle: document.getElementById('arrFixToggle'),
   arrList: document.getElementById('arrList'),
   arrHint: document.getElementById('arrHint'),
   arrCloseBtn: document.getElementById('arrCloseBtn'),

@@ -10,6 +10,7 @@ const { AppError } = require('../errors');
 const { SECRET_PLACEHOLDER } = require('../settings');
 const { buildBaseUrl, request } = require('./torrent-clients');
 const { findDiscFolder } = require('./media');
+const { correct, parseFix } = require('./arr-corrections');
 
 const APPS = {
   radarr: { name: 'Radarr', url: 'radarrUrl', key: 'radarrApiKey', mappings: 'radarrPathMappings' },
@@ -49,6 +50,12 @@ function parseEpisodes(name) {
   return { season: Number(match[1]), episodes: [...new Set(episodes)] };
 }
 
+// Il titolo prima di SxxEyy, per capire se una cartella contiene più serie.
+function seriesKey(name) {
+  const title = String(name).split(/\bS\d{1,4}[-.\s]?E\d/i)[0];
+  return title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/ (19|20)\d{2}$/, '');
+}
+
 const fileName = (value) => String(value || '').split(/[\\/]/).pop();
 const pad = (value) => String(value).padStart(2, '0');
 
@@ -66,9 +73,9 @@ function createArr({ guard, settings, pollMs = 1500 }) {
       throw new AppError(400, `${app.name} non configurato: aggiungi indirizzo e API key nelle Impostazioni.`);
     }
     const baseUrl = buildBaseUrl(url);
-    return async (route, body) => {
+    return async (route, body, method = body ? 'POST' : 'GET') => {
       const response = await request(`${baseUrl}/api/v3/${route}`, {
-        method: body ? 'POST' : 'GET',
+        method,
         headers: { 'x-api-key': apiKey, accept: 'application/json', ...(body && { 'content-type': 'application/json' }) },
         body: body && JSON.stringify(body),
         name: app.name,
@@ -108,11 +115,11 @@ function createArr({ guard, settings, pollMs = 1500 }) {
     }
   }
 
-  function parse({ service, path: input, tmdbId, tvdbId, plan }) {
+  function parse({ service, path: input, tmdbId, tvdbId, plan, fix }) {
     const app = getApp(service);
     connectSaved(app);
     const id = (value) => (/^\d{1,10}$/.test(String(value || '')) ? Number(value) : 0);
-    return { app, service, input, tmdbId: id(tmdbId), tvdbId: id(tvdbId), plan: String(plan || '') };
+    return { app, service, input, tmdbId: id(tmdbId), tvdbId: id(tvdbId), plan: String(plan || ''), fix: parseFix(fix) };
   }
 
   async function findCandidates(job, call) {
@@ -139,22 +146,45 @@ function createArr({ guard, settings, pollMs = 1500 }) {
     return { path: filePath, folderName, quality, languages, releaseGroup, indexerFlags, releaseType, ...extra };
   }
 
-  function describe(item, { target, file, problem = '', existing = null }) {
-    const already = !problem && existing && existing.size === item.size;
+  // Gli elenchi di qualità e lingue del programma, solo se servono.
+  async function loadCatalog(job, call) {
+    if (!job.fix) {
+      return null;
+    }
+    const [definitions, languages] = [await call('qualitydefinition'), await call('language')];
+    return { qualities: definitions.map(({ quality }) => quality), languages, withEdition: job.service === 'radarr' };
+  }
+
+  // In una cartella la risoluzione è quella di ogni file, non quella della scheda.
+  const readResolution = (item) => Number(item.quality?.quality?.resolution) || 0;
+
+  function describe(item, { target, file, problem = '', existing = null, job, catalog, episodes, isPart }) {
+    const already = Boolean(!problem && existing && existing.size === item.size);
+    const fixed = file && catalog ? correct(already ? existing : item, { ...job.fix, ...(isPart && { resolution: readResolution(item) || job.fix.resolution }) }, { ...catalog, episodes }) : null;
+    const changes = problem || !fixed ? [] : fixed.changes;
+    const update = already && changes.length > 0;
+    if (fixed && !already) {
+      Object.assign(file, fixed.values, fixed.releaseName && { folderName: fixed.releaseName });
+    }
+    const shown = already ? existing : item;
     return {
       name: fileName(item.path),
       size: item.size,
-      quality: item.quality?.quality?.name || '',
-      languages: (item.languages || []).map(({ name }) => name).filter(Boolean),
+      quality: (fixed?.values.quality || shown.quality)?.quality?.name || '',
+      languages: (fixed?.values.languages || shown.languages || []).map(({ name }) => name).filter(Boolean),
       target,
-      problem: already ? 'È già in libreria.' : problem,
-      inLibrary: Boolean(already),
+      problem: already && !update ? 'È già in libreria.' : problem,
+      inLibrary: already,
+      update,
+      changes,
       replaces: !problem && !already && existing ? fileName(existing.relativePath) || 'un altro file' : '',
-      warnings: (item.rejections || [])
+      warnings: (already ? [] : item.rejections || [])
         .map(({ reason }) => String(reason))
         .filter((reason) => !/^(unknown (movie|series)|invalid season|.*unable to parse)/i.test(reason))
         .map(translateReason),
-      file
+      file,
+      fileId: update ? existing.id : 0,
+      values: update ? { ...fixed.values, ...(fixed.releaseName && { sceneName: fixed.releaseName }) } : null
     };
   }
 
@@ -168,11 +198,30 @@ function createArr({ guard, settings, pollMs = 1500 }) {
         ? 'Questo film non è nella libreria di Radarr: aggiungilo lì e riprova.'
         : 'Radarr non riconosce il film: indica l’ID TMDB nella scheda e riprova.');
     }
+    const catalog = await loadCatalog(job, call);
     const target = `${movie.title}${movie.year ? ` (${movie.year})` : ''}`;
     return items.map((item) =>
       describe(item, item === main
-        ? { target, existing: movie.movieFile, file: toFile(item, { movieId: movie.id }) }
+        ? { target, existing: movie.movieFile, file: toFile(item, { movieId: movie.id }), job, catalog }
         : { target: '', problem: 'Non è il file principale: resta fuori.' }));
+  }
+
+  // Più serie nella stessa cartella: con numeri uguali finirebbero una al posto dell'altra.
+  function findOtherSeries(items, series, title) {
+    if (items.length < 2) {
+      return () => false;
+    }
+    const keyOf = (item) => seriesKey(fileName(item.path));
+    const known = new Set([series.title, title, ...(series.alternateTitles || []).map((entry) => entry.title)].map((value) => seriesKey(value || '')));
+    items.filter((item) => item.series?.id === series.id).forEach((item) => known.add(keyOf(item)));
+    if (!items.some((item) => keyOf(item) && known.has(keyOf(item)))) {
+      // Nessun titolo noto: valgono i file più in alto, non quelli in sottocartelle.
+      const depth = (item) => String(item.path).split(/[\\/]/).length;
+      const top = Math.min(...items.map(depth));
+      known.add(keyOf(items.find((item) => depth(item) === top && keyOf(item)) || items[0]));
+    }
+    known.add('');
+    return (item) => (item.series?.id ? item.series.id !== series.id : !known.has(keyOf(item)));
   }
 
   async function planSeries(job, call, items) {
@@ -190,11 +239,23 @@ function createArr({ guard, settings, pollMs = 1500 }) {
       throw new Error('Sonarr non riconosce la serie: indica l’ID TMDB nella scheda e riprova.');
     }
     const [allEpisodes, existingFiles] = [await call(`episode?seriesId=${series.id}`), await call(`episodefile?seriesId=${series.id}`)];
+    const catalog = await loadCatalog(job, call);
+    const isOther = findOtherSeries(items, series, job.fix?.title);
+    if (job.fix && items.some(isOther)) {
+      // La scheda può aver letto il file dell'altra serie: valgono solo i dati non tecnici.
+      Object.assign(job.fix, { languages: [], releaseName: '' });
+    }
     const used = new Set();
     return items.map((item) => {
+      if (isOther(item)) {
+        return describe(item, { target: '', problem: 'Sembra di un’altra serie: resta fuori.' });
+      }
       let episodes = item.series?.id === series.id ? item.episodes || [] : [];
       if (!episodes.length) {
-        const parsed = parseEpisodes(fileName(item.path));
+        let parsed = parseEpisodes(fileName(item.path));
+        if (!parsed && items.length === 1 && job.fix?.episode !== null && job.fix?.season != null) {
+          parsed = { season: job.fix.season, episodes: [job.fix.episode] };
+        }
         episodes = parsed ? allEpisodes.filter((entry) => entry.seasonNumber === parsed.season && parsed.episodes.includes(entry.episodeNumber)) : [];
         episodes = episodes.length === parsed?.episodes.length ? episodes : [];
       }
@@ -209,18 +270,18 @@ function createArr({ guard, settings, pollMs = 1500 }) {
       ids.forEach((id) => used.add(id));
       const fileIds = allEpisodes.filter(({ id }) => ids.includes(id)).map(({ episodeFileId }) => episodeFileId);
       const existing = existingFiles.find(({ id }) => fileIds.includes(id));
-      return describe(item, { target, existing, file: toFile(item, { seriesId: series.id, episodeIds: ids }) });
+      return describe(item, { target, existing, file: toFile(item, { seriesId: series.id, episodeIds: ids }), job, catalog, episodes, isPart: items.length > 1 });
     });
   }
 
   async function buildPlan(job, call) {
     const items = await findCandidates(job, call);
     const files = await (job.service === 'radarr' ? planMovie : planSeries)(job, call, items);
-    const plan = crypto.createHash('sha256').update(JSON.stringify(files.map(({ name, size, target, problem, replaces, file }) => [name, size, target, problem, replaces, file?.path, file?.movieId, file?.episodeIds]))).digest('hex');
+    const plan = crypto.createHash('sha256').update(JSON.stringify(files.map(({ name, size, target, problem, replaces, changes, file, fileId }) => [name, size, target, problem, replaces, changes, file, fileId]))).digest('hex');
     return { files, plan };
   }
 
-  const publicFiles = (files) => files.map(({ file: _file, ...rest }) => rest);
+  const publicFiles = (files) => files.map(({ file: _file, fileId: _fileId, values: _values, ...rest }) => rest);
 
   async function preview(job) {
     const call = connectSaved(job.app);
@@ -244,6 +305,42 @@ function createArr({ guard, settings, pollMs = 1500 }) {
     return files.filter(({ size, file }) => file.episodeIds.some((id) => sizes.get(id) !== size));
   }
 
+  async function runCommand(job, call, body) {
+    let command = await call('command', body);
+    const deadline = Date.now() + MAX_IMPORT_MS;
+    while (['queued', 'started'].includes(command.status)) {
+      if (Date.now() > deadline) {
+        throw new Error(`${job.app.name} sta ancora lavorando: controlla lì l'esito.`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
+      command = await call(`command/${command.id}`);
+    }
+    return command.status === 'completed';
+  }
+
+  // File già in libreria: si correggono i dati e il programma li rinomina lì.
+  // L'originale è un altro nome dello stesso file e non cambia.
+  async function updateLibrary(job, call, files) {
+    if (!files.length) {
+      return true;
+    }
+    const route = job.service === 'radarr' ? 'moviefile' : 'episodefile';
+    for (const { fileId, values } of files) {
+      const current = await call(`${route}/${fileId}`);
+      await call(`${route}/${fileId}`, { ...current, ...values }, 'PUT');
+      if (job.service === 'sonarr' && values.languages) {
+        // Sonarr accetta le lingue solo da qui: sull'altra rotta le ignora senza errori.
+        await call('episodefile/editor', { episodeFileIds: [fileId], languages: values.languages }, 'PUT');
+      }
+    }
+    const naming = await call('config/naming');
+    if (!(job.service === 'radarr' ? naming.renameMovies : naming.renameEpisodes)) {
+      return true;
+    }
+    const owner = job.service === 'radarr' ? { movieId: files[0].file.movieId } : { seriesId: files[0].file.seriesId };
+    return runCommand(job, call, { name: 'RenameFiles', ...owner, files: files.map(({ fileId }) => fileId) });
+  }
+
   async function run(job) {
     const call = connectSaved(job.app);
     const { files, plan } = await buildPlan(job, call);
@@ -254,25 +351,24 @@ function createArr({ guard, settings, pollMs = 1500 }) {
     if (!selected.length) {
       throw new AppError(400, 'Nessun file da importare.');
     }
-    let command = await call('command', { name: 'ManualImport', importMode: 'copy', files: selected.map(({ file }) => file) });
-    const deadline = Date.now() + MAX_IMPORT_MS;
-    while (['queued', 'started'].includes(command.status)) {
-      if (Date.now() > deadline) {
-        return { ok: false, error: `${job.app.name} sta ancora importando: controlla lì l'esito.` };
-      }
-      await new Promise((resolve) => setTimeout(resolve, pollMs));
-      command = await call(`command/${command.id}`);
-    }
-    const missing = await findMissing(job, call, selected);
-    const imported = selected.length - missing.length;
-    if (command.status !== 'completed' || missing.length) {
+    const updates = selected.filter(({ update }) => update);
+    const imports = selected.filter(({ update }) => !update);
+    const completed = !imports.length || await runCommand(job, call, { name: 'ManualImport', importMode: 'copy', files: imports.map(({ file }) => file) });
+    const missing = imports.length ? await findMissing(job, call, imports) : [];
+    const imported = imports.length - missing.length;
+    const renamed = await updateLibrary(job, call, updates);
+    const result = { imported, updated: updates.length };
+    if (!completed || missing.length) {
       return {
         ok: false,
-        imported,
-        error: `Importati ${imported} file su ${selected.length}. ${job.app.name} ha saltato: ${missing.map(({ name }) => name).slice(0, 5).join(', ') || '-'}. Il motivo è nei suoi log.`
+        ...result,
+        error: `Importati ${imported} file su ${imports.length}. ${job.app.name} ha saltato: ${missing.map(({ name }) => name).slice(0, 5).join(', ') || '-'}. Il motivo è nei suoi log.`
       };
     }
-    return { ok: true, imported };
+    if (!renamed) {
+      return { ok: false, ...result, error: `${job.app.name} ha i dati corretti, ma non ha rinominato i file: il motivo è nei suoi log.` };
+    }
+    return { ok: true, ...result };
   }
 
   return { test, parse, preview, run };
