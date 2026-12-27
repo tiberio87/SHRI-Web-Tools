@@ -433,7 +433,12 @@ export function formatLangName(tag) {
     RUS: 'Russo',
     CHI: 'Cinese'
   };
-  return map[normalized] || normalized;
+  if (map[normalized] || !normalized) {
+    return map[normalized] || '';
+  }
+  const code = { CZE: 'cs', GRE: 'el', DUT: 'nl', PER: 'fa', ICE: 'is', RUM: 'ro', SLO: 'sk' }[normalized] || normalized.toLowerCase();
+  const name = /^[a-z]{2,3}$/.test(code) ? new Intl.DisplayNames('it', { type: 'language' }).of(code) : normalized;
+  return name === code ? normalized : name[0].toUpperCase() + name.slice(1);
 }
 
 // BDInfo audio-line helpers: parse and rank audio tracks from BDInfo text output.
@@ -478,6 +483,10 @@ const BDINFO_CODEC_SCORE = {
   TrueHD: 100, 'DTS-HD MA': 90, 'DTS:X': 88, LPCM: 85, FLAC: 85,
   'DTS-HD HR': 80, 'DD+': 60, 'DTS-ES': 52, DTS: 50, 'DD-EX': 42, DD: 40, AAC: 30
 };
+
+export function getBdInfoAudioLang(line) {
+  return String(line || '').trim().split(/\s{2,}/)[1]?.trim() || '';
+}
 
 export function pickBestItalianAudioFromBdInfo(audioLines) {
   if (!Array.isArray(audioLines) || !audioLines.length) return null;

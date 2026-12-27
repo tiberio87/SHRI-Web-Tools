@@ -62,22 +62,33 @@ function analyzeWith(getInstance, filePath) {
 
 const analyzeMedia = (filePath) => analyzeWith(getMediaInfo, filePath);
 
-// L'IFO dei DVD non dice se il video è interlacciato (576i o 576p): lo dice il primo VOB.
-async function addDvdScanType(mediaInfo, mainVideo, videoFiles) {
+// L'IFO dei DVD non dice se il video è interlacciato (576i o 576p) né i bitrate:
+// li dice il primo VOB dello stesso titolo.
+async function addDvdDetails(mediaInfo, mainVideo, videoFiles) {
   const vobName = /_0\.IFO$/i.test(mainVideo) && path.basename(mainVideo).replace(/_0\.IFO$/i, '_1.VOB').toUpperCase();
   const vob = vobName && videoFiles.find((file) => path.basename(file).toUpperCase() === vobName);
-  const findVideo = (info) => info?.media?.track?.find((track) => track['@type'] === 'Video');
-  const video = findVideo(mediaInfo);
-  if (!vob || !video || video.ScanType) {
+  if (!vob || !mediaInfo?.media?.track) {
     return;
   }
   try {
-    const scanType = findVideo(await analyzeMedia(vob))?.ScanType;
-    if (scanType) {
-      video.ScanType = scanType;
+    const vobTracks = (await analyzeMedia(vob)).media.track;
+    const pairs = (type) => {
+      const own = mediaInfo.media.track.filter((track) => track['@type'] === type);
+      const other = vobTracks.filter((track) => track['@type'] === type);
+      return own.length === other.length ? own.map((track, index) => [track, other[index]]) : [];
+    };
+    for (const [track, source] of pairs('General')) {
+      track.OverallBitRate = source.OverallBitRate ?? track.OverallBitRate;
+    }
+    for (const [track, source] of [...pairs('Video'), ...pairs('Audio')]) {
+      for (const key of ['ScanType', 'BitDepth', 'BitRate']) {
+        if (source[key] && track.Format === source.Format) {
+          track[key] = source[key];
+        }
+      }
     }
   } catch {
-    // Senza VOB leggibile la risoluzione resta quella dell'IFO.
+    // Senza VOB leggibile restano i dati dell'IFO.
   }
 }
 
@@ -402,7 +413,7 @@ async function scanPath(targetPath) {
     } catch (error) {
       mediaInfo = { error: String(error) };
     }
-    await addDvdScanType(mediaInfo, mainVideo, videoFiles);
+    await addDvdDetails(mediaInfo, mainVideo, videoFiles);
   }
 
   // La dimensione totale distingue DVD5 (single layer) da DVD9 (dual layer):

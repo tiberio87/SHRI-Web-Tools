@@ -14,6 +14,7 @@ import { getBdInfoBlocker, isDiscStructure } from './parsing-tools.js';
 import { MIN_SCREENSHOTS, findStreamFile, getDescriptionBlocker, getScreenshotsBlocker, pickDvdVob } from './screens-source.js';
 import {
   formatLangName,
+  getBdInfoAudioLang,
   isForeignRelease,
   getAudioTracks,
   getGeneralTrack,
@@ -22,10 +23,8 @@ import {
   getTrackValue,
   getVideoTrack,
   pickBestItalianAudioTrack,
-  detectAudioMeta,
   mapAudioCodec,
-  mapVideoCodec,
-  parseChannels
+  mapVideoCodec
 } from './media-utils.js';
 
 export function createUploadKit(deps) {
@@ -59,7 +58,6 @@ export function createUploadKit(deps) {
   let uploadMiMode = 'short';
   let uploadMiShortCache = '';
   let uploadMiFullCache = '';
-  let dvdVobInfo = { path: '', text: '' };
   let uploadMiCopyLabel = 'MediaInfo copiato.';
   let uploadIdsText = '';
   let screensProgressUnsub = null;
@@ -271,7 +269,7 @@ export function createUploadKit(deps) {
       source = form.format;
     }
     if (source) {
-      parts.push(source.replace('Blu-ray', 'BluRay').replace('Web', 'WEB-DL'));
+      parts.push(isFullDisc(form) ? source.replace('BluRay', 'Blu-ray') : source.replace('Blu-ray', 'BluRay').replace('Web', 'WEB-DL'));
     }
 
     let videoCodec = String(form.videoCodec || '');
@@ -279,15 +277,9 @@ export function createUploadKit(deps) {
       const video = getVideoTrack(state.mediaInfo) || {};
       videoCodec = mapVideoCodec(video, form.format);
     }
+    // Come nel titolo: H.264 per i WEB-DL, AVC per Remux e dischi, x264 per gli encode.
     if (videoCodec) {
-      const upper = videoCodec.toUpperCase();
-      if (upper.includes('HEVC') || upper.includes('H.265')) {
-        parts.push('x265');
-      } else if (upper.includes('AVC') || upper.includes('H.264')) {
-        parts.push('x264');
-      } else {
-        parts.push(videoCodec);
-      }
+      parts.push(videoCodec);
     }
 
     const hdrLabel = getHdrLabelFromForm(form);
@@ -295,36 +287,21 @@ export function createUploadKit(deps) {
       parts.push(hdrLabel);
     }
 
-    const bestAudio = state.mediaInfo ? pickBestItalianAudioTrack(state.mediaInfo) : null;
-    if (bestAudio) {
-      const audioBits = [];
-      const audioCodec = mapAudioCodec(bestAudio);
-      if (audioCodec) {
-        audioBits.push(audioCodec);
-      }
-      const channels = getTrackChannels(bestAudio);
-      if (channels) {
-        audioBits.push(channels);
-      }
-      const audioMeta = detectAudioMeta(bestAudio);
-      if (audioMeta) {
-        audioBits.push(audioMeta);
-      }
-      if (audioBits.length) {
-        parts.push(audioBits.join(' '));
-      }
-    }
+    // Gli stessi valori del titolo: nei Blu-ray l'audio viene da BDInfo, nel resto da MediaInfo.
+    const audio = { ...form, ...getAudioOverrides() };
+    parts.push(audio.audioCodec, audio.audioChannels, audio.audioMeta);
 
-    const audioTracks = state.mediaInfo ? getAudioTracks(state.mediaInfo) : [];
-    const audioLangs = audioTracks
-      .map((track) => formatLangName(getTrackLang(track)))
-      .filter(Boolean);
+    const bdAudioLines = isFullDisc(form) ? state.bdInfoParsed?.audioLines || [] : [];
+    const audioLangs = (bdAudioLines.length
+      ? bdAudioLines.map(getBdInfoAudioLang)
+      : getAudioTracks(state.mediaInfo).map(getTrackLang)
+    ).map(formatLangName).filter(Boolean);
     if (audioLangs.includes('Italiano')) {
       parts.push('Italiano');
     } else if (audioLangs.includes('Inglese')) {
       parts.push('Inglese');
     } else if (audioLangs.length) {
-      parts.push(audioLangs[0].title ? audioLangs[0].title() : audioLangs[0]);
+      parts.push(audioLangs[0]);
     } else if (form.languageTag) {
       if (/ITA/i.test(form.languageTag)) {
         parts.push('Italiano');
@@ -947,6 +924,18 @@ export function createUploadKit(deps) {
     return text ? `\n\n[size=13][b][color=#e8024b]--- NOTE AGGIUNTIVE ---[/color][/b][/size]\n${text}` : '';
   }
 
+  function formatSize(bytes) {
+    return bytes < 0.1 * 1024 ** 3 ? `${Math.max(1, Math.round(bytes / 1024 ** 2))} MiB` : `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
+  }
+
+  function formatBitrate(raw) {
+    const value = Number(raw);
+    if (Number.isFinite(value)) {
+      return value > 0 ? `${(value / 1000000).toFixed(1)} Mb/s` : 'N/D';
+    }
+    return String(raw);
+  }
+
   function buildSyntheticMediaInfo(form) {
     if (!state.mediaInfo) {
       return null;
@@ -958,38 +947,27 @@ export function createUploadKit(deps) {
 
     const bestAudio = pickBestItalianAudioTrack(state.mediaInfo) || (audioTracks.length ? audioTracks[0] : null);
 
-    const fileName = state.mainVideo ? getPathBaseName(state.mainVideo) : String(general.FileName || 'file.mkv');
+    // Un DVD è una cartella: nome e dimensione dell'IFO non dicono nulla del disco.
+    const isDvd = isDvdDisc(form);
+    const fileName = isDvd && state.kind === 'dir' ? getPathBaseName(state.targetPath) : state.mainVideo ? getPathBaseName(state.mainVideo) : String(general.FileName || 'file.mkv');
     const fileSizeRaw = getTrackValue(general, ['FileSize', 'FileSize/String', 'FileSize_String']);
-    const fileSizeNum = Number(fileSizeRaw);
-    const fileSize = Number.isFinite(fileSizeNum) ? `${(fileSizeNum / (1024 ** 3)).toFixed(1)} GiB` : String(fileSizeRaw || '');
+    const fileSizeNum = isDvd && state.totalSize ? state.totalSize : Number(fileSizeRaw);
+    const fileSize = Number.isFinite(fileSizeNum) ? formatSize(fileSizeNum) : String(fileSizeRaw || '');
     const durationRaw = getTrackValue(general, ['Duration']);
     const durationSec = Number(durationRaw) || 0;
     const hours = Math.floor(durationSec / 3600);
     const minutes = Math.floor((durationSec % 3600) / 60);
-    const duration = hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`;
+    const duration = !durationSec ? 'N/D' : hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`;
     const totalBitrateRaw = getTrackValue(general, ['OverallBitRate', 'OverallBitRate/String', 'OverallBitRate_String']);
-    const totalBitrateNum = Number(totalBitrateRaw);
-    const totalBitrate = Number.isFinite(totalBitrateNum) ? `${(totalBitrateNum / 1000000).toFixed(1)} Mb/s` : String(totalBitrateRaw || '');
+    const totalBitrate = formatBitrate(totalBitrateRaw);
     const chapterRaw = getTrackValue(general, ['MenuCount', 'Menu_Count', 'CountOfElements', 'Chapters']);
     const chapters = Number(chapterRaw) > 0 ? 'Si' : 'No';
 
     const videoFormat = getTrackValue(video, ['Format', 'Format_String', 'Format/Info']) || 'N/A';
-    const videoFormatUpper = String(videoFormat || '').toUpperCase();
-    let videoCodec = videoFormat;
-    if (videoFormatUpper.includes('HEVC')) {
-      videoCodec = 'x265';
-    } else if (videoFormatUpper.includes('AVC') || videoFormatUpper.includes('H.264')) {
-      videoCodec = 'x264';
-    } else if (videoFormatUpper.includes('MPEG VIDEO') || videoFormatUpper.includes('MPEG-2')) {
-      videoCodec = 'MPEG-2';
-    } else if (videoFormatUpper.includes('VC-1') || videoFormatUpper.includes('VC1')) {
-      videoCodec = 'VC-1';
-    }
+    const videoCodec = form?.videoCodec || mapVideoCodec(video, form?.format) || videoFormat;
     const bitDepthValue = getTrackValue(video, ['BitDepth', 'Bit_depth']);
     const bitDepth = bitDepthValue ? `${bitDepthValue} bits` : 'N/D';
-    const videoBitrateRaw = getTrackValue(video, ['BitRate', 'BitRate/String', 'BitRate_Maximum']);
-    const videoBitrateNum = Number(videoBitrateRaw);
-    const videoBitrate = Number.isFinite(videoBitrateNum) ? `${(videoBitrateNum / 1000000).toFixed(1)} Mb/s` : String(videoBitrateRaw || '');
+    const videoBitrate = formatBitrate(getTrackValue(video, ['BitRate', 'BitRate/String', 'BitRate_Nominal', 'BitRate_Maximum']));
     const resolution = form?.resolution || 'N/A';
     const aspectRaw = getTrackValue(video, ['DisplayAspectRatio', 'DisplayAspectRatio/String']);
     const aspectFloat = Number(aspectRaw) || 0;
@@ -1019,20 +997,11 @@ export function createUploadKit(deps) {
       };
       audioName = audioMap[String(bestAudio.Format || '')] || String(bestAudio.Format || '');
     }
-    let audioChannels = bestAudio ? String(bestAudio.Channels || bestAudio['Channel(s)'] || '') : '';
-    if (audioChannels === '6') {
-      audioChannels = '5.1';
-    } else if (audioChannels === '8') {
-      audioChannels = '7.1';
-    } else if (audioChannels === '2') {
-      audioChannels = '2.0';
-    } else {
-      audioChannels = parseChannels(audioChannels);
-    }
+    const audioChannels = (bestAudio && getTrackChannels(bestAudio)) || 'N/D';
     const audioBitrateRaw = bestAudio ? getTrackValue(bestAudio, ['BitRate', 'BitRate/String']) : '';
     const audioBitrateNum = Number(audioBitrateRaw);
-    const audioBitrate = Number.isFinite(audioBitrateNum) ? `${Math.round(audioBitrateNum / 1000)} kb/s` : '0 kb/s';
-    const audioLang = bestAudio ? formatLangName(getTrackLang(bestAudio)) || 'Inglese' : 'Inglese';
+    const audioBitrate = audioBitrateNum > 0 ? `${Math.round(audioBitrateNum / 1000)} kb/s` : 'N/D';
+    const audioLang = bestAudio ? formatLangName(getTrackLang(bestAudio)) || 'N/D' : 'N/D';
 
     let subs = 'Assenti';
     if (textTracks.length) {
@@ -1043,7 +1012,7 @@ export function createUploadKit(deps) {
           subLangs.add(name);
         }
       });
-      subs = subLangs.size ? [...subLangs].sort().join(', ') : 'Assenti';
+      subs = subLangs.size ? [...subLangs].sort().join(', ') : 'Presenti, lingua non indicata';
     }
 
     return {
@@ -1065,6 +1034,33 @@ export function createUploadKit(deps) {
       lang: audioLang,
       subs
     };
+  }
+
+  function buildLinksSection(form) {
+    const imdbId = state.metadata?.imdbId || '';
+    const tmdbId = state.metadata?.tmdbId || '';
+    if (!imdbId && !tmdbId && !state.metadata?.tvdbSeriesId) {
+      return '';
+    }
+    const type = state.metadata?.tmdbType || (form.type.startsWith('tv') || form.type.startsWith('anime') ? 'tv' : 'movie');
+    const imdbSlug = imdbId ? (imdbId.startsWith('tt') ? imdbId : `tt${String(imdbId).padStart(7, '0')}`) : '';
+    let lines = '\n[size=13][b][color=#e8024b]--- LINKS ---[/color][/b][/size]\n';
+    if (imdbSlug) {
+      lines += `[size=11][color=#FFFFFF]IMDb: https://www.imdb.com/title/${imdbSlug}/[/color][/size]\n`;
+    }
+    if (tmdbId) {
+      lines += `[size=11][color=#FFFFFF]TMDb: https://www.themoviedb.org/${type}/${tmdbId}[/color][/size]\n`;
+    }
+    const tvdbSeriesId = state.metadata?.tvdbSeriesId || '';
+    if (type === 'tv' && tvdbSeriesId) {
+      const tvdbSlug = state.metadata?.tvdbSeriesSlug;
+      const tvdbLink = tvdbSlug
+        ? `https://www.thetvdb.com/series/${tvdbSlug}`
+        : `https://www.thetvdb.com/?tab=series&id=${tvdbSeriesId}`;
+      lines += `[size=11][color=#FFFFFF]TheTVDB: ${tvdbLink}[/color][/size]\n`;
+    }
+    lines += '\n';
+    return lines;
   }
 
   function buildReleaseNotesSection(form) {
@@ -1095,7 +1091,7 @@ export function createUploadKit(deps) {
         notes = `${baseNotes}\n${tonemapNote}`;
       }
     } else if (tonemapNote) {
-      notes = tonemapNote;
+      notes = manualNotes ? `${manualNotes}\n${tonemapNote}` : tonemapNote;
     }
     return `[size=13][b][color=#e8024b]--- RELEASE NOTES ---[/color][/b][/size]\n[size=11][color=#FFFFFF]${notes}[/color][/size]`;
   }
@@ -1170,10 +1166,15 @@ export function createUploadKit(deps) {
 
   function buildUploadDescription(form, opts = {}) {
     const title = state.metadata?.title || form.title || 'Unknown';
+    const rawSummary = state.metadata?.tmdbOverview || '';
+    const summary = rawSummary.trim()
+      ? rawSummary.replace(/\s+/g, ' ')
+      : 'Riassunto non disponibile.';
     const infoLine = buildUploadInfoLine(form);
     const screens = buildScreensGridBbcode();
     const logoUrl = state.metadata?.tmdbLogoUrl || '';
     const logoSection = logoUrl ? `[center][img=250]${logoUrl}[/img][/center]\n` : '';
+    const linksSection = buildLinksSection(form);
     const releaseNotesSection = buildReleaseNotesSection(form);
     const encodeExtrasSection = buildEncodeExtrasSection(form);
     const shoutouts = buildShoutouts(form);
@@ -1222,10 +1223,12 @@ ${logoSection}[center][size=13][b][color=#e8024b]${categoryHeader}[/color][/b][/
 [center][size=13][b][color=#ffffff]${title}[/color][/b][/size][/center]
 [center][size=13][color=#ffffff]${infoLine}[/color][/size][/center]
 
+[center][size=13][b][color=#e8024b]--- RIASSUNTO ---[/color][/b][/size][/center]
+${summary}
+
 [center][size=13][b][color=#e8024b]--- SCREENS ---[/color][/b][/size][/center]
 ${screens}${buildMenusSection()}
-
-${useBdInfo ? bdinfoSection : mediainfoSection}${buildDvdVobSection()}${releaseNotesSection}${encodeExtrasSection}${buildExtraTextSection()}
+${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSection}${encodeExtrasSection}${buildExtraTextSection()}
 
 [size=13][b][color=#e8024b]--- SHOUTOUTS ---[/color][/b][/size]
 [size=11][color=#FFFFFF]${shoutouts}[/color][/size]
@@ -1293,25 +1296,6 @@ ${useBdInfo ? bdinfoSection : mediainfoSection}${buildDvdVobSection()}${releaseN
     return warnings;
   }
 
-  // Regola 11.2.1: per i DVD il MediaInfo è quello dell'IFO, quello di un VOB va nella descrizione.
-  async function readUploadMediaInfo() {
-    const mainPath = state.mainVideo;
-    const result = await window.api.getMediaInfoText(mainPath);
-    const vobPath = /\.ifo$/i.test(mainPath) ? pickDvdVob(state.videoFiles, mainPath) : '';
-    if (vobPath) {
-      const vob = await window.api.getMediaInfoText(vobPath);
-      dvdVobInfo = { path: mainPath, text: vob?.text || '' };
-      refreshUploadDescription();
-    }
-    return result?.text || result?.error || 'Nessun output disponibile.';
-  }
-
-  function buildDvdVobSection() {
-    return dvdVobInfo.text && dvdVobInfo.path === state.mainVideo
-      ? `[spoiler=MediaInfo VOB]${dvdVobInfo.text.trim()}[/spoiler]\n\n`
-      : '';
-  }
-
   async function ensureUploadMiFullCache() {
     if (!state.mainVideo) {
       return '';
@@ -1323,7 +1307,8 @@ ${useBdInfo ? bdinfoSection : mediainfoSection}${buildDvdVobSection()}${releaseN
     if (ui.uploadMiText && uploadMiMode === 'full') {
       ui.uploadMiText.textContent = uploadMiFullCache;
     }
-    uploadMiFullCache = await readUploadMediaInfo();
+    const result = await window.api.getMediaInfoText(state.mainVideo);
+    uploadMiFullCache = result?.text || result?.error || 'Nessun output disponibile.';
     if (ui.uploadMiText && uploadMiMode === 'full') {
       ui.uploadMiText.textContent = uploadMiFullCache;
     }
@@ -2375,7 +2360,8 @@ ${useBdInfo ? bdinfoSection : mediainfoSection}${buildDvdVobSection()}${releaseN
         ui.uploadMiText.textContent = uploadMiFullCache || '-';
       }
       if (state.mainVideo) {
-        uploadMiFullCache = await readUploadMediaInfo();
+        const result = await window.api.getMediaInfoText(state.mainVideo);
+        uploadMiFullCache = result?.text || result?.error || 'Nessun output disponibile.';
         if (uploadMiMode === 'full' && ui.uploadMiText) {
           ui.uploadMiText.textContent = uploadMiFullCache;
         }
