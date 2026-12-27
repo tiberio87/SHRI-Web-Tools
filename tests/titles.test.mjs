@@ -297,6 +297,7 @@ test('MediaInfo: lingua, risoluzione, HDR, codec e canali secondo le regole', ()
   assert.equal(resolution(1920, 800, 'Progressive'), '1080p');
   assert.equal(resolution(720, 576, 'Interlaced'), '576i');
   assert.equal(resolution(3840, 1600), '2160p');
+  assert.deepEqual([resolution(640, 320), resolution(640, 480), resolution(720, 304)], ['360p', '480p', '480p']);
 
   const hdr = (...tracks) => metadata.getHdrTokens(...tracks).join(' ');
   const dv = { HDR_Format: 'Dolby Vision', HDR_Format_Profile: 'dvhe.07' };

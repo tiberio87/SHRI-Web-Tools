@@ -1,6 +1,7 @@
 import { LANG_MAP } from './constants.js';
-import { normalizeLangTag, getTrackChannels, getTrackLang, mapAudioCodec, scoreAudioTrack, orderAudioLangsByQuality } from './media-utils.js';
-import { extractRegionFromName } from './parsing-tools.js';
+import { getVideoTrack, normalizeLangTag, getTrackChannels, getTrackLang, mapAudioCodec, mapVideoCodec, scoreAudioTrack, orderAudioLangsByQuality } from './media-utils.js';
+import { convertAvinapticReport, isAvinapticReport } from './avinaptic.js';
+import { extractRegionFromName, inferRelease } from './parsing-tools.js';
 
 // Tracker analysis (Unit3D): fetch payload, parse MediaInfo, and build title suggestion.
 const SECTION_HEADER_PATTERN = /^(general|video|audio|text|menu)(\s+#\d+)?$/i;
@@ -18,6 +19,22 @@ function parseTorrentId(value) {
     const match = raw.match(/\/torrents\/(\d+)/i) || raw.match(/\/api\/torrents\/(\d+)/i);
     return match ? match[1] : '';
   }
+}
+
+// "1 h 42 min 50 s" → secondi, "1 903 kb/s" → bit al secondo, "16:9" → 1.778:
+// come i valori del MediaInfo letto dai file, così la descrizione li usa allo stesso modo.
+const UNITS = { h: 3600, min: 60, mn: 60, s: 1, ms: 0.001, 'b/s': 1, 'kb/s': 1e3, 'mb/s': 1e6 };
+
+function toNumber(text) {
+  const parts = [...text.toLowerCase().replace(/(\d)\s+(?=\d{3}\b)/g, '$1').matchAll(/(\d+(?:\.\d+)?)\s*([a-z/]+)/g)];
+  return parts.length && parts.every(([, , unit]) => unit in UNITS)
+    ? parts.reduce((sum, [, value, unit]) => sum + Number(value) * UNITS[unit], 0)
+    : 0;
+}
+
+function toRatio(text) {
+  const [width, height = 1] = text.split(':').map(Number);
+  return width / height || 0;
 }
 
 function mapKeyValue(track, key, value) {
@@ -38,10 +55,10 @@ function mapKeyValue(track, key, value) {
     track.FileSize = trimmedValue;
   } else if (keyLower === 'overall bit rate') {
     track['OverallBitRate/String'] = trimmedValue;
-    track.OverallBitRate = trimmedValue;
+    track.OverallBitRate = toNumber(trimmedValue) || trimmedValue;
   } else if (keyLower === 'duration') {
     track['Duration/String'] = trimmedValue;
-    track.Duration = trimmedValue;
+    track.Duration = toNumber(trimmedValue) || trimmedValue;
   } else if (keyLower === 'format profile') {
     track.Format_Profile = trimmedValue;
     track['Format_Profile/String'] = trimmedValue;
@@ -64,7 +81,15 @@ function mapKeyValue(track, key, value) {
     track['Encoding_Settings/String'] = trimmedValue;
   } else if (keyLower === 'bit rate') {
     track['BitRate/String'] = trimmedValue;
-    track.BitRate = trimmedValue;
+    track.BitRate = toNumber(trimmedValue) || trimmedValue;
+  } else if (keyLower === 'bit depth') {
+    track.BitDepth = Number.parseInt(trimmedValue, 10) || '';
+  } else if (keyLower === 'display aspect ratio') {
+    track.DisplayAspectRatio = toRatio(trimmedValue) || '';
+  } else if (keyLower === 'codec id') {
+    track.CodecID = trimmedValue;
+  } else if (keyLower === 'frame rate') {
+    track.FrameRate = Number.parseFloat(trimmedValue) || '';
   } else if (keyLower === 'channel(s)') {
     track.Channels = trimmedValue;
   } else if (keyLower === 'hdr format') {
@@ -82,7 +107,7 @@ function mapKeyValue(track, key, value) {
   }
 }
 
-function parseMediaInfoText(text) {
+export function parseMediaInfoText(text) {
   const raw = String(text || '').trim();
   if (!raw) {
     return null;
@@ -120,6 +145,10 @@ function parseMediaInfoText(text) {
   });
 
   pushCurrent();
+  const general = tracks.find((track) => track['@type'] === 'General');
+  if (general && tracks.some((track) => track['@type'] === 'Menu')) {
+    general.MenuCount = 1;
+  }
   return tracks.length ? { media: { track: tracks } } : null;
 }
 
@@ -187,31 +216,11 @@ function extractVideoCodecFromName(name, releaseFormat) {
   if (upper.includes('AV1')) {
     return 'AV1';
   }
-  return '';
-}
-
-function extractSourceFromName(name) {
-  const upper = String(name || '').toUpperCase();
-  if (!upper) {
-    return '';
+  if (/XVID/.test(upper)) {
+    return 'XviD';
   }
-  if (upper.includes('UHD') && (upper.includes('BLURAY') || upper.includes('BLU-RAY'))) {
-    return 'UHD BluRay';
-  }
-  if (upper.includes('BLURAY') || upper.includes('BLU-RAY')) {
-    return 'BluRay';
-  }
-  if (upper.includes('WEB-DL') || upper.includes('WEBDL')) {
-    return 'WEB-DL';
-  }
-  if (upper.includes('WEBRIP')) {
-    return 'WEBRip';
-  }
-  if (upper.includes('HDTV')) {
-    return 'HDTV';
-  }
-  if (upper.includes('DVD')) {
-    return 'DVD';
+  if (/DIVX/.test(upper)) {
+    return 'DivX';
   }
   return '';
 }
@@ -314,6 +323,50 @@ export function createTrackerAnalysis({
     ui.trackerAnalyzeBtn.textContent = isLoading ? 'Analisi…' : 'Analizza';
   };
 
+  // Un AVI non dice la lingua dell'unica traccia: se è scritta nel nome vale quella.
+  function setMediaInfoText(text, name) {
+    const mediaInfo = parseMediaInfoText(text);
+    const audio = (mediaInfo?.media.track || []).filter((track) => track['@type'] === 'Audio');
+    const langs = extractLangsFromName(name);
+    if (audio.length === 1 && !getTrackLang(audio[0]) && langs.length === 1) {
+      audio[0].Language = langs[0];
+    }
+    state.mediaInfo = mediaInfo;
+    state.trackerMediaInfoText = mediaInfo ? text : '';
+    setMediaInfoBadgeVisible(Boolean(mediaInfo));
+  }
+
+  // Il MediaInfo può precisare la sorgente, per esempio da DVD a PAL DVD.
+  function applyRelease(names) {
+    const release = inferRelease({ type: state.trackerData?.attributes?.type, names, video: getVideoTrack(state.mediaInfo) });
+    const isOldEncode = /xvid|divx/i.test([mapVideoCodec(getVideoTrack(state.mediaInfo)), ...names].join(' '));
+    state.trackerRelease = isOldEncode || state.trackerNeedsReport ? release : null;
+    setInputAuto(ui.formatSelect, release.format);
+    setInputAuto(ui.sourceInput, release.source);
+    return release;
+  }
+
+  function handleReport() {
+    const text = ui.trackerReportInput.value.trim();
+    const mediaInfoText = isAvinapticReport(text) ? convertAvinapticReport(text) : text;
+    const hasVideo = parseMediaInfoText(mediaInfoText)?.media.track.some((track) => track['@type'] === 'Video');
+    if (!hasVideo) {
+      showToast('Non è un rapporto AVInaptic completo: manca la sezione "Traccia video".', 'warning');
+      return;
+    }
+    // Il nome del file nel rapporto completa quello del torrent, se lì manca qualcosa.
+    const reportName = parseMediaInfoText(mediaInfoText).media.track.find((track) => track['@type'] === 'General')?.Complete_name || '';
+    const names = [state.trackerName, state.mainVideo, reportName].filter(Boolean);
+    setMediaInfoText(mediaInfoText, names.find((name) => extractLangsFromName(name).length) || '');
+    applyRelease(names);
+    applyNameTags(names);
+    metadataTools.fillFromMediaInfo();
+    updateVisibility();
+    schedulePreview();
+    refreshUploadDescription?.();
+    showToast('MediaInfo creato.', 'success');
+  }
+
   async function applyTrackerData(link, payload) {
     resetAllInputs({ skipPreview: true });
 
@@ -321,7 +374,6 @@ export function createTrackerAnalysis({
     const name = attrs.name || '';
     const fileName = Array.isArray(attrs.files) ? attrs.files[0]?.name || '' : '';
     const mediaInfoText = attrs.media_info || '';
-    const mediaInfo = parseMediaInfoText(mediaInfoText);
     const fileCount = Number.parseInt(attrs.num_file || attrs.files_count || '', 10);
     const hasMultipleFiles = Number.isFinite(fileCount)
       ? fileCount > 1
@@ -337,8 +389,11 @@ export function createTrackerAnalysis({
     state.kind = 'tracker';
     state.videoFiles = [];
     state.mainVideo = fileName || name;
-    state.mediaInfo = mediaInfo;
-    state.trackerMediaInfoText = mediaInfoText;
+    setMediaInfoText(mediaInfoText, nameForGuess || name);
+    const { mediaInfo } = state;
+    // Un disco ha il BDInfo al posto del MediaInfo.
+    state.trackerNeedsReport = !mediaInfo && !attrs.bd_info;
+    ui.trackerReportInput.value = '';
     state.trackerData = payload;
     state.trackerId = payload?.id || '';
     state.trackerName = name;
@@ -369,7 +424,6 @@ export function createTrackerAnalysis({
     if (ui.resetSourceBtn) {
       ui.resetSourceBtn.classList.remove('hidden');
     }
-    setMediaInfoBadgeVisible(Boolean(mediaInfoText));
 
     if (ui.renameFileCheckbox) {
       ui.renameFileCheckbox.checked = false;
@@ -390,9 +444,7 @@ export function createTrackerAnalysis({
       setIfAuto(ui.typeSelect, typeHint);
     }
     const trackerFormat = attrs.type ? String(attrs.type) : '';
-    if (trackerFormat) {
-      setIfAuto(ui.formatSelect, trackerFormat);
-    }
+    const inferredSource = applyRelease([nameForGuess, name, fileName].filter(Boolean)).source;
     if (attrs.resolution) {
       setInputAuto(ui.resolutionInput, String(attrs.resolution));
     }
@@ -447,10 +499,6 @@ export function createTrackerAnalysis({
         inferred: inferredVideo,
         applied: ui.videoCodecInput.value || ''
       });
-    }
-    const inferredSource = extractSourceFromName(nameForGuess || name);
-    if (inferredSource && !ui.sourceInput.value.trim()) {
-      setInputAuto(ui.sourceInput, inferredSource);
     }
 
     applyNameTags([nameForGuess || name]);
@@ -722,7 +770,10 @@ export function createTrackerAnalysis({
     });
 
     schedulePreview();
-    refreshUploadDescription?.();
+    // Se manca il MediaInfo prima si incolla il rapporto: la finestra lo coprirebbe.
+    if (!state.trackerNeedsReport) {
+      refreshUploadDescription?.();
+    }
   }
 
   async function handleAnalyze() {
@@ -767,6 +818,7 @@ export function createTrackerAnalysis({
       return;
     }
     ui.trackerAnalyzeBtn?.addEventListener('click', handleAnalyze);
+    ui.trackerReportBtn.addEventListener('click', handleReport);
     ui.trackerUrlInput?.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();

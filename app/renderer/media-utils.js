@@ -350,7 +350,8 @@ export function mapVideoCodec(videoTrack, releaseFormat) {
   }
   if (formatRaw.includes('MPEG-4')) {
     // Non è fra i codec della regola 9.5.13, ma di certo non è MPEG-2.
-    return /xvid/i.test(videoTrack?.Encoded_Library || videoTrack?.CodecID || '') ? 'XviD' : 'MPEG-4';
+    const encoder = `${videoTrack?.Encoded_Library || ''} ${videoTrack?.CodecID || ''}`;
+    return /xvid/i.test(encoder) ? 'XviD' : /divx|dx50|div3/i.test(encoder) ? 'DivX' : 'MPEG-4';
   }
   if (formatRaw.includes('MPEG')) {
     return 'MPEG-2';

@@ -123,6 +123,8 @@ Ogni upload resta qui, anche quando il tracker lo rifiuta: in quel caso vedi il 
   - **Modifica** — abilita la modifica diretta del testo
   - **Anteprima** — rendering visivo del BBCode
   - **Copia** — copia negli appunti
+- **Torrent senza MediaInfo**: compare un riquadro dove incollare il rapporto AVInaptic, in italiano o in inglese. **Crea MediaInfo** lo converte e completa titolo e BBCode; **Copia MediaInfo** copia il testo. Ciò che il rapporto non dice resta fuori, e l'ultima riga ricorda da dove viene.
+- **Titolo dei vecchi AVI**: BDRip diventa `BluRay`, DVDRip `PAL DVD` o `NTSC DVD` secondo il framerate, HDTV, SATRip, DTTRip e simili restano come sono. Codec XviD o DivX, risoluzione 360p fino a 640x360.
 - Il footer del BBCode generato da analisi riporta `Edited by SHRI-Tools vX.X.X` per distinguerlo da una descrizione creata ex novo.
 - Il **pulsante Anteprima BBCode** nell'area azioni principali apre lo stesso modal in qualsiasi momento, anche senza passare dall'analisi tracker.
 

@@ -857,7 +857,7 @@ export function createUploadKit(deps) {
     );
     const resolutionMap = { ...UNIT3D_RESOLUTION_ID, ...resolutionOverrides };
     const resolutionId = form.resolution ? resolutionMap[form.resolution] || '' : '';
-    const isSd = ['480p', '480i', '576p', '576i'].includes(form.resolution);
+    const isSd = ['480p', '480i', '576p', '576i', '360p'].includes(form.resolution);
     return {
       isTv,
       categoryKey,

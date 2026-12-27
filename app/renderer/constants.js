@@ -28,6 +28,8 @@ export const UNIT3D_RESOLUTION_ID = {
   '576p': '6',
   '576i': '7',
   '480p': '8',
+  // Il tracker non ha una voce per i 360p: la più vicina.
+  '360p': '8',
   '480i': '9'
 };
 

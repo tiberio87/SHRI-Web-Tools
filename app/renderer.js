@@ -1332,6 +1332,13 @@ function updateFormatServiceSuggest() {
         : 'Rilevato da parsing del nome file: token WEB/servizio';
     }
   }
+  // Senza MediaInfo, o con un vecchio XviD, decide l'analisi del torrent: niente domande.
+  const trackerRelease = state.kind === 'tracker' ? state.trackerRelease : null;
+  if (trackerRelease) {
+    ({ format, source } = trackerRelease);
+    formatReason = 'Rilevato dal torrent e dal suo nome';
+    sourceReason = formatReason;
+  }
   // "Encode sicuro": MediaInfo mostra una firma encoder reale (es. libreria x264/x265
   // o encoding settings) e la sorgente è un supporto fisico (BluRay/UHD/DVD) senza
   // marker streaming (servizio o token WEB nel nome). In questo caso il formato Encode
@@ -1344,7 +1351,7 @@ function updateFormatServiceSuggest() {
   const nameHasWebMarker =
     nameFormat === 'WEB-DL' || nameFormat === 'WEBRip' || /\bWEB\b/i.test(baseName);
   const sourceIsPhysical = /\b(?:blu[-\s.]?ray|uhd|dvd)\b/i.test(String(source || ''));
-  const isConfidentEncode =
+  const isConfidentEncode = Boolean(trackerRelease?.source) ||
     format === 'Encode' &&
     !isRemuxWithEncodeMarker &&
     hasRealEncoderSignature &&
@@ -1906,6 +1913,10 @@ if (ui.bbcodePreviewBtn) {
     showBbcodeModal(uploadKit.buildUploadDescription(getFormState()));
   });
 }
+
+ui.trackerCopyMediaInfoBtn.addEventListener('click', () => {
+  copyToClipboard(state.trackerMediaInfoText, 'MediaInfo copiato.');
+});
 
 if (ui.bbcodeDirectCopyBtn) {
   ui.bbcodeDirectCopyBtn.addEventListener('click', () => {

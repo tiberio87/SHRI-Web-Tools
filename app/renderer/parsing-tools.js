@@ -156,6 +156,39 @@ function detectSourceFromName(name) {
   return '';
 }
 
+// Sorgenti delle vecchie release, con le diciture del regolamento.
+const RIP_SOURCES = [
+  [/\bHDTV(?:[-.\s]?RIP)?\b/i, 'HDTV'],
+  [/\bSAT[-.\s]?RIP\b/i, 'SATRip'],
+  [/\bDTT[-.\s]?(?:RIP|V)\b/i, 'DTTRip'],
+  [/\bDVB[-.\s]?RIP\b/i, 'DVBRip'],
+  [/\bPDTV\b/i, 'PDTV'],
+  [/\bTV[-.\s]?RIP\b/i, 'TVRip'],
+  [/\bVHS[-.\s]?RIP\b/i, 'VHSRip']
+];
+const RELEASE_FORMATS = ['WEB-DL', 'WEBRip', 'Encode', 'Remux', 'Full Disc', 'HDTV'];
+
+// Formato e sorgente di un torrent già caricato: dal tipo scelto sul tracker, dai nomi
+// (il primo che lo dice) e dal MediaInfo.
+function inferRelease({ type = '', names = [], video = null }) {
+  const first = (detect) => names.map(detect).find(Boolean) || '';
+  // XviD e DivX sono sempre ricodifiche: mai un WEB-DL o un Remux.
+  const isOldEncode = /xvid|divx|dx50/i.test([video?.CodecID, video?.Encoded_Library, ...names].join(' '));
+  const isWebRip = names.some((name) => /\b(?:WEB[-.\s]?)?(?:DL|WEB)[-.\s]?RIP\b/i.test(name));
+
+  let source = first((name) => RIP_SOURCES.find(([pattern]) => pattern.test(name))?.[1] || detectSourceFromName(name));
+  if (/^DVD/.test(source)) {
+    source = getDvdSource(source, video);
+  }
+  let format = RELEASE_FORMATS.includes(type) ? type : first(detectFormatFromName);
+  if (isWebRip && (!format || isOldEncode)) {
+    format = 'WEBRip';
+  } else if (isOldEncode && ['', 'WEB-DL', 'Remux'].includes(format)) {
+    format = format === 'WEB-DL' ? 'WEBRip' : 'Encode';
+  }
+  return { format: format || (source ? 'Encode' : type), source };
+}
+
 function detectOriginalSourceMedium(mediaInfo, { width = 0, height = 0 } = {}) {
   const sourceKeys = [
     'Original source medium',
@@ -606,6 +639,7 @@ function extractRegionFromName(name) {
 export {
   detectFormatFromName,
   detectSourceFromName,
+  inferRelease,
   detectFormatFromMediaInfo,
   extractRegionFromName,
   extractTokensPresent,

@@ -230,6 +230,11 @@ export function createMetadataTools(deps) {
       return '';
     }
 
+    // 640x360 e i suoi ritagli, come 640x320 (regola 9.5.7).
+    if (widthRaw <= 640 && heightRaw <= 360) {
+      return '360p';
+    }
+
     const widthList = [3840, 2560, 1920, 1280, 1024, 854, 720, 15360, 7680, 0].slice().sort((a, b) => a - b);
     const heightList = [2160, 1440, 1080, 720, 576, 540, 480, 8640, 4320, 0].slice().sort((a, b) => a - b);
     const snapUp = (list, value) => {

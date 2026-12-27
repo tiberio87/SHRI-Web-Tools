@@ -49,7 +49,7 @@ app/renderer/*.js -> window.api (app/web-api.js) -> server/routes/api.js -> serv
 | Screenshot | `upload-kit.js`, `image-hosts.js` | `screenshots.js`, `frame.js`, `overlays.js`, `dvd-menus.js`, `image-hosts.js` |
 | Descrizione BBCode | `bbcode.js` | |
 | Torrent | `upload-kit.js` | `torrents.js`, `torrent-worker.js` |
-| Duplicati, analisi, upload | `dupe-check.js`, `tracker-analysis.js`, `upload-kit.js`, `upload-options.js` | `tracker.js` |
+| Duplicati, analisi, upload | `dupe-check.js`, `tracker-analysis.js`, `avinaptic.js`, `upload-kit.js`, `upload-options.js` | `tracker.js` |
 | Radarr e Sonarr | `arr-tools.js` | `arr.js`, `arr-corrections.js` |
 | Client torrent | `upload-kit.js` | `torrent-clients.js`, `qbittorrent-api.js` |
 | Storico | `upload-history.js` | `upload-history.js` |

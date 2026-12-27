@@ -162,6 +162,18 @@
           <div class="action-row">
             <button id="bbcodePreviewBtn" class="secondary" type="button">Anteprima BBCode</button>
             <button id="bbcodeDirectCopyBtn" class="secondary" type="button">Copia BBCode</button>
+            <button id="trackerCopyMediaInfoBtn" class="secondary" type="button" disabled>Copia MediaInfo</button>
+          </div>
+        </section>
+
+        <section class="section hidden" id="trackerReportSection" data-in="analisi">
+          <div class="section-header">
+            <h2>MediaInfo mancante</h2>
+          </div>
+          <div class="hint">Incolla il rapporto AVInaptic del file: diventa un MediaInfo e completa titolo e BBCode.</div>
+          <textarea id="trackerReportInput" class="tracker-report" rows="8" spellcheck="false" aria-label="Rapporto AVInaptic" placeholder="[ Info sul file ]"></textarea>
+          <div class="action-row">
+            <button id="trackerReportBtn" class="primary" type="button">Crea MediaInfo</button>
           </div>
         </section>
 
@@ -402,6 +414,7 @@
                     <button class="dropdown-item" type="button" data-value="576i">576i</button>
                     <button class="dropdown-item" type="button" data-value="480p">480p</button>
                     <button class="dropdown-item" type="button" data-value="480i">480i</button>
+                    <button class="dropdown-item" type="button" data-value="360p">360p</button>
                   </div>
                   <input id="resolutionInput" type="hidden" value="" />
                 </div>
