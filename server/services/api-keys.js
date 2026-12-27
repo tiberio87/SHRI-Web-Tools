@@ -13,6 +13,7 @@ const SETTING_BY_SERVICE = {
   tvdb: 'tvdbKey',
   imgbb: 'imgbbKey',
   ptscreens: 'ptscreensKey',
+  onlyimage: 'onlyimageKey',
   unit3d: 'unit3dApiKey'
 };
 

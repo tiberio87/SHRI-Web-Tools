@@ -92,6 +92,7 @@ function createApp(config, { log = console } = {}) {
     jobs,
     tools,
     getSecret,
+    getSettings: settings.getPublic,
     onProgress: (data) => events.send('screens-progress', data)
   });
   const torrents = createTorrents({

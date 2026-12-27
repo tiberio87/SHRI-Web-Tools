@@ -2,6 +2,8 @@
 //   saved  nome dell'impostazione che ne conserva il valore predefinito
 //   file   vale solo per la sorgente scelta: si azzera quando ne scegli un'altra
 //   media  dove serve: film, tv, disco (assente = sempre)
+import { IMAGE_HOSTS, getChosenHosts } from './image-hosts.js';
+
 const STAFF = 'Solo staff e internal: agli altri il tracker la ignora.';
 
 export const GROUPS = [
@@ -35,7 +37,7 @@ export const OPTIONS = [
 
   { id: 'screens', group: 'screenshot', file: true, label: 'Numero di screenshot', flag: '--screens', type: 'number', min: 3, max: 12, placeholder: 'come nelle Impostazioni', help: 'Da 3 a 12.' },
   { id: 'frames', group: 'screenshot', file: true, label: 'Fotogrammi scelti', flag: '--manual_frames', type: 'text', placeholder: '1250, 0:12:30', help: 'Numeri o tempi, separati da virgola. Gli altri, fino al numero richiesto, li sceglie l’app.' },
-  { id: 'imageHost', group: 'screenshot', file: true, label: 'Host immagini', flag: '--imghost', type: 'select', choices: [['', 'Come nelle Impostazioni'], ['imgbb', 'imgBB'], ['ptscreens', 'PTScreens']], help: 'Serve la sua API key nelle Impostazioni.' },
+  { id: 'imageHost', group: 'screenshot', file: true, label: 'Host immagini', flag: '--imghost', type: 'select', choices: [['', 'Come nelle Impostazioni'], ...IMAGE_HOSTS.map(({ id, label }) => [id, label])], help: 'Si prova per primo. Tranne imgbox, serve la sua API key nelle Impostazioni.' },
   { id: 'menusDir', group: 'screenshot', file: true, media: ['disco'], label: 'Menu del disco', flag: '--disc-menus', type: 'path', placeholder: 'nessuna cartella', help: 'Cartella con le immagini PNG o JPG dei menu: finiscono nella descrizione.' },
 
   { id: 'extraText', group: 'descrizione', file: true, label: 'Testo aggiuntivo', flag: '--description', type: 'textarea', placeholder: 'Testo o BBCode', help: 'Si aggiunge alla descrizione automatica.' },
@@ -43,7 +45,7 @@ export const OPTIONS = [
 
   { id: 'maxPiece', group: 'torrent', saved: 'torrentMaxPieceMiB', label: 'Dimensione massima dei pezzi', flag: '--max-piece-size', type: 'select', number: true, choices: [[0, 'Automatica'], ...[1, 2, 4, 8, 16, 32, 64, 128].map((size) => [size, `${size} MiB`])], help: 'Vale per il prossimo .torrent che generi.' },
   { id: 'qbitTag', group: 'torrent', saved: 'qbitTag', label: 'Tag in qBittorrent', flag: '--qbit-tag', type: 'text', placeholder: 'nessuno', help: 'Più tag separati da virgola. Transmission non lo usa.' },
-  { id: 'arrAfterUpload', group: 'torrent', saved: 'arrAfterUpload', label: 'Categoria di Radarr o Sonarr', flag: '--arr', help: 'Dopo l’upload il torrent va in qBittorrent con la loro categoria, così lo importano da soli. Transmission non la usa.' },
+  { id: 'arrAfterUpload', group: 'torrent', saved: 'arrAfterUpload', label: 'Categoria di Radarr o Sonarr', flag: '--arr', help: 'Dopo l’upload il torrent va in qBittorrent con la loro categoria, così lo importano da soli. Serve l’invio attivo nelle Impostazioni. Transmission non la usa.' },
   { id: 'noClient', group: 'torrent', file: true, label: 'Non inviare al client', flag: '--no-seed', help: 'Dopo l’upload disattiva l’invio al client torrent.' }
 ];
 
@@ -70,10 +72,9 @@ export function overrideSettings(settings, { screens, imageHost }) {
   if (Number(screens)) {
     result.screenshotsCount = Math.min(12, Math.max(3, Math.round(Number(screens))));
   }
-  if (imageHost && imageHost !== (settings.imageHostPrimary || 'imgbb')) {
-    result.imageHostPrimary = imageHost;
-    // La riserva resta l'altro host, non quello appena scelto.
-    result.imageHostFallback = settings.imageHostPrimary || 'imgbb';
+  if (imageHost) {
+    // Gli altri restano come riserva, nel loro ordine.
+    result.imageHosts = [imageHost, ...getChosenHosts(settings).map(({ id }) => id).filter((id) => id !== imageHost)].join(',');
   }
   return result;
 }

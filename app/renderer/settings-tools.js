@@ -1,5 +1,6 @@
 // Interfaccia delle impostazioni. I valori stanno sul server (server/settings.js):
 // i segreti già salvati arrivano solo come segnaposto.
+import { getChosenHosts, getHostProblem, isHostReady } from './image-hosts.js';
 import { ANNOUNCE_BASE } from './constants.js';
 
 // Normalizza i mapping di percorso in un array di { local, remote }.
@@ -221,14 +222,14 @@ export function createSettingsTools({
 
     // API Upload/Immagini
     const unit3dOk = Boolean(settings.unit3dBaseUrl && settings.unit3dApiKey);
-    const imgbbOk = Boolean(settings.imgbbKey);
-    const ptscreensOk = Boolean(settings.ptscreensKey);
-    const eitherImageOk = imgbbOk || ptscreensOk;
     rows.push({ section: 'api', label: 'UNIT3D URL + API Key', ok: unit3dOk, optional: false, detail: unit3dOk ? 'Configurati.' : 'Upload automatico, dupe check e analisi tracker non disponibili.' });
-    rows.push({ section: 'api', label: 'imgBB Key', ok: imgbbOk, optional: true, detail: imgbbOk ? `Configurata${settings.imageHostPrimary === 'imgbb' ? ' (host primario)' : ' (fallback)'}.` : 'Host imgBB non configurato (opzionale se PTScreens disponibile).' });
-    rows.push({ section: 'api', label: 'PTScreens Key', ok: ptscreensOk, optional: true, detail: ptscreensOk ? `Configurata${settings.imageHostPrimary === 'ptscreens' ? ' (host primario)' : ' (fallback)'}.` : 'Host PTScreens non configurato (opzionale se imgBB disponibile).' });
-    if (!eitherImageOk) {
-      notes.push('Nessun host immagini configurato: gli screenshot non potranno essere caricati.');
+    const imageProblem = getHostProblem(settings);
+    getChosenHosts(settings).forEach((host, index) => {
+      const ready = isHostReady(host, settings);
+      rows.push({ section: 'api', label: `Host immagini ${index + 1}: ${host.label}`, ok: ready, optional: true, detail: ready ? 'Pronto.' : 'Chiave API mancante.' });
+    });
+    if (imageProblem) {
+      notes.push(`${imageProblem} Gli screenshot non potranno essere caricati.`);
     }
 
     // Eseguibili
@@ -377,19 +378,76 @@ export function createSettingsTools({
     ui.appHealth.setAttribute('aria-label', `Stato app: ${report.status}`);
   }
 
+  // I campi con data-setting si leggono e si scrivono da soli, in base al loro tipo.
+  const autoFields = () => [...document.querySelectorAll('[data-setting]')];
+  const hostSlots = () => [...document.querySelectorAll('[data-host-slot]')];
+
+  function applyAutoFields(settings) {
+    for (const field of autoFields()) {
+      const value = settings[field.dataset.setting];
+      if (field.type === 'checkbox') {
+        field.checked = value === true;
+      } else {
+        field.value = value ?? '';
+      }
+    }
+    const hosts = getChosenHosts(settings);
+    hostSlots().forEach((slot, index) => { slot.value = hosts[index]?.id || ''; });
+    updateHostSlots();
+  }
+
+  function readAutoFields(stored) {
+    const values = {};
+    for (const field of autoFields()) {
+      const name = field.dataset.setting;
+      if (field.type === 'checkbox') {
+        values[name] = field.checked;
+      } else if (field.type === 'number') {
+        const number = field.value.trim() === '' ? NaN : Number(field.value);
+        values[name] = Number.isFinite(number) ? Math.min(Number(field.max), Math.max(Number(field.min), number)) : stored[name];
+      } else {
+        values[name] = field.value.trim();
+      }
+    }
+    return { ...values, imageHosts: hostSlots().map(({ value }) => value).filter(Boolean).join(',') };
+  }
+
+  // Ogni host si sceglie una volta sola.
+  function updateHostSlots() {
+    const slots = hostSlots();
+    for (const slot of slots) {
+      for (const option of slot.options) {
+        option.disabled = Boolean(option.value) && slots.some((other) => other !== slot && other.value === option.value);
+      }
+    }
+  }
+
+  async function previewOverlays() {
+    const button = document.getElementById('overlayPreviewBtn');
+    const hint = document.getElementById('overlayPreviewHint');
+    const image = document.getElementById('overlayPreviewImg');
+    button.disabled = true;
+    hint.textContent = 'Creo l’anteprima…';
+    const result = await window.api.previewOverlays(readAutoFields(loadSettings()));
+    button.disabled = false;
+    hint.textContent = result?.ok ? '' : result?.error || 'Anteprima non riuscita.';
+    image.hidden = !result?.ok;
+    if (result?.ok) {
+      image.src = result.dataUrl;
+    }
+  }
+
+  hostSlots().forEach((slot) => slot.addEventListener('change', updateHostSlots));
+  document.getElementById('overlayPreviewBtn').addEventListener('click', previewOverlays);
+
   function applySettingsToUI(settings) {
+    applyAutoFields(settings);
     const preferredLanguage = Object.prototype.hasOwnProperty.call(settings, 'preferredLanguage')
       ? settings.preferredLanguage
       : 'it-IT';
     ui.omdbKeyInput.value = settings.omdbKey || '';
     ui.tmdbKeyInput.value = settings.tmdbKey || '';
     ui.tvdbKeyInput.value = settings.tvdbKey || '';
-    if (ui.imgbbKeyInput) {
-      ui.imgbbKeyInput.value = settings.imgbbKey || '';
-    }
-    if (ui.ptscreensKeyInput) {
-      ui.ptscreensKeyInput.value = settings.ptscreensKey || '';
-    }
     ui.preferredLanguageSelect.value = preferredLanguage;
     if (ui.renameLangFoldersToggle) {
       ui.renameLangFoldersToggle.checked = settings.renameLangInFolders !== false;
@@ -405,21 +463,6 @@ export function createSettingsTools({
     ui.tagListInput.value = settings.tagList || '';
     if (ui.ffmpegPathInput) {
       ui.ffmpegPathInput.value = settings.ffmpegPath || '';
-    }
-    if (ui.screenshotsCountInput) {
-      ui.screenshotsCountInput.value = settings.screenshotsCount || 6;
-    }
-    if (ui.screenshotTonemapToggle) {
-      ui.screenshotTonemapToggle.checked = settings.screenshotTonemap !== false;
-    }
-    if (ui.screenshotLibplaceboToggle) {
-      ui.screenshotLibplaceboToggle.checked = settings.screenshotLibplacebo === true;
-    }
-    if (ui.imageHostPrimarySelect) {
-      ui.imageHostPrimarySelect.value = settings.imageHostPrimary || 'imgbb';
-    }
-    if (ui.imageHostFallbackSelect) {
-      ui.imageHostFallbackSelect.value = settings.imageHostFallback || 'ptscreens';
     }
     if (ui.unit3dBaseUrlInput) {
       ui.unit3dBaseUrlInput.value = settings.unit3dBaseUrl || 'https://shareisland.org';
@@ -550,11 +593,10 @@ export function createSettingsTools({
     }
 
     return {
+      ...readAutoFields(stored),
       omdbKey: ui.omdbKeyInput.value.trim(),
       tmdbKey: ui.tmdbKeyInput.value.trim(),
       tvdbKey: ui.tvdbKeyInput.value.trim(),
-      imgbbKey: ui.imgbbKeyInput?.value.trim() || '',
-      ptscreensKey: ui.ptscreensKeyInput?.value.trim() || '',
       preferredLanguage: ui.preferredLanguageSelect.value,
       renameLangInFolders: Boolean(ui.renameLangFoldersToggle?.checked),
       renameLangInFiles: Boolean(ui.renameLangFilesToggle?.checked),
@@ -566,11 +608,6 @@ export function createSettingsTools({
       autoTagDetect: Boolean(ui.autoTagDetectToggle?.checked),
       autoNoGroupTag: Boolean(ui.autoNoGroupTagToggle?.checked),
       ffmpegPath: ui.ffmpegPathInput?.value.trim() || '',
-      screenshotsCount: Math.max(3, parseInt(ui.screenshotsCountInput?.value || '6', 10) || 6),
-      screenshotTonemap: Boolean(ui.screenshotTonemapToggle?.checked),
-      screenshotLibplacebo: Boolean(ui.screenshotLibplaceboToggle?.checked),
-      imageHostPrimary: ui.imageHostPrimarySelect?.value || 'imgbb',
-      imageHostFallback: ui.imageHostFallbackSelect?.value || 'ptscreens',
       unit3dBaseUrl: ui.unit3dBaseUrlInput?.value.trim() || 'https://shareisland.org',
       unit3dApiKey: ui.unit3dApiKeyInput?.value.trim() || '',
       unit3dCategoryOverrides: ui.unit3dCategoryOverridesInput?.value.trim() || '',

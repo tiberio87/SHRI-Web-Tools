@@ -74,11 +74,8 @@ function createApiRoutes(services) {
     const job = await screenshots.parseGenerate(body);
     return tasks.start(() => screenshots.generate(job));
   });
-  route('post', '/screens/reupload', async (body) => {
-    const job = await screenshots.parseReupload(body);
-    return tasks.start(() => screenshots.reupload(job));
-  });
   route('post', '/screens/capture', (body) => tasks.start(() => screenshots.capture(body)));
+  route('post', '/screens/overlay', (body) => screenshots.overlayPreview(body));
   route('post', '/screens/probe', (body) => screenshots.probe(body));
   route('post', '/screens/preview', (body) => screenshots.preview(body));
 

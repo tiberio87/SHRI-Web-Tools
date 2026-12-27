@@ -7,7 +7,10 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { createJobs } = require('../server/services/jobs');
 const { createScreenshots } = require('../server/services/screenshots');
-const { uploadImage } = require('../server/services/image-hosts');
+const { parseHosts, uploadImage, uploadImages, verifyImageHostKey } = require('../server/services/image-hosts');
+const { buildOverlayFilters, formatTime } = require('../server/services/overlays');
+const { pickMenus } = require('../server/services/dvd-menus');
+const { createSettings } = require('../server/settings');
 const { fakeNet } = require('./helpers/fake-net');
 const { hasTools, tempDir, tree, write } = require('./helpers/temp');
 
@@ -84,6 +87,7 @@ test('screenshot: se la conversione HDR fallisce salva comunque il fotogramma', 
   const failing = createScreenshots({
     resolveVideo: async (input) => input,
     tools,
+    getSettings: () => ({ screenshotLibplacebo: false }),
     run: async (command, args, options) => {
       calls.push(args.join(' '));
       return args.join(' ').includes('tonemap') ? { code: 1, stdout: Buffer.alloc(0), stderr: 'tonemap rotto' } : runTool(command, args, options);
@@ -113,7 +117,8 @@ test('screenshot: percorsi e host imposti dal browser vengono rifiutati', { skip
   const base = { videoPath: video, screensOutputDir: dir, primaryHost: 'imgbb' };
   await assert.rejects(screenshots.parseGenerate({ ...base, screensOutputDir: path.dirname(outputDir) }), { status: 403 });
   await assert.rejects(screenshots.parseGenerate({ ...base, primaryHost: 'https://altrove.test' }), { status: 400 });
-  await assert.rejects(screenshots.parseReupload({ host: 'imgbb', images: [{ filePath: video }] }), { status: 403 });
+  const { screenshots: noHost, dir: otherDir } = setup(t, { getSettings: () => ({ imageHosts: '' }) });
+  await assert.rejects(noHost.parseGenerate({ ...base, screensOutputDir: otherDir, primaryHost: '' }), /host immagini/);
 });
 
 test('host immagini: formato delle richieste e chiave assente dagli errori', async (t) => {
@@ -176,4 +181,135 @@ test('screenshot: fotogrammi scelti a mano e menu del disco', { skip }, async (t
   assert.equal(fs.readFileSync(path.join(root, 'menu/1.png'), 'utf8'), 'uno');
   await assert.rejects(screenshots.parseGenerate({ ...payload, menusDir: path.join(root, 'vuota') }), /PNG o JPG/);
   await assert.rejects(screenshots.parseGenerate({ ...payload, menusDir: path.dirname(root) }));
+});
+
+test('host immagini: OnlyImage e imgbox, con una sola galleria per serie', async (t) => {
+  const dir = tempDir(t);
+  const files = ['a.png', 'b.png', 'grande.png'].map((name) => path.join(dir, name));
+  files.forEach((file) => fs.writeFileSync(file, Buffer.alloc(file.includes('grande') ? 11 * 1024 * 1024 : 9)));
+  const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
+  const calls = fakeNet(t, {
+    'onlyimage.org': () => json({ file: { url: 'https://o.test/raw.png' }, display: { url: 'https://o.test/d.png' }, url_viewer: 'https://o.test/v' }),
+    'imgbox.com': (url) => {
+      if (String(url).endsWith('/upload/process')) {
+        return json({ files: [{ original_url: 'https://i.test/o.png', thumbnail_url: 'https://i.test/t.png', url: 'https://imgbox.com/x' }] });
+      }
+      return String(url).includes('token')
+        ? json({ token_id: 5, token_secret: 's', gallery_id: 'g', gallery_secret: 'gs' })
+        : new Response('<head><meta content="CSRF1" name="csrf-token" /></head>', { headers: { 'set-cookie': 'sess=abc; path=/' } });
+    }
+  });
+  const only = await uploadImage(files[0], 'onlyimage', () => 'segreta');
+  assert.deepEqual([only.ok, only.displayUrl, only.viewerUrl], [true, 'https://o.test/d.png', 'https://o.test/v'], only.error);
+  assert.equal(calls[0].options.headers['X-API-Key'], 'segreta');
+  assert.equal(calls[0].options.body.get('file').name, 'a.png');
+
+  calls.length = 0;
+  const results = await uploadImages(files.map((filePath) => ({ filePath })), { hosts: ['imgbox'], getSecret: () => '', minimum: 3 });
+  assert.deepEqual(results.map(({ ok }) => ok), [true, true, false]);
+  assert.equal(results[0].viewerUrl, 'https://imgbox.com/x');
+  assert.match(results[2].error, /imgbox: immagine di 11\.0 MB/);
+  assert.equal(calls.length, 4, 'pagina, galleria e due immagini');
+  const sent = calls.at(-1).options;
+  assert.equal(sent.headers['X-CSRF-Token'], 'CSRF1');
+  assert.equal(sent.headers.cookie, 'sess=abc');
+  assert.equal(sent.body.get('token_id'), '5');
+  assert.equal(verifyImageHostKey.imgbox, undefined, 'niente chiave, niente verifica');
+});
+
+test('host immagini: ordine, riserva solo per le immagini mancanti, minimo e contemporaneità', async () => {
+  assert.deepEqual(parseHosts('imgbox, altro,imgbb,imgbox'), ['imgbox', 'imgbb']);
+  const run = async (minimum, broken, concurrency = 2) => {
+    const calls = [];
+    let active = 0;
+    let peak = 0;
+    const upload = async (filePath, host) => {
+      calls.push(`${host}:${filePath}`);
+      active += 1;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active -= 1;
+      return host === 'ptscreens' && broken.includes(filePath) ? { ok: false, host, error: `${host}: no` } : { ok: true, host, displayUrl: 'u', error: '' };
+    };
+    const images = await uploadImages(['1', '2', '3', '4'].map((filePath) => ({ filePath })), { hosts: ['ptscreens', 'imgbox'], getSecret: () => '', minimum, concurrency, upload });
+    return { calls, peak, images };
+  };
+  const all = await run(4, ['2']);
+  assert.deepEqual(all.images.map(({ host }) => host), ['ptscreens', 'imgbox', 'ptscreens', 'ptscreens']);
+  assert.equal(all.calls.length, 5);
+  assert.equal(all.peak, 2);
+  const enough = await run(3, ['2'], 1);
+  assert.deepEqual([enough.calls.length, enough.peak, enough.images[1].ok], [4, 1, false]);
+});
+
+test('scritte sugli screenshot: contenuto, posizione e immagine vera', { skip }, async (t) => {
+  const base = { overlayEnabled: true, overlayTextSize: 18, overlayAlign: 'right', overlayLayout: 'stacked', overlayFrameNumber: true, overlayTimestamp: true, overlayTonemapped: true };
+  const info = { time: 62.5, frameRate: 24, height: 2160, tonemapped: false };
+  assert.equal(formatTime(3661.0004), '1:01:01.000');
+  const stacked = buildOverlayFilters(base, info);
+  assert.equal(stacked.length, 2, "l'avviso HDR solo se convertito");
+  assert.match(stacked[0], /Fotogramma 1500.*fontsize=36.*x=w-tw-36/);
+  assert.equal(buildOverlayFilters({ ...base, overlayLayout: 'inline' }, { ...info, tonemapped: true }).length, 1);
+  assert.deepEqual(buildOverlayFilters({ ...base, overlayEnabled: false }, info), []);
+
+  const settings = { ...base, overlayFrameType: true };
+  const plain = setup(t);
+  const written = setup(t, { getSettings: () => settings });
+  const shoot = async ({ screenshots, video, dir }) => fs.readFileSync((await screenshots.capture({ videoPath: video, timeSec: 5, screensOutputDir: dir, screensJobTitle: 'F' })).image.filePath);
+  assert.notDeepEqual(await shoot(written), await shoot(plain));
+  assert.match((await plain.screenshots.overlayPreview(settings)).dataUrl, /^data:image\/jpeg;base64,\/9j\//);
+  await assert.rejects(plain.screenshots.overlayPreview({}), /almeno una scritta/);
+});
+
+test('screenshot: senza Vulkan usa la conversione software, con le impostazioni scelte', { skip }, async (t) => {
+  const { runTool } = require('../server/services/process');
+  const calls = [];
+  const { screenshots, video } = setup(t, {
+    getSettings: () => ({ screenshotAlgorithm: 'hable', screenshotDesat: 3, screenshotFfmpegLimit: true }),
+    run: (command, args, options) => {
+      calls.push(args.join(' '));
+      return args.includes('vulkan') ? Promise.resolve({ code: 1, stdout: '', stderr: 'no vulkan' }) : runTool(command, args, options);
+    }
+  });
+  await screenshots.preview({ videoPath: video, timeSec: 1, tonemap: true });
+  await screenshots.preview({ videoPath: video, timeSec: 2, tonemap: true });
+  assert.equal(calls.filter((call) => call.includes('vulkan')).length, 1, 'il controllo si fa una volta sola');
+  assert.match(calls[1], /-threads 1 .*tonemap=tonemap=hable:desat=3/);
+});
+
+test('DVD: menu catturati da soli, senza pagine nere, e proporzioni corrette', { skip }, async (t) => {
+  assert.deepEqual(pickMenus([['a1', 'a2', 'a3'], ['b1']], 3), ['a1', 'a2', 'b1']);
+  const { createPathGuard } = require('../server/paths');
+  const root = tempDir(t);
+  const { screenshots, uploads, dir } = setup(t, { guard: createPathGuard([root]) });
+  const disc = path.join(root, 'VIDEO_TS');
+  fs.mkdirSync(disc);
+  const make = (name, inputs, sources = inputs.map((input) => `${input}s=720x576:r=25:d=2`)) => execFileSync('ffmpeg', [
+    '-v', 'error', ...sources.flatMap((source) => ['-f', 'lavfi', '-i', source]),
+    '-filter_complex', `${inputs.map((_, index) => `[${index}]`).join('')}concat=n=${inputs.length},setsar=64/45`,
+    '-c:v', 'mpeg2video', '-b:v', '4M', '-f', 'dvd', path.join(disc, name)
+  ]);
+  make('VIDEO_TS.VOB', ['color=black:', 'color=blue:', 'smptebars=']);
+  make('VTS_01_1.VOB', ['testsrc2=']);
+  const payload = { videoPath: path.join(disc, 'VTS_01_1.VOB'), screensOutputDir: dir, screensJobTitle: 'Film', count: 3 };
+  const result = await screenshots.generate(await screenshots.parseGenerate(payload));
+  assert.equal(result.ok, true, result.error);
+  assert.deepEqual(result.images.map(({ menu }) => Boolean(menu)), [false, false, false, true, true]);
+  assert.equal(uploads[0].host, 'ptscreens', "l'host predefinito");
+  const size = (file) => { const png = fs.readFileSync(file); return [png.readUInt32BE(16), png.readUInt32BE(20)]; };
+  assert.deepEqual(size(result.images[0].filePath), [1024, 576]);
+  assert.deepEqual(size(result.images[4].filePath), [1024, 576]);
+  assert.deepEqual(tree(disc), ['VIDEO_TS.VOB', 'VTS_01_1.VOB'], 'il disco non si tocca');
+});
+
+test('impostazioni: i due host della 6.4 diventano un elenco, Radarr e Sonarr partono spenti', (t) => {
+  const dataDir = tempDir(t);
+  fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify({ imageHostPrimary: 'imgbb', imageHostFallback: 'ptscreens', radarrUrl: 'http://radarr:7878' }));
+  const settings = createSettings({ dataDir });
+  const values = settings.getPublic();
+  assert.equal(values.imageHosts, 'imgbb,ptscreens');
+  assert.deepEqual([values.radarrEnabled, values.sonarrEnabled, values.radarrUrl], [false, false, 'http://radarr:7878']);
+  settings.update({ imageHosts: '' });
+  assert.equal(createSettings({ dataDir }).getPublic().imageHosts, '', 'una scelta vuota non torna indietro');
+  assert.equal(createSettings({ dataDir: tempDir(t) }).getPublic().imageHosts, 'ptscreens');
 });

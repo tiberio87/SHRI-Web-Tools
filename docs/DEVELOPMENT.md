@@ -46,7 +46,7 @@ app/renderer/*.js -> window.api (app/web-api.js) -> server/routes/api.js -> serv
 | Tag MKV | `mkv-tagger.js`, `mkv-titles.js` | `mkv.js` |
 | Metadata | `metadata.js` | `metadata.js`, `api-keys.js` |
 | Release Scene | `scene-manager.js` | `scene.js`, `scene-lookup.js` |
-| Screenshot | `upload-kit.js` | `screenshots.js`, `frame.js`, `image-hosts.js` |
+| Screenshot | `upload-kit.js`, `image-hosts.js` | `screenshots.js`, `frame.js`, `overlays.js`, `dvd-menus.js`, `image-hosts.js` |
 | Descrizione BBCode | `bbcode.js` | |
 | Torrent | `upload-kit.js` | `torrents.js`, `torrent-worker.js` |
 | Duplicati, analisi, upload | `dupe-check.js`, `tracker-analysis.js`, `upload-kit.js`, `upload-options.js` | `tracker.js` |
@@ -55,6 +55,8 @@ app/renderer/*.js -> window.api (app/web-api.js) -> server/routes/api.js -> serv
 | Storico | `upload-history.js` | `upload-history.js` |
 
 `app/renderer.js` collega i moduli. Costanti e ID del tracker sono in `app/renderer/constants.js` (`SHRI_TYPE_ID`), i servizi streaming in `app/services.json`, i valori predefiniti delle impostazioni in `server/settings.js`. Gli stili della versione web vanno in `app/web.css`.
+
+I campi delle impostazioni con `data-setting="nome"` in `index.html` si leggono e si salvano da soli: per aggiungerne uno bastano il campo e il suo valore predefinito.
 
 ## Prima di pubblicare
 

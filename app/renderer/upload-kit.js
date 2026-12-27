@@ -1,4 +1,5 @@
 // Upload wizard/integrated mode: build payloads, BBCode, and Unit3D upload flow.
+import { getChosenHosts, getHostProblem, isHostReady } from './image-hosts.js';
 import { ui } from './dom.js';
 import { state, debugState } from './state.js';
 import {
@@ -624,7 +625,7 @@ export function createUploadKit(deps) {
     const service = getArrService(uploadCategory);
     const preferArr = uploadOptions.value('arrAfterUpload');
     lastArrCategory = '';
-    if (settings.torrentClient !== 'transmission' && (preferArr || settings[`${service}Url`])) {
+    if (settings.torrentClient !== 'transmission' && settings[`${service}Enabled`] && (preferArr || settings[`${service}Url`])) {
       lastArrCategory = settings[`${service}Category`] || '';
     }
     lastArrService = service;
@@ -1303,14 +1304,13 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     if (!settings.ffmpegPath) {
       warnings.push('FFmpeg non configurato: screenshots non disponibili.');
     }
-    if (!settings.imgbbKey && !settings.ptscreensKey) {
-      warnings.push('API key immagini mancanti (imgBB/PTScreens).');
+    const imageProblem = getHostProblem(settings);
+    if (imageProblem) {
+      warnings.push(imageProblem);
     } else {
-      if (settings.imageHostPrimary === 'imgbb' && !settings.imgbbKey) {
-        warnings.push('Host immagini preferito: chiave imgBB mancante.');
-      }
-      if (settings.imageHostPrimary === 'ptscreens' && !settings.ptscreensKey) {
-        warnings.push('Host immagini preferito: chiave PTScreens mancante.');
+      const unready = getChosenHosts(settings).filter((host) => !isHostReady(host, settings));
+      if (unready.length) {
+        warnings.push(`Host immagini senza chiave: ${unready.map(({ label }) => label).join(', ')}.`);
       }
     }
     return warnings;
@@ -2093,7 +2093,6 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         timeSec,
         tonemap: manualProbe.isHdr && settings.screenshotTonemap !== false,
         dvProfile5: Boolean(manualProbe.dvProfile5),
-        libplacebo: settings.screenshotLibplacebo === true,
         skipFrame: manualProbe.skipFrame || '',
         previewWidth: 720
       }), 40000, 'anteprima frame');
@@ -2135,10 +2134,10 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     const settings = loadSettings();
     if (!settings.ffmpegPath) {
       return;
-    }    const primaryHost = settings.imageHostPrimary || 'imgbb';
-    const primaryKey = primaryHost === 'imgbb' ? settings.imgbbKey : settings.ptscreensKey;
-    if (!primaryKey) {
-      showToast?.('Host immagini non configurato.', 'warning');
+    }
+    const imageProblem = getHostProblem(settings);
+    if (imageProblem) {
+      showToast?.(imageProblem, 'warning');
       return;
     }
     const timeSec = Number(ui.manualCaptureSlider?.value) || 0;
@@ -2152,14 +2151,11 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         timeSec,
         tonemap: manualProbe.isHdr && settings.screenshotTonemap !== false,
         dvProfile5: Boolean(manualProbe.dvProfile5),
-        libplacebo: settings.screenshotLibplacebo === true,
         skipFrame: manualProbe.skipFrame || '',
         seekMode: 'fast',
         scaleWidth: manualProbe.scaledWidth || 0,
         scaleHeight: manualProbe.scaledHeight || 0,
-        primaryHost,
-        imgbbKey: settings.imgbbKey || '',
-        ptscreensKey: settings.ptscreensKey || '',
+        primaryHost: uploadOptions.value('imageHost'),
         screensOutputDir: buildTrackerOutputDir(settings, getJobFileTitle()),
         screensJobTitle: getJobFileTitle()
       });
@@ -2627,10 +2623,9 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       return;
     }
     if (auto) {
-      const primaryHost = settings.imageHostPrimary || 'imgbb';
-      const primaryKey = primaryHost === 'imgbb' ? settings.imgbbKey : settings.ptscreensKey;
-      if (!primaryKey) {
-        showToast?.('Host immagini non configurato: screenshot automatici non generati.', 'warning');
+      const imageProblem = getHostProblem(settings);
+      if (imageProblem) {
+        showToast?.(`${imageProblem} Screenshot automatici non generati.`, 'warning');
         return;
       }
     }
@@ -2657,14 +2652,9 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         videoPath,
         ffmpegPath: settings.ffmpegPath,
         count: settings.screenshotsCount >= MIN_SCREENSHOTS ? settings.screenshotsCount : 6,
-        tonemap: settings.screenshotTonemap !== false,
-        libplacebo: settings.screenshotLibplacebo === true,
         frames: uploadOptions.value('frames'),
         menusDir: uploadOptions.value('menusDir'),
-        primaryHost: settings.imageHostPrimary || 'imgbb',
-        fallbackHost: settings.imageHostFallback || 'ptscreens',
-        imgbbKey: settings.imgbbKey || '',
-        ptscreensKey: settings.ptscreensKey || '',
+        primaryHost: uploadOptions.value('imageHost'),
         requestId: screensProgressRequestId,
         category: form.type || 'Movie',
         seekMode,
@@ -2680,38 +2670,6 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         state.screenshots = result.images || [];
         state.screenshotsMeta = { tonemapped: Boolean(result.tonemapped) };
         screensSourcePath = state.targetPath || '';
-
-        // Offer fallback host if any upload failed and fallback is configured.
-        const failedCount = state.screenshots.filter((s) => !s.ok).length;
-        const fallbackHost = settings.imageHostFallback;
-        const fallbackKey = fallbackHost === 'imgbb' ? settings.imgbbKey : settings.ptscreensKey;
-        if (!auto && failedCount > 0 && fallbackHost && fallbackKey && fallbackHost !== (settings.imageHostPrimary || 'imgbb')) {
-          const primaryLabel = (settings.imageHostPrimary || 'imgbb').toUpperCase();
-          const fallbackLabel = fallbackHost.toUpperCase();
-          const switchConfirmed = await openConfirmModal(
-            `${failedCount} screenshot non caricati su ${primaryLabel}.\nVuoi caricare tutti gli screenshot su ${fallbackLabel}?`,
-            { html: false }
-          );
-          if (!isCurrentRun()) return;
-          if (switchConfirmed) {
-            setScreensStage('uploading');
-            const reuploadResult = await window.api.reuploadScreenshots({
-              images: state.screenshots,
-              host: fallbackHost,
-              imgbbKey: settings.imgbbKey || '',
-              ptscreensKey: settings.ptscreensKey || ''
-            });
-            if (!isCurrentRun()) return;
-            if (reuploadResult?.images?.length) {
-              state.screenshots = reuploadResult.images;
-              logDebug?.('screens: reupload result', {
-                host: fallbackHost,
-                ok: reuploadResult.images.filter((s) => s.ok).length,
-                total: reuploadResult.images.length
-              });
-            }
-          }
-        }
 
         const okImages = state.screenshots.filter((s) => s.ok);
         logDebug?.('screens: result', {
@@ -2829,7 +2787,10 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     const sourceSeq = screensGenerationSeq;
     await restoreJobStateIfNeeded();
     if (state.targetPath !== sourcePath || screensGenerationSeq !== sourceSeq) return;
-    if (state.screenshots && state.screenshots.some((s) => s.ok)) {
+    const ready = (state.screenshots || []).filter((s) => s.ok && !s.menu);
+    // Un lavoro precedente rimasto a metà si rifà, a meno che non contenga catture manuali.
+    const { screenshotCutoff, screenshotsCount } = loadSettings();
+    if (ready.some((s) => s.manual) || (ready.length && ready.length >= Math.min(screenshotCutoff, screenshotsCount))) {
       renderScreensList();
       refreshUploadDescription();
       updateScreensHintCount();

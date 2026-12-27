@@ -16,6 +16,7 @@ const SECRET_SETTING_KEYS = [
   'tvdbKey',
   'imgbbKey',
   'ptscreensKey',
+  'onlyimageKey',
   'unit3dApiKey',
   'qbitPassword',
   'transmissionPassword',
@@ -36,10 +37,33 @@ const DEFAULT_SETTINGS = {
   askRename: true,
   torrentMkbrrWorkers: 1,
   screenshotsCount: 6,
+  screenshotCutoff: 4,
+  screenshotScalePar: false,
+  screenshotScaleDvd: true,
+  screenshotFfmpegLimit: true,
+  screenshotProcesses: 1,
+  screenshotCompression: 6,
+  screenshotDvdTimeout: 1800,
   screenshotTonemap: true,
-  screenshotLibplacebo: false,
-  imageHostPrimary: 'imgbb',
-  imageHostFallback: 'ptscreens',
+  screenshotLibplacebo: true,
+  screenshotFfmpegIsGood: false,
+  screenshotFfmpegWarmup: false,
+  screenshotAlgorithm: 'mobius',
+  screenshotDesat: 10,
+  overlayEnabled: false,
+  overlayTextSize: 18,
+  overlayAlign: 'left',
+  overlayLayout: 'stacked',
+  overlayFrameNumber: false,
+  overlayFrameType: false,
+  overlayTimestamp: false,
+  overlayTonemapped: false,
+  dvdMenusAuto: true,
+  dvdMenusMax: 6,
+  imageHosts: 'ptscreens',
+  imageUploadConcurrency: 0,
+  imageUploadDelay: 0,
+  imageUploadMin: 3,
   unit3dAnonymous: false,
   unit3dPersonalRelease: false,
   unit3dModQueue: false,
@@ -70,9 +94,11 @@ const DEFAULT_SETTINGS = {
   transmissionSavePath: '',
   transmissionAutoStart: true,
   transmissionPathMappings: [],
+  radarrEnabled: false,
   radarrUrl: '',
   radarrPathMappings: [],
   radarrCategory: 'radarr',
+  sonarrEnabled: false,
   sonarrUrl: '',
   sonarrPathMappings: [],
   sonarrCategory: 'tv-sonarr',
@@ -119,6 +145,14 @@ function isValidValue(value, fallback) {
   return typeof value === typeof fallback && (typeof value !== 'string' || value.length <= 20000);
 }
 
+// Fino alla 6.4 gli host immagini erano due: preferito e riserva.
+function upgrade({ imageHostPrimary, imageHostFallback, ...stored }) {
+  if (imageHostPrimary && !stored.imageHosts) {
+    stored.imageHosts = [...new Set([imageHostPrimary, imageHostFallback])].filter(Boolean).join(',');
+  }
+  return stored;
+}
+
 // `fixed`: altri valori in sola lettura, noti solo all'avvio (programmi e cartelle).
 function createSettings({ dataDir, secretKey, fixed = {}, log = console }) {
   const settingsPath = path.join(dataDir, 'settings.json');
@@ -137,7 +171,7 @@ function createSettings({ dataDir, secretKey, fixed = {}, log = console }) {
   }
 
   const key = loadKey();
-  let settings = { ...DEFAULT_SETTINGS, ...(readJson(settingsPath) || {}) };
+  let settings = { ...DEFAULT_SETTINGS, ...upgrade(readJson(settingsPath) || {}) };
   let secrets = {};
 
   function decryptAll(stored, withKey, source) {
@@ -244,4 +278,4 @@ function createSettings({ dataDir, secretKey, fixed = {}, log = console }) {
   };
 }
 
-module.exports = { createSettings, SECRET_PLACEHOLDER, SECRET_SETTING_KEYS };
+module.exports = { createSettings, DEFAULT_SETTINGS, SECRET_PLACEHOLDER, SECRET_SETTING_KEYS };

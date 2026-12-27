@@ -54,7 +54,7 @@ Gestisce film, serie, anime, stagioni complete e Full Disc Blu-ray e DVD. FFmpeg
 - **Docker con Compose**, su un computer Intel/AMD o ARM che veda le cartelle dei media.
 - **ShareIsland**: API key e PID del tuo account.
 - **TMDb**: una API key gratuita, per titoli e ID.
-- **imgBB o PTScreens**: una API key, per gli screenshot.
+- **Un host immagini** per gli screenshot: PTScreens, imgBB o OnlyImage con la loro API key, oppure imgbox senza chiave.
 - **qBittorrent o Transmission**, facoltativo, anche su un altro server.
 
 ## Installazione
@@ -210,7 +210,7 @@ Impostazioni e storico restano in `/data`. Per fermarti a una versione precisa u
 - Un upload non viene mai ritentato da solo. Senza risposta dal tracker, controlla sul sito prima di riprovare.
 - La rinomina non sovrascrive mai un file esistente.
 - **I tag MKV cambiano il contenuto del file**: se è in seed, il torrent non è più valido.
-- Verificare una chiave imgBB o PTScreens carica un'immagine di prova di un pixel: gli host non offrono altro modo.
+- Verificare la chiave di un host immagini carica un'immagine di prova di un pixel: gli host non offrono altro modo.
 - Riavviando il container bisogna rifare il login.
 
 ## Guide

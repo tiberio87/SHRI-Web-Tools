@@ -531,6 +531,18 @@ body:not(.light) .theme-switch .icon-moon {
   display: none;
 }
 
+.overlay-preview {
+  display: block;
+  width: calc(100% - 36px);
+  max-width: 720px;
+  margin: 0 18px 18px;
+  border-radius: 8px;
+}
+
+.overlay-preview[hidden] {
+  display: none;
+}
+
 /* ===== Radarr e Sonarr ===== */
 .arr-list {
   display: flex;
@@ -1053,6 +1065,7 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
 }
 
 .setting-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1067,7 +1080,6 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
 }
 
 .info-tip {
-  position: relative;
   flex: none;
   width: 16px;
   height: 16px;
@@ -1086,9 +1098,9 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
   content: attr(data-tip);
   position: absolute;
   bottom: calc(100% + 8px);
-  left: -60px;
+  left: 0;
   z-index: 30;
-  width: 220px;
+  width: min(240px, 100%);
   padding: 8px 10px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;

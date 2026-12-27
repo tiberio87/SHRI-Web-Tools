@@ -6,11 +6,14 @@ const path = require('path');
 const { AppError } = require('../errors');
 const { runTool } = require('./process');
 const { analyzeMedia } = require('./media');
-const { HOSTS, uploadImage } = require('./image-hosts');
+const { DEFAULT_SETTINGS } = require('../settings');
+const { buildMenuFilters, findMenuVobs, isDvdVideo, pickMenus } = require('./dvd-menus');
+const { HOSTS, parseHosts, runPool, uploadImage, uploadImages } = require('./image-hosts');
+const { buildOverlayFilters } = require('./overlays');
 const {
-  LIBPLACEBO_TONEMAP,
   buildScreenshotFilters,
   buildScreenshotTimes,
+  buildTonemapFilters,
   deriveSar,
   deriveScreenshotBase,
   detectHdr,
@@ -25,7 +28,10 @@ const {
 
 const CAPTURE_TIMEOUT_MS = 5 * 60 * 1000;
 const PREVIEW_TIMEOUT_MS = 60 * 1000;
+const MENUS_TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_MENU_IMAGES = 20;
+
+const clamp = (value, min, max, fallback) => (Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback);
 
 function lastLines(text, count = 3) {
   return text.trim().split(/\r?\n/).slice(-count).join(' ');
@@ -42,18 +48,32 @@ function friendlyError(message) {
   return codec ? `Codec non supportato da FFmpeg: ${codec.toUpperCase()}.` : message;
 }
 
-function createScreenshots({ resolveVideo, guard, jobs, tools, getSecret, onProgress = () => {}, run = runTool, upload = uploadImage }) {
+function createScreenshots({ resolveVideo, guard, jobs, tools, getSecret, getSettings = () => ({}), onProgress = () => {}, run = runTool, upload = uploadImage }) {
   // ── Validazione ───────────────────────────────────────────────────────────
 
-  function parseHost(value) {
-    if (!HOSTS.includes(value)) {
+  // L'host scelto per questo upload, se c'è, e poi quelli delle impostazioni.
+  function parseHostList(chosen, settings) {
+    if (chosen && !HOSTS.includes(chosen)) {
       throw new AppError(400, 'Host immagini non supportato.');
     }
-    return value;
+    const hosts = parseHosts([chosen, settings.imageHosts].filter(Boolean).join(','));
+    if (!hosts.length) {
+      throw new AppError(400, 'Scegli almeno un host immagini nelle Impostazioni.');
+    }
+    return hosts;
   }
 
-  const parseCaptureOptions = (payload) => ({
-    libplacebo: payload.libplacebo === true,
+  const readSettings = () => ({ ...DEFAULT_SETTINGS, ...getSettings() });
+
+  // Come catturare: tutto dalle impostazioni del server, dal browser solo il tipo di ricerca.
+  const parseCaptureOptions = (payload, settings, videoPath) => ({
+    settings,
+    libplacebo: settings.screenshotLibplacebo,
+    algorithm: settings.screenshotAlgorithm,
+    desat: settings.screenshotDesat,
+    limited: settings.screenshotFfmpegLimit,
+    compression: Math.round(clamp(settings.screenshotCompression, 0, 9, 6)),
+    timeoutMs: isDvdVideo(videoPath) ? clamp(settings.screenshotDvdTimeout, 30, 7200, 1800) * 1000 : CAPTURE_TIMEOUT_MS,
     skipFrame: payload.skipFrame === 'nokey' ? 'nokey' : '',
     accurate: payload.seekMode === 'accurate'
   });
@@ -78,9 +98,23 @@ function createScreenshots({ resolveVideo, guard, jobs, tools, getSecret, onProg
     return result.stdout;
   }
 
-  function inputArgs(videoPath, time, { tonemap, libplacebo, skipFrame, accurate }) {
+  // libplacebo vuole Vulkan: si prova una volta e, se manca, si usa la conversione software.
+  let libplaceboWorks = null;
+  async function resolveLibplacebo(options, tonemap) {
+    if (!tonemap || !options.libplacebo || options.settings.screenshotFfmpegIsGood) {
+      return options;
+    }
+    libplaceboWorks ||= runFfmpeg(
+      ['-init_hw_device', 'vulkan', '-f', 'lavfi', '-i', 'color=s=64x64', '-frames:v', '1', '-vf', 'libplacebo=format=yuv420p', '-f', 'null', '-'],
+      PREVIEW_TIMEOUT_MS
+    ).then(() => true, () => false);
+    return { ...options, libplacebo: await libplaceboWorks };
+  }
+
+  function inputArgs(videoPath, time, { tonemap, libplacebo, skipFrame, accurate, limited }) {
     const seek = ['-ss', String(time)];
     return [
+      ...(limited ? ['-threads', '1', '-filter_threads', '1'] : []),
       ...(tonemap && libplacebo ? ['-init_hw_device', 'vulkan'] : []),
       ...(skipFrame ? ['-skip_frame', skipFrame] : []),
       ...(accurate ? [] : seek),
@@ -95,11 +129,11 @@ function createScreenshots({ resolveVideo, guard, jobs, tools, getSecret, onProg
     await runFfmpeg(
       [
         ...inputArgs(videoPath, time, options),
-        '-vf', buildScreenshotFilters(options),
-        '-compression_level', '3', '-pred', 'mixed', '-update', '1',
+        '-vf', buildScreenshotFilters({ ...options, overlays: buildOverlayFilters(options.settings, { ...options, time, tonemapped: options.tonemap }) }),
+        '-compression_level', String(options.compression), '-pred', 'mixed', '-update', '1',
         filePath
       ],
-      CAPTURE_TIMEOUT_MS
+      options.timeoutMs
     );
     if (!(await fs.stat(filePath).catch(() => null))?.size) {
       throw new AppError(422, NO_FRAME);
@@ -118,7 +152,7 @@ function createScreenshots({ resolveVideo, guard, jobs, tools, getSecret, onProg
     }
   }
 
-  async function probeFile(videoPath) {
+  async function probeFile(videoPath, settings) {
     requireTools();
     const { code, stdout, stderr } = await run(
       tools.ffprobe,
@@ -141,10 +175,12 @@ function createScreenshots({ resolveVideo, guard, jobs, tools, getSecret, onProg
     );
     const scaledWidth = Math.round(width * wSar);
     const scaledHeight = Math.round(height * hSar);
-    const needsScale = scaledWidth !== width || scaledHeight !== height;
+    const wantsScale = isDvdVideo(videoPath) ? settings.screenshotScaleDvd : settings.screenshotScalePar;
+    const needsScale = wantsScale && (scaledWidth !== width || scaledHeight !== height);
     return {
       duration,
       frameRate: parseFrameRate(track, 24),
+      height: needsScale ? scaledHeight : height,
       scaleWidth: needsScale ? scaledWidth : 0,
       scaleHeight: needsScale ? scaledHeight : 0,
       isHdr: detectHdr(mediaInfo),
@@ -173,80 +209,138 @@ function createScreenshots({ resolveVideo, guard, jobs, tools, getSecret, onProg
     return Promise.all(images.map((name) => guard.resolveExisting(path.join(dir, name))));
   }
 
+  // I menu del DVD catturati da soli. Se non riesce, gli screenshot restano validi.
+  async function captureDvdMenus({ videoPath, dir, title, settings, options }) {
+    const max = Math.round(clamp(settings.dvdMenusMax, 1, MAX_MENU_IMAGES, 6));
+    const prefix = `${deriveScreenshotBase(title)}_menu_`;
+    for (const name of await fs.readdir(dir)) {
+      if (name.startsWith(prefix) && /\.png$/i.test(name)) {
+        await fs.rm(path.join(dir, name), { force: true });
+      }
+    }
+    const groups = [];
+    for (const [index, found] of (await findMenuVobs(videoPath)).entries()) {
+      const vob = await guard.resolveExisting(found);
+      const video = await probeFile(vob, settings).catch(() => null);
+      if (!video) {
+        continue;
+      }
+      const scale = settings.screenshotScaleDvd && video.scaleWidth ? `scale=${video.scaleWidth}:${video.scaleHeight}` : '';
+      const base = `${prefix}${String(index + 1).padStart(2, '0')}_`;
+      await runFfmpeg(
+        [
+          ...(options.limited ? ['-threads', '1', '-filter_threads', '1'] : []),
+          '-skip_frame', 'nokey', '-i', vob, '-map', '0:v:0', '-an', '-sn', '-vf', buildMenuFilters(scale),
+          '-fps_mode', 'passthrough', '-frames:v', String(max), '-compression_level', String(options.compression), path.join(dir, `${base}%02d.png`)
+        ],
+        MENUS_TIMEOUT_MS
+      ).catch(() => {});
+      groups.push((await fs.readdir(dir)).filter((name) => name.startsWith(base)).sort().map((name) => path.join(dir, name)));
+    }
+    const chosen = pickMenus(groups, max);
+    await Promise.all(groups.flat().filter((file) => !chosen.includes(file)).map((file) => fs.rm(file, { force: true })));
+    return chosen;
+  }
+
   async function parseGenerate(payload) {
+    const settings = readSettings();
+    const videoPath = await resolveVideo(payload.videoPath);
     return {
-      videoPath: await resolveVideo(payload.videoPath),
+      settings,
+      videoPath,
       dir: await jobs.resolveDir(payload.screensOutputDir, { create: true }),
-      host: parseHost(payload.primaryHost),
+      hosts: parseHostList(payload.primaryHost, settings),
       title: String(payload.screensJobTitle || ''),
       count: Math.max(2, Math.min(12, Math.round(Number(payload.count) || 6))),
-      tonemap: payload.tonemap !== false,
+      tonemap: settings.screenshotTonemap,
       category: String(payload.category || ''),
       requestId: String(payload.requestId || ''),
       frames: parseFrameList(payload.frames),
       menuImages: await listMenuImages(payload.menusDir),
-      options: parseCaptureOptions(payload)
+      options: parseCaptureOptions(payload, settings, videoPath)
     };
   }
 
-  async function generate({ videoPath, dir, host, title, count, tonemap, category, requestId, frames, menuImages, options }) {
+  async function generate(job) {
+    const { videoPath, dir, hosts, title, count, tonemap, category, requestId, frames, menuImages, settings } = job;
     const progress = (data) => onProgress({ requestId, ...data });
     const debug = (message) => progress({ stage: 'debug', message });
     try {
-      const video = await probeFile(videoPath);
+      const video = await probeFile(videoPath, settings);
       const automatic = buildScreenshotTimes(video.duration, count, category);
       const times = frames.length ? mergeScreenshotTimes(frames, automatic, { ...video, count }) : automatic;
       if (!times.length) {
         throw new AppError(422, 'Durata del video non rilevata.');
       }
+      let useTonemap = video.isHdr && tonemap;
+      const options = await resolveLibplacebo(job.options, useTonemap);
       debug(
-        `[screens:init] host=${host} durata=${video.duration.toFixed(3)}s fps=${video.frameRate} hdr=${video.isHdr} ` +
-          `dvP5=${video.dvProfile5} scala=${video.scaleWidth}x${video.scaleHeight} tempi=[${times.map((time) => time.toFixed(3)).join(', ')}]`
+        `[screens:init] host=${hosts.join('>')} durata=${video.duration.toFixed(3)}s fps=${video.frameRate} hdr=${video.isHdr} ` +
+          `dvP5=${video.dvProfile5} libplacebo=${useTonemap && options.libplacebo} scala=${video.scaleWidth}x${video.scaleHeight} tempi=[${times.map((time) => time.toFixed(3)).join(', ')}]`
       );
       progress({ progress: 0, stage: 'start', current: 0, total: times.length });
 
-      const images = [];
-      let useTonemap = video.isHdr && tonemap;
-      let tonemapped = false;
+      if (useTonemap && options.libplacebo && settings.screenshotFfmpegWarmup) {
+        // Il primo uso prepara la GPU: farlo a vuoto evita che scada il tempo della prima cattura.
+        await captureTo(path.join(dir, 'warmup.png'), videoPath, times[0], { ...video, ...options, tonemap: true }).catch(() => {});
+        await fs.rm(path.join(dir, 'warmup.png'), { force: true });
+      }
+
+      const shots = [];
+      let captured = 0;
       let captureError = null;
-      for (const [index, time] of times.entries()) {
+      await runPool([...times.entries()], clamp(settings.screenshotProcesses, 1, 8, 1), async ([index, time]) => {
         const number = index + 1;
         const filePath = path.join(dir, `${deriveScreenshotBase(title)}_${String(number).padStart(2, '0')}.png`);
-        let shot;
         try {
-          shot = await withTonemapFallback(useTonemap, (withTonemap) =>
+          const shot = await withTonemapFallback(useTonemap, (withTonemap) =>
             captureTo(filePath, videoPath, time, { ...video, ...options, tonemap: withTonemap })
           );
+          if (shot.tonemapError) {
+            debug(`[screens:tonemap:fail] #${number} ${shot.tonemapError}`);
+            useTonemap = false;
+          }
+          shots[index] = { filePath, tonemapped: shot.tonemapped };
         } catch (error) {
           // Un punto illeggibile non deve far perdere gli altri screenshot.
           debug(`[screens:extract:fail] #${number} ${error.message}`);
           captureError = error;
-          continue;
         }
-        if (shot.tonemapError) {
-          debug(`[screens:tonemap:fail] #${number} ${shot.tonemapError}`);
-          useTonemap = false;
-        }
-        tonemapped ||= shot.tonemapped;
-        progress({ progress: (index * 2 + 1) / (times.length * 2), stage: 'extract', current: number, total: times.length });
-
-        const image = { ...(await upload(filePath, host, getSecret)), filePath };
-        debug(image.ok ? `[screens:upload:ok] #${number} ${image.displayUrl}` : `[screens:upload:fail] #${number} ${image.error}`);
-        images.push(image);
-        progress({ progress: number / times.length, stage: 'upload', current: number, total: times.length, host });
-      }
-
-      if (!images.length && captureError) {
+        captured += 1;
+        progress({ progress: captured / (times.length * 2), stage: 'extract', current: captured, total: times.length });
+      });
+      const ready = shots.filter(Boolean);
+      if (!ready.length && captureError) {
         throw captureError;
       }
 
+      const menus = [];
       for (const [index, source] of menuImages.entries()) {
         // Si lavora su una copia: gli originali non si toccano mai.
         const filePath = path.join(dir, `${deriveScreenshotBase(title)}_menu_${String(index + 1).padStart(2, '0')}${path.extname(source).toLowerCase()}`);
         await fs.copyFile(source, filePath);
-        progress({ progress: 0.99, stage: 'upload', current: index + 1, total: menuImages.length, host });
-        images.push({ ...(await upload(filePath, host, getSecret)), filePath, menu: true });
+        menus.push(filePath);
       }
+      if (!menus.length && settings.dvdMenusAuto && isDvdVideo(videoPath)) {
+        menus.push(...await captureDvdMenus({ videoPath, dir, title, settings, options }).catch((error) => {
+          debug(`[screens:menu:fail] ${error.message}`);
+          return [];
+        }));
+        debug(`[screens:menu] trovati ${menus.length}`);
+      }
+
+      const queue = [...ready.map(({ filePath }) => ({ filePath })), ...menus.map((filePath) => ({ filePath, menu: true }))];
+      const images = await uploadImages(queue, {
+        hosts, getSecret, upload,
+        concurrency: Math.round(clamp(settings.imageUploadConcurrency, 0, 10, 0)),
+        delayMs: clamp(settings.imageUploadDelay, 0, 60, 0) * 1000,
+        minimum: Math.round(clamp(settings.imageUploadMin, 1, 12, 3)),
+        onUploaded: (image, done) => {
+          debug(image.ok ? `[screens:upload:ok] ${path.basename(image.filePath)} ${image.displayUrl}` : `[screens:upload:fail] ${path.basename(image.filePath)} ${image.error}`);
+          progress({ progress: 0.5 + done / (queue.length * 2), stage: 'upload', current: done, total: queue.length, host: image.host });
+        }
+      });
+      const tonemapped = ready.some((shot) => shot.tonemapped);
 
       const urls = images
         .filter((image) => image.ok)
@@ -264,7 +358,7 @@ function createScreenshots({ resolveVideo, guard, jobs, tools, getSecret, onProg
 
   // Dati per la cattura manuale: durata, scala e HDR.
   async function probe(payload) {
-    const { scaleWidth, scaleHeight, frameRate, ...video } = await probeFile(await resolveVideo(payload.videoPath));
+    const { scaleWidth, scaleHeight, frameRate, height, ...video } = await probeFile(await resolveVideo(payload.videoPath), readSettings());
     return { ok: true, ...video, scaledWidth: scaleWidth, scaledHeight: scaleHeight };
   }
 
@@ -280,12 +374,11 @@ function createScreenshots({ resolveVideo, guard, jobs, tools, getSecret, onProg
     const videoPath = await resolveVideo(payload.videoPath);
     const time = parseTime(payload.timeSec);
     const width = Math.max(160, Math.min(1280, Math.round(Number(payload.previewWidth) || 720)));
-    const options = { ...parseCaptureOptions(payload), accurate: false };
-    const toLinear = payload.dvProfile5 === true ? 'zscale=min=2020_ncl:transfer=linear' : 'zscale=transfer=linear';
-    const { value: image } = await withTonemapFallback(payload.tonemap === true, async (tonemap) => {
-      const tonemapFilters = options.libplacebo
-        ? [LIBPLACEBO_TONEMAP]
-        : [toLinear, 'tonemap=tonemap=hable:desat=0', 'zscale=transfer=bt709'];
+    const settings = readSettings();
+    const wantsTonemap = payload.tonemap === true;
+    const options = await resolveLibplacebo({ ...parseCaptureOptions(payload, settings, videoPath), accurate: false }, wantsTonemap);
+    const { value: image } = await withTonemapFallback(wantsTonemap, async (tonemap) => {
+      const tonemapFilters = buildTonemapFilters({ ...options, dvProfile5: payload.dvProfile5 === true });
       const output = await runFfmpeg(
         [
           ...inputArgs(videoPath, time, { ...options, tonemap }),
@@ -304,36 +397,46 @@ function createScreenshots({ resolveVideo, guard, jobs, tools, getSecret, onProg
   }
 
   async function capture(payload) {
+    const settings = readSettings();
     const videoPath = await resolveVideo(payload.videoPath);
-    const host = parseHost(payload.primaryHost);
+    const hosts = parseHostList(payload.primaryHost, settings);
     const timeSec = parseTime(payload.timeSec);
     const dir = await jobs.resolveDir(payload.screensOutputDir, { create: true });
     const filePath = path.join(dir, `${deriveScreenshotBase(payload.screensJobTitle)}_manual_${Date.now()}.png`);
-    const video = await probeFile(videoPath);
-    await withTonemapFallback(video.isHdr && payload.tonemap === true, (tonemap) =>
-      captureTo(filePath, videoPath, timeSec, { ...video, ...parseCaptureOptions(payload), tonemap })
+    const video = await probeFile(videoPath, settings);
+    const wantsTonemap = video.isHdr && payload.tonemap === true;
+    const options = await resolveLibplacebo(parseCaptureOptions(payload, settings, videoPath), wantsTonemap);
+    await withTonemapFallback(wantsTonemap, (tonemap) => captureTo(filePath, videoPath, timeSec, { ...video, ...options, tonemap }));
+    const [image] = await uploadImages([{ filePath }], { hosts, getSecret, upload, minimum: 1 });
+    return { ok: image.ok, error: image.error, image: { ...image, manual: true, timeSec } };
+  }
+
+  // Come verranno le scritte, con i valori del modulo anche se non ancora salvati.
+  async function overlayPreview(payload) {
+    const options = {
+      overlayEnabled: true,
+      overlayTextSize: clamp(Number(payload.overlayTextSize), 1, 100, DEFAULT_SETTINGS.overlayTextSize),
+      overlayAlign: payload.overlayAlign,
+      overlayLayout: payload.overlayLayout,
+      overlayFrameNumber: payload.overlayFrameNumber === true,
+      overlayFrameType: payload.overlayFrameType === true,
+      overlayTimestamp: payload.overlayTimestamp === true,
+      overlayTonemapped: payload.overlayTonemapped === true
+    };
+    const overlays = buildOverlayFilters(options, { time: 754.5, frameRate: 24, height: 720, tonemapped: true });
+    if (!overlays.length) {
+      throw new AppError(400, 'Attiva almeno una scritta.');
+    }
+    const image = await runFfmpeg(
+      ['-f', 'lavfi', '-i', 'gradients=s=1280x720:c0=0x24344d:c1=0x8a6a4a:x0=0:y0=0:x1=1280:y1=720:n=2', '-frames:v', '1',
+        '-vf', overlays.join(','), '-q:v', '3', '-c:v', 'mjpeg', '-f', 'image2pipe', 'pipe:1'],
+      PREVIEW_TIMEOUT_MS,
+      { binary: true }
     );
-    const image = { ...(await upload(filePath, host, getSecret)), filePath, manual: true, timeSec };
-    return { ok: image.ok, error: image.error, image };
+    return { ok: true, dataUrl: `data:image/jpeg;base64,${image.toString('base64')}` };
   }
 
-  async function parseReupload({ images, host }) {
-    if (!Array.isArray(images) || images.length > 50) {
-      throw new AppError(400, 'Elenco screenshot non valido.');
-    }
-    const filePaths = await Promise.all(images.map((image) => jobs.resolveScreenshot(image?.filePath)));
-    return { host: parseHost(host), images: images.map((image, index) => ({ ...image, filePath: filePaths[index] })) };
-  }
-
-  async function reupload({ host, images }) {
-    const results = [];
-    for (const image of images) {
-      results.push({ ...image, ...(await upload(image.filePath, host, getSecret)) });
-    }
-    return { ok: results.some((image) => image.ok), images: results };
-  }
-
-  return { parseGenerate, generate, probe, preview, capture, parseReupload, reupload };
+  return { parseGenerate, generate, probe, preview, capture, overlayPreview };
 }
 
 module.exports = { createScreenshots };

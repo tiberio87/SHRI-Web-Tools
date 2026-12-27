@@ -198,40 +198,35 @@ function deriveScreenshotBase(title) {
 // Filtro libplacebo: tonemap HDR/Dolby Vision → SDR bt709 su GPU (legge l'RPU DV).
 const LIBPLACEBO_TONEMAP = 'libplacebo=tonemapping=bt.2390:colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv:format=yuv420p';
 
-function buildScreenshotFilters({ scaleWidth, scaleHeight, tonemap, dvProfile5, libplacebo }) {
-  const filters = [];
-  if (tonemap && libplacebo) {
-    // libplacebo fa scaling e color management insieme; unica via corretta per il DV Profile 5.
-    filters.push(LIBPLACEBO_TONEMAP);
-    if (scaleWidth && scaleHeight) {
-      filters.push(`scale=${scaleWidth}:${scaleHeight}`);
-    }
-    filters.push('format=rgb24');
-    return filters.join(',');
+const TONEMAP_ALGORITHMS = ['mobius', 'hable', 'reinhard', 'gamma', 'linear', 'clip', 'none'];
+
+// Da HDR a SDR. `libplacebo` serve anche per il DV Profile 5, l'altra via usa zscale.
+function buildTonemapFilters({ dvProfile5, libplacebo, algorithm, desat }) {
+  if (libplacebo) {
+    return [LIBPLACEBO_TONEMAP];
   }
-  if (scaleWidth && scaleHeight) {
-    filters.push(`scale=${scaleWidth}:${scaleHeight}`);
-  }
-  if (tonemap) {
-    // DV Profile 5: forza la matrice d'ingresso a 2020_ncl (il frame è taggato
-    // IPT-PQ-C2, non gestita da zscale), altrimenti la conversione fallisce.
-    const toLinear = dvProfile5
-      ? 'zscale=min=2020_ncl:transfer=linear'
-      : 'zscale=transfer=linear';
-    filters.push(
-      toLinear,
-      'tonemap=tonemap=hable:desat=0',
-      'zscale=transfer=bt709'
-    );
-  }
-  filters.push('format=rgb24');
-  return filters.join(',');
+  // DV Profile 5: forza la matrice d'ingresso a 2020_ncl (il frame è taggato
+  // IPT-PQ-C2, non gestita da zscale), altrimenti la conversione fallisce.
+  return [
+    dvProfile5 ? 'zscale=min=2020_ncl:transfer=linear' : 'zscale=transfer=linear',
+    `tonemap=tonemap=${TONEMAP_ALGORITHMS.includes(algorithm) ? algorithm : 'mobius'}:desat=${Number.isFinite(desat) ? Math.max(0, Math.min(100, desat)) : 10}`,
+    'zscale=transfer=bt709'
+  ];
+}
+
+function buildScreenshotFilters({ scaleWidth, scaleHeight, tonemap, overlays = [], ...options }) {
+  const scale = scaleWidth && scaleHeight ? [`scale=${scaleWidth}:${scaleHeight}`] : [];
+  const convert = tonemap ? buildTonemapFilters(options) : [];
+  // libplacebo lavora prima della scala, zscale dopo.
+  const picture = tonemap && options.libplacebo ? [...convert, ...scale] : [...scale, ...convert];
+  return [...picture, ...overlays, 'format=rgb24'].join(',');
 }
 
 module.exports = {
-  LIBPLACEBO_TONEMAP,
+  TONEMAP_ALGORITHMS,
   buildScreenshotFilters,
   buildScreenshotTimes,
+  buildTonemapFilters,
   deriveSar,
   deriveScreenshotBase,
   detectHdr,

@@ -33,7 +33,7 @@ Le opzioni sono divise in gruppi: un clic sul titolo apre o chiude il gruppo. Pu
 
 ## Radarr e Sonarr
 
-Si configurano in **Impostazioni → Radarr e Sonarr**: indirizzo, API key e, se vedono i file con un percorso diverso, il mapping. Il film o la serie deve essere già nella loro libreria.
+L'invio è spento finché non lo attivi. Si configurano in **Impostazioni → Radarr e Sonarr**: interruttore, indirizzo, API key e, se vedono i file con un percorso diverso, il mapping. Il film o la serie deve essere già nella loro libreria.
 
 - **Senza condividere**: accanto a **Upload** c'è **Invia a Radarr** per i film o **Invia a Sonarr** per serie e anime. Una finestra mostra a quale film o episodio va ogni file e avvisa se ne sostituisce uno già in libreria; dopo **Importa** ci pensano loro. Non serve un torrent.
 - **Nomi incompleti**: gruppo, qualità, lingue, REPACK, edizione (Radarr) e servizio arrivano dalla scheda, comprese le tue modifiche. La finestra mostra cosa cambia; togli **Usa le correzioni di SHRI Web Tools** per lasciar decidere a Radarr e Sonarr. Codec, audio e HDR li leggono sempre dal file.
@@ -130,7 +130,7 @@ Ogni upload resta qui, anche quando il tracker lo rifiuta: in quel caso vedi il 
 - Cattura automatica dei frame tramite FFmpeg con tempi ottimizzati.
 - **Generazione automatica in background** quando si apre la finestra Upload.
 - Supporto HDR con **tonemapping HDR → SDR** (abilitabile/disabilitabile dalle Impostazioni) e fallback senza tonemap se necessario.
-- Upload su imgBB o PTScreens con fallback automatico.
+- Upload sugli host immagini scelti, passando da solo al successivo se uno non riesce.
 - I file screenshot vengono nominati automaticamente con il titolo e l'anno del contenuto (es. `Cast_Away_1996_01.png`, `The_Flash_2022_01.png`).
 - **Pannello log diagnostico** (Impostazioni -> Generale -> Log diagnostico) per analizzare ogni fase: durata rilevata, calcolo tempi, esito cattura e upload per ogni screen.
 
@@ -153,11 +153,17 @@ Ogni upload resta qui, anche quando il tracker lo rifiuta: in quel caso vedi il 
 - **Lingua nei nomi cartella / file**: include o omette il tag lingua.
 - **Ometti NoGroup in file/cartelle**: non scrive NoGroup nei nomi (resta valido nei titoli).
 
-### Screenshot & Image Host
-- **Numero screenshot**: quanti frame catturare.
-- **Tonemapping screenshot HDR → SDR**: abilita/disabilita la conversione tonemap sugli screen HDR.
-- **Host immagini primario / fallback**: imgBB o PTScreens.
-- **imgBB key** / **PTScreens key**: API key per l'upload degli screenshot.
+### Screenshot
+- **Cattura**: numero di screenshot (almeno 3, li chiede il tracker), da quanti già pronti si riusano, correzione delle proporzioni per i video normali e per i DVD.
+- **FFmpeg**: limite alla CPU, catture contemporanee, compressione PNG da 0 a 9 e tempo massimo per i DVD.
+- **Conversione HDR**: con libplacebo o, se il server non lo supporta, con la conversione normale. **Algoritmo** e **Desaturazione** valgono solo per quella normale.
+- **Scritte sugli screenshot**: numero e tipo di fotogramma, tempo, avviso di conversione HDR. **Anteprima** le mostra prima di salvare.
+- **Menu dei DVD**: si catturano da soli e finiscono nella descrizione. Per i Blu-ray indica una cartella di immagini nelle Opzioni di upload.
+
+### Host immagini
+- **Host 1-4**: PTScreens, imgBB, OnlyImage e imgbox, in ordine di priorità. Se con uno riescono meno immagini del **minimo riuscito**, le mancanti passano al successivo.
+- **Chiavi API**: una per host. imgbox non ne ha bisogno, ma rifiuta le immagini oltre 10 MB, facili da superare in 4K.
+- **Caricamento**: quanti insieme (0 = automatico) e quanti secondi fra uno e l'altro.
 
 ### Creazione torrent
 - **mkbrr workers**: parallelismo per l'hashing.

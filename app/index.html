@@ -101,7 +101,7 @@
       <a href="#impostazioni/generale" data-page-link="generale" data-title="Generale" data-subtitle="Lingua e strumenti.">Generale</a>
       <a href="#impostazioni/rinomina" data-page-link="rinomina" data-title="Rinomina" data-subtitle="Come si compongono i nomi di file e cartelle.">Rinomina</a>
       <a href="#impostazioni/metadata" data-page-link="metadata" data-title="Metadata" data-subtitle="Servizi da cui arrivano titoli e ID.">Metadata</a>
-      <a href="#impostazioni/screenshot" data-page-link="screenshot" data-title="Screenshot" data-subtitle="Quanti e come catturarli.">Screenshot</a>
+      <a href="#impostazioni/screenshot" data-page-link="screenshot" data-title="Screenshot" data-subtitle="Quanti, come si convertono e cosa ci si scrive sopra.">Screenshot</a>
       <a href="#impostazioni/immagini" data-page-link="immagini" data-title="Host immagini" data-subtitle="Dove si caricano gli screenshot.">Host immagini</a>
       <a href="#impostazioni/torrent" data-page-link="torrent" data-title="Creazione torrent" data-subtitle="Come si genera il .torrent.">Creazione torrent</a>
       <a href="#impostazioni/client" data-page-link="client" data-title="Client torrent" data-subtitle="Dove inviare il .torrent dopo l’upload.">Client torrent</a>
@@ -761,54 +761,316 @@
               <div class="setting">
                 <div class="setting-head">
                   <label for="screenshotsCountInput">Numero di screenshot</label>
+                  <button class="info-tip" type="button" aria-label="Almeno 3: li chiede il regolamento del tracker." data-tip="Almeno 3: li chiede il regolamento del tracker.">i</button>
                 </div>
-                <input id="screenshotsCountInput" type="number" placeholder="6" autocomplete="off" min="3" max="12" step="1" />
+                <input id="screenshotsCountInput" data-setting="screenshotsCount" type="number" min="3" max="12" step="1" autocomplete="off" />
               </div>
               <div class="setting">
                 <div class="setting-head">
-                  <label for="screenshotTonemapToggle">Conversione HDR → SDR</label>
+                  <label for="screenshotCutoffInput">Riusa se ce ne sono almeno</label>
+                  <button class="info-tip" type="button" aria-label="Se per questo file ne esistono già abbastanza da un lavoro precedente, non se ne fanno altri." data-tip="Se per questo file ne esistono già abbastanza da un lavoro precedente, non se ne fanno altri.">i</button>
+                </div>
+                <input id="screenshotCutoffInput" data-setting="screenshotCutoff" type="number" min="1" max="12" step="1" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotScaleParInput">Correggi le proporzioni</label>
+                  <button class="info-tip" type="button" aria-label="Per i video con pixel non quadrati. Le dimensioni possono cambiare di qualche pixel." data-tip="Per i video con pixel non quadrati. Le dimensioni possono cambiare di qualche pixel.">i</button>
                 </div>
                 <span class="switch">
-                  <input id="screenshotTonemapToggle" type="checkbox" role="switch" checked />
+                  <input id="screenshotScaleParInput" data-setting="screenshotScalePar" type="checkbox" role="switch" />
                   <span class="switch-state" aria-hidden="true"></span>
                 </span>
               </div>
               <div class="setting">
                 <div class="setting-head">
-                  <label for="screenshotLibplaceboToggle">Usa libplacebo</label>
-                  <button class="info-tip" type="button" aria-label="Colori corretti su Dolby Vision Profile 5. Consigliata una GPU." data-tip="Colori corretti su Dolby Vision Profile 5. Consigliata una GPU.">i</button>
+                  <label for="screenshotScaleDvdInput">Correggi le proporzioni dei DVD</label>
+                  <button class="info-tip" type="button" aria-label="Senza, le immagini dei DVD risultano schiacciate o allungate." data-tip="Senza, le immagini dei DVD risultano schiacciate o allungate.">i</button>
                 </div>
                 <span class="switch">
-                  <input id="screenshotLibplaceboToggle" type="checkbox" role="switch" />
+                  <input id="screenshotScaleDvdInput" data-setting="screenshotScaleDvd" type="checkbox" role="switch" />
                   <span class="switch-state" aria-hidden="true"></span>
                 </span>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="screenshot">
+            <header>
+              <div>
+                <h2>FFmpeg</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotFfmpegLimitInput">Limita la CPU</label>
+                  <button class="info-tip" type="button" aria-label="FFmpeg usa un solo thread: più lento, ma lascia libero il server." data-tip="FFmpeg usa un solo thread: più lento, ma lascia libero il server.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="screenshotFfmpegLimitInput" data-setting="screenshotFfmpegLimit" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotProcessesInput">Catture contemporanee</label>
+                  <button class="info-tip" type="button" aria-label="Più catture insieme sono più veloci, ma usano più CPU e memoria." data-tip="Più catture insieme sono più veloci, ma usano più CPU e memoria.">i</button>
+                </div>
+                <input id="screenshotProcessesInput" data-setting="screenshotProcesses" type="number" min="1" max="8" step="1" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotCompressionInput">Compressione PNG</label>
+                  <button class="info-tip" type="button" aria-label="Da 0 a 9. Più alta: file più piccoli, senza perdita di qualità, ma più lenti da creare." data-tip="Da 0 a 9. Più alta: file più piccoli, senza perdita di qualità, ma più lenti da creare.">i</button>
+                </div>
+                <input id="screenshotCompressionInput" data-setting="screenshotCompression" type="number" min="0" max="9" step="1" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotDvdTimeoutInput">Tempo massimo per i DVD</label>
+                  <button class="info-tip" type="button" aria-label="In secondi, per ogni immagine." data-tip="In secondi, per ogni immagine.">i</button>
+                </div>
+                <input id="screenshotDvdTimeoutInput" data-setting="screenshotDvdTimeout" type="number" min="30" max="7200" step="1" autocomplete="off" />
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="screenshot">
+            <header>
+              <div>
+                <h2>Conversione HDR</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotTonemapInput">Converti HDR in SDR</label>
+                </div>
+                <span class="switch">
+                  <input id="screenshotTonemapInput" data-setting="screenshotTonemap" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotLibplaceboInput">Usa libplacebo</label>
+                  <button class="info-tip" type="button" aria-label="Colori più fedeli, soprattutto con Dolby Vision. Se il server non lo supporta si usa la conversione normale." data-tip="Colori più fedeli, soprattutto con Dolby Vision. Se il server non lo supporta si usa la conversione normale.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="screenshotLibplaceboInput" data-setting="screenshotLibplacebo" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotFfmpegIsGoodInput">Salta il controllo di FFmpeg</label>
+                  <button class="info-tip" type="button" aria-label="Non verifica prima se libplacebo funziona." data-tip="Non verifica prima se libplacebo funziona.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="screenshotFfmpegIsGoodInput" data-setting="screenshotFfmpegIsGood" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotFfmpegWarmupInput">Riscaldamento</label>
+                  <button class="info-tip" type="button" aria-label="Fa una cattura a vuoto prima delle altre. Utile se la prima con libplacebo scade." data-tip="Fa una cattura a vuoto prima delle altre. Utile se la prima con libplacebo scade.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="screenshotFfmpegWarmupInput" data-setting="screenshotFfmpegWarmup" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotAlgorithmInput">Algoritmo</label>
+                  <button class="info-tip" type="button" aria-label="Vale quando libplacebo non è in uso." data-tip="Vale quando libplacebo non è in uso.">i</button>
+                </div>
+                <select id="screenshotAlgorithmInput" data-setting="screenshotAlgorithm">
+                  <option value="mobius">mobius: morbido, conserva i colori</option>
+                  <option value="hable">hable: conserva i dettagli, più scuro</option>
+                  <option value="reinhard">reinhard: semplice, conserva la luminosità</option>
+                  <option value="gamma">gamma: curva logaritmica</option>
+                  <option value="linear">linear: riduce tutto in proporzione</option>
+                  <option value="clip">clip: taglia le luci troppo forti</option>
+                  <option value="none">nessuno</option>
+                </select>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="screenshotDesatInput">Desaturazione</label>
+                  <button class="info-tip" type="button" aria-label="Più alto: le luci molto forti mantengono più colore. 0 la disattiva. Vale quando libplacebo non è in uso." data-tip="Più alto: le luci molto forti mantengono più colore. 0 la disattiva. Vale quando libplacebo non è in uso.">i</button>
+                </div>
+                <input id="screenshotDesatInput" data-setting="screenshotDesat" type="number" min="0" max="100" step="0.5" autocomplete="off" />
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="screenshot">
+            <header>
+              <div>
+                <h2>Scritte sugli screenshot</h2>
+                <p>In cima alle immagini. Disattivandole le scelte restano.</p>
+              </div>
+              <div class="settings-card-actions">
+                <div id="overlayPreviewHint" class="hint" role="status"></div>
+                <button id="overlayPreviewBtn" class="secondary small" type="button">Anteprima</button>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="overlayEnabledInput">Attiva le scritte</label>
+                </div>
+                <span class="switch">
+                  <input id="overlayEnabledInput" data-setting="overlayEnabled" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="overlayTextSizeInput">Dimensione del testo</label>
+                  <button class="info-tip" type="button" aria-label="Riferita a 1080p: si adatta alla risoluzione." data-tip="Riferita a 1080p: si adatta alla risoluzione.">i</button>
+                </div>
+                <input id="overlayTextSizeInput" data-setting="overlayTextSize" type="number" min="1" max="100" step="1" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="overlayAlignInput">Allineamento</label>
+                </div>
+                <select id="overlayAlignInput" data-setting="overlayAlign">
+                  <option value="left">A sinistra</option>
+                  <option value="center">Al centro</option>
+                  <option value="right">A destra</option>
+                </select>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="overlayLayoutInput">Disposizione</label>
+                </div>
+                <select id="overlayLayoutInput" data-setting="overlayLayout">
+                  <option value="stacked">Una sotto l’altra</option>
+                  <option value="inline">Sulla stessa riga</option>
+                </select>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="overlayFrameNumberInput">Numero del fotogramma</label>
+                </div>
+                <span class="switch">
+                  <input id="overlayFrameNumberInput" data-setting="overlayFrameNumber" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="overlayFrameTypeInput">Tipo di fotogramma</label>
+                  <button class="info-tip" type="button" aria-label="I, P o B." data-tip="I, P o B.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="overlayFrameTypeInput" data-setting="overlayFrameType" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="overlayTimestampInput">Tempo</label>
+                </div>
+                <span class="switch">
+                  <input id="overlayTimestampInput" data-setting="overlayTimestamp" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="overlayTonemappedInput">Avviso di conversione HDR</label>
+                  <button class="info-tip" type="button" aria-label="Solo sulle immagini convertite." data-tip="Solo sulle immagini convertite.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="overlayTonemappedInput" data-setting="overlayTonemapped" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+            </div>
+            <img id="overlayPreviewImg" class="overlay-preview" alt="Anteprima delle scritte" hidden />
+          </section>
+          <section class="settings-card" data-page="screenshot">
+            <header>
+              <div>
+                <h2>Menu dei DVD</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="dvdMenusAutoInput">Cattura i menu da soli</label>
+                  <button class="info-tip" type="button" aria-label="Finiscono nella descrizione, sotto gli screenshot. Una cartella scelta in Opzioni ha la precedenza." data-tip="Finiscono nella descrizione, sotto gli screenshot. Una cartella scelta in Opzioni ha la precedenza.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="dvdMenusAutoInput" data-setting="dvdMenusAuto" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="dvdMenusMaxInput">Numero massimo di menu</label>
+                </div>
+                <input id="dvdMenusMaxInput" data-setting="dvdMenusMax" type="number" min="1" max="20" step="1" autocomplete="off" />
               </div>
             </div>
           </section>
           <section class="settings-card" data-page="immagini">
             <header>
               <div>
-                <h2>Host</h2>
+                <h2>Host immagini</h2>
+                <p>In ordine di priorità: se uno non riesce si passa al successivo.</p>
               </div>
             </header>
             <div class="settings-card-body">
               <div class="setting">
                 <div class="setting-head">
-                  <label for="imageHostPrimarySelect">Host preferito</label>
+                  <label for="imageHost1Input">Host 1</label>
                 </div>
-                <select id="imageHostPrimarySelect">
-                  <option value="imgbb">imgBB</option>
+                <select id="imageHost1Input" data-host-slot>
+                  <option value="">Nessuno</option>
                   <option value="ptscreens">PTScreens</option>
+                  <option value="imgbb">imgBB</option>
+                  <option value="onlyimage">OnlyImage</option>
+                  <option value="imgbox">imgbox (senza chiave)</option>
                 </select>
               </div>
               <div class="setting">
                 <div class="setting-head">
-                  <label for="imageHostFallbackSelect">Host di riserva</label>
-                  <button class="info-tip" type="button" aria-label="Usato se il preferito non risponde." data-tip="Usato se il preferito non risponde.">i</button>
+                  <label for="imageHost2Input">Host 2</label>
                 </div>
-                <select id="imageHostFallbackSelect">
+                <select id="imageHost2Input" data-host-slot>
+                  <option value="">Nessuno</option>
                   <option value="ptscreens">PTScreens</option>
                   <option value="imgbb">imgBB</option>
+                  <option value="onlyimage">OnlyImage</option>
+                  <option value="imgbox">imgbox (senza chiave)</option>
+                </select>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="imageHost3Input">Host 3</label>
+                </div>
+                <select id="imageHost3Input" data-host-slot>
+                  <option value="">Nessuno</option>
+                  <option value="ptscreens">PTScreens</option>
+                  <option value="imgbb">imgBB</option>
+                  <option value="onlyimage">OnlyImage</option>
+                  <option value="imgbox">imgbox (senza chiave)</option>
+                </select>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="imageHost4Input">Host 4</label>
+                </div>
+                <select id="imageHost4Input" data-host-slot>
+                  <option value="">Nessuno</option>
+                  <option value="ptscreens">PTScreens</option>
+                  <option value="imgbb">imgBB</option>
+                  <option value="onlyimage">OnlyImage</option>
+                  <option value="imgbox">imgbox (senza chiave)</option>
                 </select>
               </div>
             </div>
@@ -817,29 +1079,69 @@
             <header>
               <div>
                 <h2>Chiavi API</h2>
-                <p>Gli screenshot si caricano da soli all’apertura del wizard. Verificare una chiave carica un’immagine di un pixel.</p>
+                <p>imgbox non ne ha bisogno. Verificare una chiave carica un’immagine di un pixel.</p>
               </div>
             </header>
             <div class="settings-card-body">
               <div class="setting">
                 <div class="setting-head">
+                  <label for="ptscreensKeyInput">PTScreens</label>
+                </div>
+                <div class="input-with-icon">
+                  <input id="ptscreensKeyInput" data-setting="ptscreensKey" type="password" placeholder="Chiave PTScreens" autocomplete="new-password" />
+                  <button class="icon-button key-verify" type="button" data-service="ptscreens" data-input="ptscreensKeyInput" aria-label="Verifica: PTScreens"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"></path></svg></button>
+                  <button class="icon-button" type="button" data-target="ptscreensKeyInput" aria-label="Mostra: PTScreens"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
                   <label for="imgbbKeyInput">imgBB</label>
                 </div>
                 <div class="input-with-icon">
-                  <input id="imgbbKeyInput" type="password" placeholder="Chiave imgBB" autocomplete="new-password" />
+                  <input id="imgbbKeyInput" data-setting="imgbbKey" type="password" placeholder="Chiave imgBB" autocomplete="new-password" />
                   <button class="icon-button key-verify" type="button" data-service="imgbb" data-input="imgbbKeyInput" aria-label="Verifica: imgBB"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"></path></svg></button>
                   <button class="icon-button" type="button" data-target="imgbbKeyInput" aria-label="Mostra: imgBB"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
                 </div>
               </div>
               <div class="setting">
                 <div class="setting-head">
-                  <label for="ptscreensKeyInput">PTScreens</label>
+                  <label for="onlyimageKeyInput">OnlyImage</label>
                 </div>
                 <div class="input-with-icon">
-                  <input id="ptscreensKeyInput" type="password" placeholder="Chiave PTScreens" autocomplete="new-password" />
-                  <button class="icon-button key-verify" type="button" data-service="ptscreens" data-input="ptscreensKeyInput" aria-label="Verifica: PTScreens"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"></path></svg></button>
-                  <button class="icon-button" type="button" data-target="ptscreensKeyInput" aria-label="Mostra: PTScreens"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                  <input id="onlyimageKeyInput" data-setting="onlyimageKey" type="password" placeholder="Chiave OnlyImage" autocomplete="new-password" />
+                  <button class="icon-button key-verify" type="button" data-service="onlyimage" data-input="onlyimageKeyInput" aria-label="Verifica: OnlyImage"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l4 4 10-10"></path></svg></button>
+                  <button class="icon-button" type="button" data-target="onlyimageKeyInput" aria-label="Mostra: OnlyImage"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
                 </div>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="immagini">
+            <header>
+              <div>
+                <h2>Caricamento</h2>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="imageUploadConcurrencyInput">Caricamenti contemporanei</label>
+                  <button class="info-tip" type="button" aria-label="0: automatico." data-tip="0: automatico.">i</button>
+                </div>
+                <input id="imageUploadConcurrencyInput" data-setting="imageUploadConcurrency" type="number" min="0" max="10" step="1" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="imageUploadDelayInput">Pausa fra i caricamenti</label>
+                  <button class="info-tip" type="button" aria-label="In secondi. Utile se un host rifiuta troppe richieste ravvicinate." data-tip="In secondi. Utile se un host rifiuta troppe richieste ravvicinate.">i</button>
+                </div>
+                <input id="imageUploadDelayInput" data-setting="imageUploadDelay" type="number" min="0" max="60" step="0.5" autocomplete="off" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="imageUploadMinInput">Minimo riuscito</label>
+                  <button class="info-tip" type="button" aria-label="Con meno immagini riuscite si prova l’host successivo. Il tracker ne chiede almeno 3." data-tip="Con meno immagini riuscite si prova l’host successivo. Il tracker ne chiede almeno 3.">i</button>
+                </div>
+                <input id="imageUploadMinInput" data-setting="imageUploadMin" type="number" min="3" max="12" step="1" autocomplete="off" />
               </div>
             </div>
           </section>
@@ -1067,6 +1369,16 @@
             <div class="settings-card-body">
               <div class="setting">
                 <div class="setting-head">
+                  <label for="radarrEnabledInput">Attiva l’invio a Radarr</label>
+                  <button class="info-tip" type="button" aria-label="Mostra il pulsante Invia a Radarr e la sua categoria dopo l’upload." data-tip="Mostra il pulsante Invia a Radarr e la sua categoria dopo l’upload.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="radarrEnabledInput" data-setting="radarrEnabled" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
                   <label for="radarrUrlInput">Indirizzo</label>
                   <button class="info-tip" type="button" aria-label="Come lo raggiunge questo server, non il tuo browser. Comprendi l’eventuale percorso di base." data-tip="Come lo raggiunge questo server, non il tuo browser. Comprendi l’eventuale percorso di base.">i</button>
                 </div>
@@ -1111,6 +1423,16 @@
               </div>
             </header>
             <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="sonarrEnabledInput">Attiva l’invio a Sonarr</label>
+                  <button class="info-tip" type="button" aria-label="Mostra il pulsante Invia a Sonarr e la sua categoria dopo l’upload." data-tip="Mostra il pulsante Invia a Sonarr e la sua categoria dopo l’upload.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="sonarrEnabledInput" data-setting="sonarrEnabled" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
               <div class="setting">
                 <div class="setting-head">
                   <label for="sonarrUrlInput">Indirizzo</label>

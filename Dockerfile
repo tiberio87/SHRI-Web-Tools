@@ -15,9 +15,10 @@ RUN set -eu; \
 
 FROM node:24-trixie-slim
 
+# fonts-dejavu-core serve alle scritte sugli screenshot.
 # mesa-vulkan-drivers serve alla conversione HDR con libplacebo, anche senza GPU.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg mesa-vulkan-drivers mkvtoolnix gosu tini \
+    && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core mesa-vulkan-drivers mkvtoolnix gosu tini \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

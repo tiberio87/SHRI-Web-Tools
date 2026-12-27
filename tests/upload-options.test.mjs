@@ -26,13 +26,12 @@ test('opzioni: filtro per tipo e ricerca', () => {
   assert.deepEqual(ids(filterOptions(OPTIONS, { query: "togli l'edizione" })), ['noEdition']);
 });
 
-test("opzioni: numero e host valgono solo per l'upload, con la riserva sull'altro host", () => {
-  const settings = { screenshotsCount: 6, imageHostPrimary: 'imgbb', imageHostFallback: 'ptscreens' };
+test("opzioni: numero e host valgono solo per l'upload, con gli altri host come riserva", () => {
+  const settings = { screenshotsCount: 6, imageHosts: 'imgbb,ptscreens' };
   assert.deepEqual(overrideSettings(settings, { screens: '', imageHost: '' }), settings);
   assert.deepEqual(overrideSettings(settings, { screens: 40, imageHost: 'ptscreens' }), {
     screenshotsCount: 12,
-    imageHostPrimary: 'ptscreens',
-    imageHostFallback: 'imgbb'
+    imageHosts: 'ptscreens,imgbb'
   });
   assert.equal(settings.screenshotsCount, 6);
 });

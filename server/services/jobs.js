@@ -48,7 +48,6 @@ function createJobs({ outputDir }) {
 
   return {
     resolveDir,
-    resolveScreenshot: (input) => resolveFile(input, isScreenshot),
     resolveTorrent: (input, options) => resolveFile(input, isTorrent, options),
     resolveNfo: (input) => resolveFile(input, isNfo),
 

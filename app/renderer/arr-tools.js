@@ -57,7 +57,7 @@ export function createArrTools({ ui, loadSettings, getSettings, getFormState, ge
   let request = null;
   let importing = false;
 
-  const isConfigured = (settings, name) => Boolean(settings[`${name}Url`] && settings[`${name}ApiKey`]);
+  const isConfigured = (settings, name) => Boolean(settings[`${name}Enabled`] && settings[`${name}Url`] && settings[`${name}ApiKey`]);
 
   function update() {
     const settings = loadSettings();
