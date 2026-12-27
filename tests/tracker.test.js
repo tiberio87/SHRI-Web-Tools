@@ -150,3 +150,13 @@ test('storico: le locandine si cercano una volta per titolo e si salvano', async
   await history.fillPosters();
   assert.deepEqual(calls, ['movie/9']);
 });
+
+test('upload: durata di Free e Double Upload in giorni, da 1 a 365', async (t) => {
+  const { upload, calls } = setup(t, { '/api/torrents/upload': () => ({ success: true }) });
+  await upload({ ...DATA, free: '50', fl_until: 7, doubleup: '1', du_until: '3' });
+  assert.equal(calls[0].options.body.get('fl_until'), '7');
+  assert.equal(calls[0].options.body.get('du_until'), '3');
+  for (const wrong of [0, 366, 1.5, 'abc']) {
+    await assert.rejects(upload({ ...DATA, fl_until: wrong }), /da 1 a 365/);
+  }
+});

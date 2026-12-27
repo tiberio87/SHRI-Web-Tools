@@ -28,7 +28,7 @@ export function pickDvdVob(videoFiles, ifoPath) {
 // Una descrizione modificata a mano va sul tracker così com'è: deve contenere
 // anche lei gli screenshot, che possono essere arrivati dopo la modifica.
 export function getDescriptionBlocker(text, screenshots) {
-  const urls = new Set(screenshots.filter((shot) => shot.ok && shot.displayUrl).map((shot) => shot.displayUrl));
+  const urls = new Set(screenshots.filter((shot) => shot.ok && shot.displayUrl && !shot.menu).map((shot) => shot.displayUrl));
   const found = [...urls].filter((url) => text.includes(url)).length;
   if (found >= MIN_SCREENSHOTS) {
     return '';
@@ -41,7 +41,8 @@ export function getScreenshotsBlocker(screenshots, busy) {
   if (busy) {
     return 'Screenshot in corso: attendi che finiscano prima di caricare.';
   }
-  const ready = screenshots.filter((shot) => shot.ok && shot.displayUrl).length;
+  // Le immagini dei menu del disco non sono fotogrammi del video.
+  const ready = screenshots.filter((shot) => shot.ok && shot.displayUrl && !shot.menu).length;
   if (ready >= MIN_SCREENSHOTS) {
     return '';
   }

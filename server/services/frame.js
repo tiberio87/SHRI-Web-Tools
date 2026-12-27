@@ -1,5 +1,7 @@
 'use strict';
 
+const { AppError } = require('../errors');
+
 // Parametri per estrarre i fotogrammi: scala, HDR, filtri FFmpeg.
 
 function getVideoTrack(mediaInfo) {
@@ -148,6 +150,38 @@ function buildScreenshotTimes(duration, count, type = '') {
   return Array.from({ length: total }, (_, index) => Number((duration * from + slice * (index + 0.5)).toFixed(3)));
 }
 
+// "1250, 0:12:30": numeri di fotogramma o tempi. Restituisce i secondi, dal primo all'ultimo.
+function parseFrameList(text) {
+  const items = String(text || '').split(/[,;\s]+/).filter(Boolean);
+  if (items.length > 12) {
+    throw new AppError(400, 'Indica al massimo 12 fotogrammi.');
+  }
+  return items.map((item) => {
+    if (/^\d{1,9}$/.test(item)) {
+      return { frame: Number(item) };
+    }
+    const match = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2}(?:\.\d+)?)$/.exec(item);
+    if (!match) {
+      throw new AppError(400, `Fotogramma non valido: "${item}". Usa un numero (1250) o un tempo (0:12:30).`);
+    }
+    return { seconds: Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) };
+  });
+}
+
+// I punti scelti a mano più quelli automatici che servono per arrivare al numero richiesto.
+function mergeScreenshotTimes(chosen, automatic, { duration, frameRate, count }) {
+  const picked = chosen.map(({ frame, seconds }) => seconds ?? frame / frameRate);
+  const late = picked.findIndex((time) => time >= duration);
+  if (late >= 0) {
+    throw new AppError(422, `Il fotogramma ${late + 1} dell'elenco è oltre la fine del video.`);
+  }
+  const free = automatic.filter((time) => picked.every((other) => Math.abs(other - time) > 1));
+  const missing = Math.max(0, count - picked.length);
+  const step = free.length / (missing || 1);
+  const extra = Array.from({ length: Math.min(missing, free.length) }, (_, index) => free[Math.floor(index * Math.max(1, step))]);
+  return [...picked, ...extra].map((time) => Number(time.toFixed(3))).sort((a, b) => a - b);
+}
+
 function deriveScreenshotBase(title) {
   const value = String(title || '').trim();
   if (!value || value === 'job') return 'shot';
@@ -203,6 +237,8 @@ module.exports = {
   detectHdr,
   getVideoTrack,
   isDolbyVisionProfile5,
+  mergeScreenshotTimes,
+  parseFrameList,
   parseFrameRate,
   parseNumber,
   parseRatio

@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { AppError } = require('../errors');
+const { createTextFile } = require('../services/text-file');
 const { analyzeMediaText, findDiscFolder, scanPath } = require('../services/media');
 const { version } = require('../../package.json');
 
@@ -14,6 +15,7 @@ function createApiRoutes(services) {
   const { guard, resolveVideo, settings, files, rename, mkv, events, runExclusive } = services;
   const { jobs, screenshots, bdinfo, metadata, apiKeys, scene, tasks } = services;
   const { torrents, tracker, torrentClients, uploadHistory, updates } = services;
+  const readTextFile = createTextFile({ guard });
   const router = express.Router();
   const route = (method, url, handler) =>
     router[method](url, async (req, res) => {
@@ -27,6 +29,8 @@ function createApiRoutes(services) {
   route('put', '/settings', (body) => ({ ok: true, settings: settings.update(body) }));
 
   route('get', '/files', (_body, req) => files.list(typeof req.query.path === 'string' ? req.query.path : ''));
+
+  route('post', '/files/text', (body) => readTextFile(body));
 
   route('post', '/media/scan', async ({ path: input }) => {
     const selected = await guard.resolveExisting(input);

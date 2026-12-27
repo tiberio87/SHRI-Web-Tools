@@ -155,3 +155,25 @@ test('cartelle di lavoro: solo un livello, nomi previsti e nessun symlink', asyn
   await assert.rejects(jobs.write({ filePath: inJob('MEDIAINFO.txt'), content: 'x' }), { status: 403 });
   assert.equal(fs.readFileSync(path.join(outside, 'image_data.json'), 'utf8'), 'segreto');
 });
+
+test('screenshot: fotogrammi scelti a mano e menu del disco', { skip }, async (t) => {
+  const { parseFrameList, mergeScreenshotTimes } = require('../server/services/frame');
+  const { createPathGuard } = require('../server/paths');
+  const at = (text, count = 3) => mergeScreenshotTimes(parseFrameList(text), [2, 6, 10, 14], { duration: 20, frameRate: 10, count });
+  assert.deepEqual(at('50, 0:08', 2), [5, 8]);
+  assert.equal(at('60', 4).length, 4, 'gli altri li sceglie da solo');
+  assert.throws(() => parseFrameList('12, abc'), /"abc"/);
+  assert.throws(() => at('500'), /oltre la fine/);
+
+  const root = tempDir(t);
+  write(root, { 'menu/1.png': 'uno', 'menu/2.JPG': 'due', 'menu/note.txt': 'x', 'vuota/x.txt': 'x' });
+  const { screenshots, uploads, video, dir } = setup(t, { guard: createPathGuard([root]) });
+  const payload = { videoPath: video, screensOutputDir: dir, screensJobTitle: 'Film', primaryHost: 'imgbb', count: 3, frames: '10, 0:05', menusDir: path.join(root, 'menu') };
+  const result = await screenshots.generate(await screenshots.parseGenerate(payload));
+  assert.equal(result.ok, true, result.error);
+  assert.deepEqual(result.images.map((image) => Boolean(image.menu)), [false, false, false, true, true]);
+  assert.deepEqual(uploads.slice(3).map(({ name }) => name), ['Film_menu_01.png', 'Film_menu_02.jpg']);
+  assert.equal(fs.readFileSync(path.join(root, 'menu/1.png'), 'utf8'), 'uno');
+  await assert.rejects(screenshots.parseGenerate({ ...payload, menusDir: path.join(root, 'vuota') }), /PNG o JPG/);
+  await assert.rejects(screenshots.parseGenerate({ ...payload, menusDir: path.dirname(root) }));
+});

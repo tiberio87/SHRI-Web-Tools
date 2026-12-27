@@ -63,6 +63,9 @@ function normalizeAudioCodec(value) {
   if (raw.includes('pcm') || raw.includes('lpcm')) {
     return 'pcm';
   }
+  if (raw.includes('dtses')) {
+    return 'dtses';
+  }
   if (raw.includes('dts')) {
     return 'dts';
   }
@@ -187,16 +190,22 @@ function extractAudioCodecFromName(name) {
   if (/\bDTS[-\s]?HD[.\s_-]*HRA\b/.test(upper) || /\bDTSHDHRA\b/.test(upper)) {
     return 'DTS-HD HRA';
   }
+  if (/\bDTS[-.\s]?ES\b/.test(upper)) {
+    return 'DTS-ES';
+  }
   if (/\bDTS\b/.test(upper)) {
     return 'DTS';
   }
   if (/DD\+/.test(upper) || /\bDDP(?:\b|[0-9])/.test(upper) || /\bEAC3\b/.test(upper) || /\bE-AC-3\b/.test(upper)) {
     return 'DD+';
   }
+  if (/\bDD[-.\s]?EX\b/.test(upper)) {
+    return 'DD-EX';
+  }
   if (/\bDD(?:\b|[0-9])/.test(upper) || /\bAC3\b/.test(upper)) {
     return 'DD';
   }
-  if (/\bAAC\b/.test(upper)) {
+  if (/\bAAC(?:\b|[0-9])/.test(upper)) {
     return 'AAC';
   }
   if (/\bFLAC\b/.test(upper)) {
@@ -217,7 +226,7 @@ function extractAudioChannelsFromName(name) {
   const strict = s.match(/\b([1-7]\.[01])\b/);
   if (strict) return strict[1];
   // Fallback: numero canale attaccato al codec senza separatore (DDP5.1, DD5.1)
-  const loose = s.match(/(?:DDP|DD\+?|EAC3|TRUEHD|DTS)([1-7]\.[01])/i);
+  const loose = s.match(/(?:DDP|DD\+?|EAC3|TRUEHD|DTS|AAC)([1-7]\.[01])/i);
   return loose ? loose[1] : '';
 }
 

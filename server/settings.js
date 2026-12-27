@@ -45,6 +45,8 @@ const DEFAULT_SETTINGS = {
   unit3dRefundable: false,
   unit3dDoubleup: false,
   unit3dFree: 0,
+  torrentMaxPieceMiB: 0,
+  qbitTag: '',
   unit3dCategoryOverrides: '',
   unit3dTypeOverrides: '',
   unit3dResolutionOverrides: '',

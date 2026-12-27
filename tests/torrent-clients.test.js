@@ -53,12 +53,13 @@ test('qBittorrent: invio con percorso, categoria, pausa e controllo saltato', as
   for (const [webapi, name] of [['2.11.0', 'skip_checking'], ['2.16.0', 'seedMode']]) {
     const { port, requests } = await fakeClient(t, qbitHandler(webapi));
     const { clients, torrentPath } = setup(t, { torrentClient: 'qbit', qbitHost: '127.0.0.1', qbitPort: port, qbitUsername: 'admin', qbitAutoStart: false, qbitSkipChecking: true });
-    const result = await clients.add({ torrentPath, savePath: '/mnt/film', category: 'Film' });
+    const result = await clients.add({ torrentPath, savePath: '/mnt/film', category: 'Film', tag: 'shri, 1080p' });
     assert.equal(result.ok, true, result.error);
     const { headers, body } = requests.at(-1);
     assert.equal(headers.cookie, 'SID=abc');
     assert.equal(field(body, 'savepath'), '/mnt/film');
     assert.equal(field(body, 'category'), 'Film');
+    assert.equal(field(body, 'tags'), 'shri, 1080p');
     assert.equal(field(body, 'paused'), 'true');
     assert.equal(field(body, 'stopped'), 'true');
     assert.equal(field(body, name), 'true');

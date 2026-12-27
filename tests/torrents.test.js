@@ -123,3 +123,14 @@ test('dimensione dei pezzi e righe di mkbrr', () => {
   assert.deepEqual(parseMkbrrLine('Hashing pieces [==> ] 12%'), { progress: 0.12, stage: 'hashing', logLine: 'Hashing pieces 12%' });
   assert.equal(parseMkbrrLine('altro'), null);
 });
+
+test('torrent: dimensione massima dei pezzi, con mkbrr e con Node', async (t) => {
+  const MIB = 1024 * 1024;
+  assert.equal(calculatePieceLength(4e12, MIB), MIB);
+  assert.equal(calculatePieceLength(4e12, 32 * MIB), 32 * MIB);
+  const { root, dir, torrents } = setup(t, { mkbrr: true });
+  const payload = { targetPath: path.join(root, 'Serie'), outputDir: dir, requestId: 'r', maxPieceMiB: 8 };
+  const result = await torrents.create(await torrents.parse(payload));
+  assert.match(fs.readFileSync(result.outputPath, 'utf8'), /--max-piece-length\|23/);
+  await assert.rejects(torrents.parse({ ...payload, maxPieceMiB: 5 }), /pezzi/);
+});

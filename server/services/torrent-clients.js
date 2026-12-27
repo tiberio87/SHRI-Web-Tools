@@ -88,7 +88,7 @@ async function qbitLogin({ baseUrl, username, password, allowInsecure }) {
     request(`${baseUrl}${url}`, { ...options, headers: { ...origin, cookie }, allowInsecure });
 }
 
-async function qbitAdd(connection, { torrent, fileName, savePath, category, paused, skipChecking }) {
+async function qbitAdd(connection, { torrent, fileName, savePath, category, tag, paused, skipChecking }) {
   const call = await qbitLogin(connection);
   const form = new FormData();
   form.append('torrents', new Blob([torrent], { type: 'application/x-bittorrent' }), fileName);
@@ -97,6 +97,9 @@ async function qbitAdd(connection, { torrent, fileName, savePath, category, paus
   form.append('autoTMM', 'false');
   if (category) {
     form.append('category', category);
+  }
+  if (tag) {
+    form.append('tags', tag);
   }
   if (paused) {
     form.append('paused', 'true');
@@ -207,7 +210,7 @@ function createTorrentClients({ settings, jobs }) {
     );
   }
 
-  async function add({ torrentPath, savePath, category }) {
+  async function add({ torrentPath, savePath, category, tag }) {
     if (typeof savePath !== 'string' || !savePath.trim()) {
       throw new AppError(400, 'Percorso dati non valido.');
     }
@@ -228,6 +231,7 @@ function createTorrentClients({ settings, jobs }) {
         : qbitAdd(target, {
             ...common,
             category: String(category || ''),
+            tag: String(tag || '').trim().slice(0, 200),
             paused: values.qbitAutoStart === false,
             skipChecking: values.qbitSkipChecking !== false
           })

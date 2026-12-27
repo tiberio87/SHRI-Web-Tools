@@ -87,6 +87,7 @@ function createApp(config, { log = console } = {}) {
   const jobs = createJobs({ outputDir: config.outputDir });
   const screenshots = createScreenshots({
     resolveVideo,
+    guard,
     jobs,
     tools,
     getSecret,

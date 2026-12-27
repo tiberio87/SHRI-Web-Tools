@@ -52,17 +52,22 @@ export function mapAudioCodec(track) {
   const formatRaw = String(track?.Format || '').toUpperCase();
   const commercialRaw = String(track?.Format_Commercial || track?.Format_Commercial_IfAny || '').toUpperCase();
   const combined = `${commercialRaw} ${formatRaw}`;
+  const features = String(track?.Format_AdditionalFeatures || '').toUpperCase().split(/\s+/);
 
-  if (combined.includes('DTS:X')) {
-    return 'DTS:X';
+  if (combined.includes('DTS')) {
+    // DTS:X in versione IMAX Enhanced non ha "DTS:X" nel nome: lo dice solo la "X".
+    if (combined.includes('DTS:X') || features.includes('X')) {
+      return 'DTS:X';
+    }
+    if (combined.includes('MASTER') || features.includes('XLL')) {
+      return 'DTS-HD MA';
+    }
+    if (combined.includes('HIGH') || features.includes('XBR')) {
+      return 'DTS-HD HRA';
+    }
+    return combined.includes('DTS-ES') || features.includes('ES') ? 'DTS-ES' : 'DTS';
   }
-  if (combined.includes('DTS-HD') && combined.includes('MASTER')) {
-    return 'DTS-HD MA';
-  }
-  if (combined.includes('DTS-HD') && combined.includes('HIGH')) {
-    return 'DTS-HD HRA';
-  }
-  if (combined.includes('TRUEHD')) {
+  if (combined.includes('TRUEHD') || combined.includes('MLP')) {
     return 'TrueHD';
   }
   if (combined.includes('LPCM') || combined.includes('PCM')) {
@@ -72,7 +77,7 @@ export function mapAudioCodec(track) {
     return 'DD+';
   }
   if (combined.includes('AC-3') || combined.includes('AC3') || combined.includes('DD')) {
-    return 'DD';
+    return combined.includes('DIGITAL EX') || features.includes('EX') ? 'DD-EX' : 'DD';
   }
   if (combined.includes('FLAC')) {
     return 'FLAC';
@@ -83,14 +88,14 @@ export function mapAudioCodec(track) {
   if (combined.includes('OPUS')) {
     return 'OPUS';
   }
-  if (combined.includes('DTS')) {
-    return 'DTS';
+  if (combined.includes('MPEG AUDIO')) {
+    return /layer 2/i.test(track?.Format_Profile || '') ? 'MP2' : 'MP3';
   }
   return String(track?.Format || track?.Format_Commercial || '').trim();
 }
 
 export function detectAudioMeta(track) {
-  const extra = `${track?.Format_AdditionalFeatures || ''} ${track?.Format_Commercial || ''} ${track?.Title || ''}`
+  const extra = `${track?.Format_AdditionalFeatures || ''} ${track?.Format_Commercial || track?.Format_Commercial_IfAny || ''} ${track?.Title || ''}`
     .toLowerCase();
   if (extra.includes('atmos') || extra.includes('joc')) {
     return 'Atmos';
@@ -412,8 +417,10 @@ function mapBdInfoCodecName(name) {
   if (n.includes('DTS:X')) return 'DTS:X';
   if (n.includes('DTS-HD') && n.includes('MASTER')) return 'DTS-HD MA';
   if (n.includes('DTS-HD') && n.includes('HIGH')) return 'DTS-HD HRA';
+  if (n.includes('DTS-ES')) return 'DTS-ES';
   if (n.includes('DTS')) return 'DTS';
   if (n.includes('DIGITAL PLUS') || n.includes('DD PLUS') || n.includes('E-AC')) return 'DD+';
+  if (n.includes('DIGITAL EX')) return 'DD-EX';
   if (n.includes('DOLBY DIGITAL') || n.includes('AC-3') || n.includes('AC3')) return 'DD';
   if (n.includes('LPCM') || n.includes('PCM')) return 'PCM';
   if (n.includes('FLAC')) return 'FLAC';
@@ -443,7 +450,7 @@ function parseBdInfoAudioLine(line) {
 
 const BDINFO_CODEC_SCORE = {
   TrueHD: 100, 'DTS-HD MA': 90, 'DTS:X': 88, PCM: 85, FLAC: 85,
-  'DTS-HD HRA': 80, 'DD+': 60, DTS: 50, DD: 40, AAC: 30
+  'DTS-HD HRA': 80, 'DD+': 60, 'DTS-ES': 52, DTS: 50, 'DD-EX': 42, DD: 40, AAC: 30
 };
 
 export function pickBestItalianAudioFromBdInfo(audioLines) {

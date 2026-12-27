@@ -154,6 +154,7 @@ window.api = {
   qbitTest: (payload) => soft(post('/client/test', { ...payload, client: 'qbit' })),
   transmissionTest: (payload) => soft(post('/client/test', { ...payload, client: 'transmission' })),
   searchFiles: ({ query, path }) => get(`/files/search?${new URLSearchParams({ query, path })}`),
+  readTextFile: (path) => post('/files/text', { path }),
   getUploadHistory: () => soft(get('/uploads'), { entries: [] }),
   addUploadHistory: (entry) => soft(post('/uploads', entry)),
   deleteUploadHistory: (id) => post('/uploads/delete', { id }),

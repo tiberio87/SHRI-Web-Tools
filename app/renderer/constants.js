@@ -272,8 +272,10 @@ export const AUDIO_CODEC_SCORE = {
   'PCM': 82,
   'FLAC': 80,
   'DTS-HD HRA': 75,
+  'DTS-ES': 72,
   'DTS': 70,
   'DD+': 65,
+  'DD-EX': 62,
   'DD': 60,
   'AAC': 50,
   'OPUS': 45

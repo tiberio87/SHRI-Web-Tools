@@ -15,6 +15,8 @@ const {
   deriveScreenshotBase,
   detectHdr,
   getVideoTrack,
+  mergeScreenshotTimes,
+  parseFrameList,
   isDolbyVisionProfile5,
   parseFrameRate,
   parseNumber,
@@ -23,6 +25,7 @@ const {
 
 const CAPTURE_TIMEOUT_MS = 5 * 60 * 1000;
 const PREVIEW_TIMEOUT_MS = 60 * 1000;
+const MAX_MENU_IMAGES = 20;
 
 function lastLines(text, count = 3) {
   return text.trim().split(/\r?\n/).slice(-count).join(' ');
@@ -39,7 +42,7 @@ function friendlyError(message) {
   return codec ? `Codec non supportato da FFmpeg: ${codec.toUpperCase()}.` : message;
 }
 
-function createScreenshots({ resolveVideo, jobs, tools, getSecret, onProgress = () => {}, run = runTool, upload = uploadImage }) {
+function createScreenshots({ resolveVideo, guard, jobs, tools, getSecret, onProgress = () => {}, run = runTool, upload = uploadImage }) {
   // ── Validazione ───────────────────────────────────────────────────────────
 
   function parseHost(value) {
@@ -151,6 +154,25 @@ function createScreenshots({ resolveVideo, jobs, tools, getSecret, onProgress = 
 
   // ── Operazioni ────────────────────────────────────────────────────────────
 
+  // Immagini dei menu del disco, già pronte in una cartella.
+  async function listMenuImages(input) {
+    if (!input) {
+      return [];
+    }
+    const dir = await guard.resolveExisting(input);
+    const names = await fs.readdir(dir).catch(() => {
+      throw new AppError(400, 'La cartella dei menu non è leggibile.');
+    });
+    const images = names.filter((name) => !name.startsWith('.') && /\.(png|jpe?g)$/i.test(name)).sort();
+    if (!images.length) {
+      throw new AppError(400, 'Nella cartella dei menu non ci sono immagini PNG o JPG.');
+    }
+    if (images.length > MAX_MENU_IMAGES) {
+      throw new AppError(400, `Nella cartella dei menu ci sono troppe immagini: al massimo ${MAX_MENU_IMAGES}.`);
+    }
+    return Promise.all(images.map((name) => guard.resolveExisting(path.join(dir, name))));
+  }
+
   async function parseGenerate(payload) {
     return {
       videoPath: await resolveVideo(payload.videoPath),
@@ -161,16 +183,19 @@ function createScreenshots({ resolveVideo, jobs, tools, getSecret, onProgress = 
       tonemap: payload.tonemap !== false,
       category: String(payload.category || ''),
       requestId: String(payload.requestId || ''),
+      frames: parseFrameList(payload.frames),
+      menuImages: await listMenuImages(payload.menusDir),
       options: parseCaptureOptions(payload)
     };
   }
 
-  async function generate({ videoPath, dir, host, title, count, tonemap, category, requestId, options }) {
+  async function generate({ videoPath, dir, host, title, count, tonemap, category, requestId, frames, menuImages, options }) {
     const progress = (data) => onProgress({ requestId, ...data });
     const debug = (message) => progress({ stage: 'debug', message });
     try {
       const video = await probeFile(videoPath);
-      const times = buildScreenshotTimes(video.duration, count, category);
+      const automatic = buildScreenshotTimes(video.duration, count, category);
+      const times = frames.length ? mergeScreenshotTimes(frames, automatic, { ...video, count }) : automatic;
       if (!times.length) {
         throw new AppError(422, 'Durata del video non rilevata.');
       }
@@ -213,6 +238,14 @@ function createScreenshots({ resolveVideo, jobs, tools, getSecret, onProgress = 
 
       if (!images.length && captureError) {
         throw captureError;
+      }
+
+      for (const [index, source] of menuImages.entries()) {
+        // Si lavora su una copia: gli originali non si toccano mai.
+        const filePath = path.join(dir, `${deriveScreenshotBase(title)}_menu_${String(index + 1).padStart(2, '0')}${path.extname(source).toLowerCase()}`);
+        await fs.copyFile(source, filePath);
+        progress({ progress: 0.99, stage: 'upload', current: index + 1, total: menuImages.length, host });
+        images.push({ ...(await upload(filePath, host, getSecret)), filePath, menu: true });
       }
 
       const urls = images

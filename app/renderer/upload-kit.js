@@ -35,7 +35,6 @@ export function createUploadKit(deps) {
     getTorrentNameSuggestion,
     getMissingRenameRequirements,
     getPathBaseName,
-    loadSettings,
     uploadOptions,
     metadataTools,
     logDebug,
@@ -51,6 +50,9 @@ export function createUploadKit(deps) {
     closeUploadWizard
   } = deps;
 
+  // Le opzioni scelte per questo file prevalgono sulle impostazioni.
+  const loadSettings = () => uploadOptions.applyTo(deps.loadSettings());
+
   let uploadMiMode = 'short';
   let uploadMiShortCache = '';
   let uploadMiFullCache = '';
@@ -60,6 +62,7 @@ export function createUploadKit(deps) {
   let screensProgressRequestId = '';
   let screensBusy = false;
   let screensGenerationSeq = 0;
+  let screensOptions = '|||'; // opzioni con cui sono stati fatti gli screenshot attuali
   // Descrizione scritta a mano: '' = si usa quella generata.
   let manualDescription = '';
   let screensSourcePath = '';
@@ -354,7 +357,14 @@ export function createUploadKit(deps) {
         : (state.mainVideo || state.targetPath || '');
       tag = metadataTools?.extractGroupTagFromName?.(path, [], { allowNoGroup: true }) || '';
     }
-    const form = { ...baseForm, title, tag };
+    const form = {
+      ...baseForm,
+      title,
+      tag: uploadOptions.value('noTag') ? '' : tag,
+      ...(uploadOptions.value('noYear') && { year: '' }),
+      ...(uploadOptions.value('noSeason') && { season: '' }),
+      ...(uploadOptions.value('noEdition') && { edition: '' })
+    };
     const isDir = state.kind === 'dir';
     const seasonType = baseForm.type.includes('anime') ? 'anime-season' : 'tv-season';
     const type = isDir && baseForm.type !== 'movie' ? seasonType : baseForm.type;
@@ -592,9 +602,11 @@ export function createUploadKit(deps) {
     return Boolean(settings?.qbitHost && settings?.qbitUsername && settings?.qbitPassword);
   }
 
+  const isClientSkipped = () => uploadOptions.value('noClient');
+
   function updatePostUploadButtons(busy = false) {
     const canDownload = Boolean(lastUploadDownloadUrl && lastJobDir);
-    ui.sendToClientBtn.disabled = busy || sentToClient || !canDownload || !isClientConfigured(loadSettings());
+    ui.sendToClientBtn.disabled = busy || sentToClient || isClientSkipped() || !canDownload || !isClientConfigured(loadSettings());
     ui.sendToClientBtn.textContent = sentToClient ? 'Inviato al client ✓' : 'Invia al client torrent';
     ui.saveTrackerTorrentBtn.disabled = busy || !canDownload;
   }
@@ -689,6 +701,8 @@ export function createUploadKit(deps) {
     populateQbitCategorySelect(settings, uploadCategory);
     if (!lastUploadDownloadUrl) {
       setPostUploadHint('Il tracker non ha indicato da dove scaricare il .torrent: aprilo dalla sua pagina.');
+    } else if (isClientSkipped()) {
+      setPostUploadHint('Invio al client disattivato nelle opzioni di questo upload. Puoi salvare il .torrent.');
     } else if (!isClientConfigured(settings)) {
       setPostUploadHint('Nessun client configurato: impostalo in Impostazioni → Client torrent, oppure salva il file.');
     } else {
@@ -766,7 +780,7 @@ export function createUploadKit(deps) {
       await ensureTrackerTorrent();
       const categories = isTransmission ? [] : parseQbitCategories(settings);
       const category = categories.length > 1 ? ui.qbitCategorySelect?.value || categories[0] : categories[0] || '';
-      const payload = { torrentPath: lastTrackerTorrentPath, savePath, category };
+      const payload = { torrentPath: lastTrackerTorrentPath, savePath, category, tag: isTransmission ? '' : uploadOptions.value('qbitTag') };
       const result = await window.api.clientAddTorrent(payload);
       logDebug?.('client add', { client, ...payload, result });
       if (!result?.ok) {
@@ -904,22 +918,31 @@ export function createUploadKit(deps) {
     if (!state.screenshots.length) {
       return '[center]Nessuno screenshot disponibile[/center]';
     }
-    const items = state.screenshots
+    return buildImageRows(state.screenshots.filter((shot) => !shot.menu)) || '[center]Nessuno screenshot disponibile[/center]';
+  }
+
+  // Due immagini per riga, tutte.
+  function buildImageRows(shots) {
+    const items = shots
       .filter((shot) => shot.ok && shot.displayUrl)
       .map((shot) => {
         if (shot.viewerUrl) {
           return `[url=${shot.viewerUrl}][img=350]${shot.displayUrl}[/img][/url]`;
         }
         return `[img=350]${shot.displayUrl}[/img]`;
-      })
-      .slice(0, 6);
-    if (!items.length) {
-      return '[center]Nessuno screenshot disponibile[/center]';
-    }
-    const row1 = items.length >= 2 ? `${items.slice(0, 2).join(' ')} \n` : `${items.join(' ')} \n`;
-    const row2 = items.length > 2 ? `${items.slice(2, 4).join(' ')} \n` : '';
-    const row3 = items.length > 4 ? `${items.slice(4, 6).join(' ')} \n` : '';
-    return `[center]${row1}${row2}${row3}[/center]`;
+      });
+    const rows = items.flatMap((_, index) => (index % 2 ? [] : [`${items.slice(index, index + 2).join(' ')} \n`]));
+    return rows.length ? `[center]${rows.join('')}[/center]` : '';
+  }
+
+  function buildMenusSection() {
+    const rows = buildImageRows(state.screenshots.filter((shot) => shot.menu));
+    return rows ? `\n[center][size=13][b][color=#e8024b]--- MENU ---[/color][/b][/size][/center]\n${rows}` : '';
+  }
+
+  function buildExtraTextSection() {
+    const text = uploadOptions.value('extraText');
+    return text ? `\n\n[size=13][b][color=#e8024b]--- NOTE AGGIUNTIVE ---[/color][/b][/size]\n${text}` : '';
   }
 
   function buildSyntheticMediaInfo(form) {
@@ -1233,8 +1256,8 @@ ${logoSection}[center][size=13][b][color=#e8024b]${categoryHeader}[/color][/b][/
 ${summary}
 
 [center][size=13][b][color=#e8024b]--- SCREENS ---[/color][/b][/size][/center]
-${screens}
-${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSection}${encodeExtrasSection}
+${screens}${buildMenusSection()}
+${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSection}${encodeExtrasSection}${buildExtraTextSection()}
 
 [size=13][b][color=#e8024b]--- SHOUTOUTS ---[/color][/b][/size]
 [size=11][color=#FFFFFF]${shoutouts}[/color][/size]
@@ -1279,6 +1302,12 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       warnings.push('Type ID non disponibile per UNIT3D.');
     }
     warnings.push(...getMissingRenameRequirements(form));
+    const removed = [['noYear', 'anno'], ['noSeason', 'stagione'], ['noEdition', 'edizione'], ['noTag', 'tag']]
+      .filter(([id]) => uploadOptions.value(id))
+      .map(([, label]) => label);
+    if (removed.length) {
+      warnings.push(`Tolti dal titolo: ${removed.join(', ')}. Controlla che le regole di naming lo permettano.`);
+    }
 
     if (!settings.ffmpegPath) {
       warnings.push('FFmpeg non configurato: screenshots non disponibili.');
@@ -1396,6 +1425,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
   }
 
   function buildUploadSummaryHtml(summary, settings) {
+    const others = uploadOptions.describeActive();
     const anonymousChecked = settings.unit3dAnonymous ? 'checked' : '';
     const personalChecked = settings.unit3dPersonalRelease ? 'checked' : '';
     const modQueueChecked = settings.unit3dModQueue ? 'checked' : '';
@@ -1498,6 +1528,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
               Double Upload
             </label>
           </div>
+          ${others.length ? `<div class="confirm-others"><strong>Altre opzioni</strong>${others.map((text) => `<span>${escapeHtml(text)}</span>`).join('')}</div>` : ''}
         </div>
       </div>
     `;
@@ -1571,11 +1602,17 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       keywords: keywords || '',
       internal: useInternal ? '1' : '0',
       refundable: useRefundable ? '1' : '0',
-      featured: '0',
+      featured: uploadOptions.value('featured') ? '1' : '0',
       free: String(useFree),
       doubleup: useDoubleup ? '1' : '0',
-      sticky: '0'
+      sticky: uploadOptions.value('sticky') ? '1' : '0'
     };
+    if (useFree && uploadOptions.value('freeDays')) {
+      payload.fl_until = uploadOptions.value('freeDays');
+    }
+    if (useDoubleup && uploadOptions.value('doubleDays')) {
+      payload.du_until = uploadOptions.value('doubleDays');
+    }
     if (categoryId !== null) {
       payload.category_id = categoryId;
     }
@@ -1866,7 +1903,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       const label = document.createElement('div');
       label.className = 'screens-label';
       const base = shot.ok ? `Screenshot ${index + 1}` : `Screenshot ${index + 1} (errore)`;
-      label.textContent = shot.manual ? `${base} · manuale` : base;
+      label.textContent = shot.manual ? `${base} · manuale` : shot.menu ? `${base} · menu` : base;
       const status = document.createElement('div');
       status.className = 'status';
       status.textContent = shot.ok ? shot.host.toUpperCase() : 'Errore';
@@ -2209,6 +2246,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     updateDescriptionHint();
     screensBusy = false;
     screensSourcePath = '';
+    screensOptions = '|||';
     screensProgressRequestId = '';
     state.screenshots = [];
     state.screenshotsMeta = null;
@@ -2611,6 +2649,8 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         count: settings.screenshotsCount >= MIN_SCREENSHOTS ? settings.screenshotsCount : 6,
         tonemap: settings.screenshotTonemap !== false,
         libplacebo: settings.screenshotLibplacebo === true,
+        frames: uploadOptions.value('frames'),
+        menusDir: uploadOptions.value('menusDir'),
         primaryHost: settings.imageHostPrimary || 'imgbb',
         fallbackHost: settings.imageHostFallback || 'ptscreens',
         imgbbKey: settings.imgbbKey || '',
@@ -2622,9 +2662,11 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         screensOutputDir: buildTrackerOutputDir(settings, getJobFileTitle()),
         screensJobTitle: getJobFileTitle()
       };
+      const usedOptions = getScreensOptions();
       const result = await window.api.generateScreenshots(payload);
       if (!isCurrentRun()) return;
       if (result?.ok) {
+        screensOptions = usedOptions;
         state.screenshots = result.images || [];
         state.screenshotsMeta = { tonemapped: Boolean(result.tonemapped) };
         screensSourcePath = state.targetPath || '';
@@ -2755,11 +2797,21 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     await runScreenshots({ auto: false });
   }
 
+  const getScreensOptions = () => ['screens', 'frames', 'imageHost', 'menusDir'].map((id) => uploadOptions.value(id)).join('|');
+
+  // Gli screenshot già pronti non si rifanno da soli: sono già caricati sull'host.
+  function warnOutdatedScreens() {
+    if (getScreensOptions() !== screensOptions) {
+      showToast('Screenshot già pronti: per applicare le nuove opzioni premi "Genera & Carica".', 'warning');
+    }
+  }
+
   async function autoGenerateScreens() {
     if (screensBusy) {
       return;
     }
     if (state.screenshots && state.screenshots.some((s) => s.ok)) {
+      warnOutdatedScreens();
       return;
     }
     // Riusa gli screenshot già generati in un workflow precedente (image_data.json).
@@ -2771,6 +2823,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       renderScreensList();
       refreshUploadDescription();
       updateScreensHintCount();
+      warnOutdatedScreens();
       logDebug?.('screens: riuso screenshot esistenti', { count: state.screenshots.length });
       return;
     }

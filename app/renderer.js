@@ -43,6 +43,7 @@ import { createDupeCheckTools } from './renderer/dupe-check.js';
 import { createMkvTagger } from './renderer/mkv-tagger.js';
 import { initNavigation, showSettingsPage } from './renderer/navigation.js';
 import { createUploadOptions } from './renderer/upload-options.js';
+import { pickPath } from './renderer/file-picker.js';
 import { getUploadChecks, summarizeUploadChecks } from './renderer/upload-checks.js';
 
 // ===== Module state & runtime flags =====
@@ -362,6 +363,7 @@ function resetAllInputs(options = {}) {
 }
 
 function resetSource() {
+  uploadOptions.resetFile();
   uploadKit?.resetScreensForSource?.();
   dupeCheck.reset();
   fileBrowser.clear();
@@ -2109,6 +2111,7 @@ async function loadPath(targetPath) {
   // Il server può risalire alla cartella del disco.
   targetPath = scan.targetPath;
 
+  uploadOptions.resetFile();
   uploadKit?.resetScreensForSource?.();
   dupeCheck.reset();
   resetAllInputs({ skipPreview: true });
@@ -2218,7 +2221,34 @@ async function loadPath(targetPath) {
 }
 
 // ===== Upload wizard integration =====
-const uploadOptions = createUploadOptions({ loadSettings, saveSettings, showToast });
+const pickFromSource = (options) =>
+  pickPath({
+    ...options,
+    start: state.kind === 'dir' ? state.targetPath : String(state.targetPath || '').replace(/\/[^/]*$/, ''),
+    listFiles: (path) => window.api.listFiles(path),
+    showToast
+  });
+const uploadOptions = createUploadOptions({
+  loadSettings,
+  saveSettings,
+  showToast,
+  pickFolder: () => pickFromSource({ title: 'Cartella con le immagini dei menu' }),
+  pickTextFile: async () => {
+    const path = await pickFromSource({ title: 'Testo per la descrizione', extensions: ['.txt', '.nfo'] });
+    return path ? (await window.api.readTextFile(path)).text : '';
+  },
+  onTitleChange: () => {
+    if (uploadKit.buildUploadTitle().overridden) {
+      showToast('Il titolo è stato modificato a mano: l’opzione non lo cambia.', 'warning');
+    }
+    refreshMainUploadTitle();
+  },
+  onDescriptionChange: () => {
+    if (state.targetPath) {
+      uploadKit.refreshUploadDescription();
+    }
+  }
+});
 const uploadKit = createUploadKit({
   uploadOptions,
   buildMediaInfoShort: metadataTools.buildMediaInfoShort,
@@ -2510,7 +2540,8 @@ if (ui.generateTorrentBtn) {
       targetPath: state.targetPath,
       outputDir,
       requestId: currentTorrentRequestId,
-      mkbrrWorkers: settings.torrentMkbrrWorkers
+      mkbrrWorkers: settings.torrentMkbrrWorkers,
+      maxPieceMiB: uploadOptions.value('maxPiece')
     };
     ui.generateTorrentBtn.disabled = true;
     state.lastTorrentPath = '';

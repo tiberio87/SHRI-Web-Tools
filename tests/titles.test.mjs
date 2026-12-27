@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRenameTools, isUhdRelease } from '../app/renderer/rename.js';
+import { detectAudioMeta, mapAudioCodec } from '../app/renderer/media-utils.js';
 import { createMetadataTools } from '../app/renderer/metadata.js';
 import { applyFolderRenamePath, applyPathMappings, isSamePath, sanitizeName } from '../app/renderer/path-utils.js';
 import { buildMkvTitle, collectTrackEdits, formatEpisodeToken, pickReferenceLayout } from '../app/renderer/mkv-titles.js';
@@ -77,8 +78,35 @@ test('titolo: episodi, multi-episodio e stagioni', () => {
 test('nome file: punti, DDP e HDR10Plus', () => {
   assert.equal(
     file({ format: 'WEB-DL', service: 'NF', hdrTokens: ['HDR10+'] }),
-    'Il.Film.parte.2.2020.ITA-ENG.1080p.NF.WEB-DL.DDP.5.1.HDR10Plus.H.264-GRP'
+    'Il.Film.parte.2.2020.ITA-ENG.1080p.NF.WEB-DL.DDP5.1.HDR10Plus.H.264-GRP'
   );
+});
+
+test('audio: codec e Atmos riconosciuti da MediaInfo, scritti secondo le regole', () => {
+  const cases = [
+    [{ Format: 'E-AC-3', Format_Commercial_IfAny: 'Dolby Digital Plus with Dolby Atmos', Format_AdditionalFeatures: 'JOC' }, '5.1', 'DD+ 5.1 Atmos', 'DDP5.1.Atmos'],
+    [{ Format: 'E-AC-3', Format_Commercial_IfAny: 'Dolby Digital Plus' }, '2.0', 'DD+ 2.0', 'DDP2.0'],
+    [{ Format: 'AC-3', Format_Commercial_IfAny: 'Dolby Digital' }, '5.1', 'DD 5.1', 'DD5.1'],
+    [{ Format: 'AC-3', Format_Commercial_IfAny: 'Dolby Digital EX' }, '5.1', 'DD-EX 5.1', 'DD-EX.5.1'],
+    [{ Format: 'AAC', Format_AdditionalFeatures: 'LC' }, '2.0', 'AAC 2.0', 'AAC2.0'],
+    [{ Format: 'MLP FBA', Format_Commercial_IfAny: 'Dolby TrueHD with Dolby Atmos', Format_AdditionalFeatures: '16-ch' }, '7.1', 'TrueHD 7.1 Atmos', 'TrueHD.7.1.Atmos'],
+    [{ Format: 'DTS', Format_Commercial_IfAny: 'DTS-HD Master Audio', Format_AdditionalFeatures: 'XLL' }, '5.1', 'DTS-HD MA 5.1', 'DTS-HD.MA.5.1'],
+    [{ Format: 'DTS', Format_Commercial_IfAny: 'DTS-HD High Resolution Audio', Format_AdditionalFeatures: 'XBR' }, '5.1', 'DTS-HD HRA 5.1', 'DTS-HD.HRA.5.1'],
+    [{ Format: 'DTS', Format_Commercial_IfAny: 'DTS-HD MA + DTS:X', Format_AdditionalFeatures: 'XLL X' }, '7.1', 'DTS:X 7.1', 'DTSX.7.1'],
+    [{ Format: 'DTS', Format_Commercial_IfAny: 'DTS-HD MA + IMAX Enhanced', Format_AdditionalFeatures: 'XLL X IMAX' }, '7.1', 'DTS:X 7.1', 'DTSX.7.1'],
+    [{ Format: 'DTS', Format_Commercial_IfAny: 'DTS-ES Matrix', Format_AdditionalFeatures: 'ES' }, '6.1', 'DTS-ES 6.1', 'DTS-ES.6.1'],
+    [{ Format: 'DTS' }, '5.1', 'DTS 5.1', 'DTS.5.1'],
+    [{ Format: 'FLAC' }, '2.0', 'FLAC 2.0', 'FLAC.2.0'],
+    [{ Format: 'Opus' }, '2.0', 'OPUS 2.0', 'OPUS.2.0'],
+    [{ Format: 'MPEG Audio', Format_Profile: 'Layer 3' }, '2.0', 'MP3 2.0', 'MP3.2.0']
+  ];
+  for (const [track, audioChannels, inTitle, inFile] of cases) {
+    const form = { format: 'WEB-DL', service: 'NF', audioCodec: mapAudioCodec(track), audioMeta: detectAudioMeta(track), audioChannels };
+    assert.equal(title(form), `Il Film parte 2 2020 ITA - ENG 1080p NF WEB-DL ${inTitle} H.264-GRP`);
+    assert.equal(file(form), `Il.Film.parte.2.2020.ITA-ENG.1080p.NF.WEB-DL.${inFile}.H.264-GRP`);
+  }
+  // Remux: il codec audio è l'ultimo elemento, attaccato al gruppo.
+  assert.match(file({ format: 'Remux', source: 'BluRay' }), /H\.264\.DDP5\.1-GRP$/);
 });
 
 test('NoGroup solo se consentito', () => {
@@ -93,7 +121,7 @@ test('stagione: un nome per ogni episodio, in ordine, con avviso se manca il num
     { kind: 'dir', targetPath: '/m/Serie', videoFiles: names.map((name) => `/m/Serie/${name}`), mainVideo: `/m/Serie/${names[0]}` },
     form
   ).buildRenameTargets();
-  assert.equal(result.folderName, 'Serie.S01.ITA-ENG.1080p.NF.WEB-DL.DDP.5.1.H.264-GRP');
+  assert.equal(result.folderName, 'Serie.S01.ITA-ENG.1080p.NF.WEB-DL.DDP5.1.H.264-GRP');
   assert.deepEqual(result.fileRenames.slice(0, 3).map((item) => item.baseName.slice(0, 12)), ['Serie.S01E02', 'Serie.S01E03', 'Serie.S01E10']);
   assert.deepEqual(result.warnings, ['Stagione/episodio mancante per Speciale.mkv']);
 });

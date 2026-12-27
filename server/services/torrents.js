@@ -14,14 +14,15 @@ const BASE_NAME = 'BASE.torrent';
 const CONTENT_NAME = 'BASE.json';
 const MIN_PIECE_LENGTH = 16 * 1024;
 const MAX_PIECE_LENGTH = 16 * 1024 * 1024;
+const PIECE_SIZES_MIB = [1, 2, 4, 8, 16, 32, 64, 128];
 const MAX_PIECES = 100000;
 const MAX_TORRENT_SIZE = 2 * 1024 * 1024;
 const CANCELLED = 'Operazione annullata.';
 
 // Pezzi abbastanza grandi da tenere il .torrent sotto i 2 MB accettati dal tracker.
-function calculatePieceLength(totalBytes) {
+function calculatePieceLength(totalBytes, limit = MAX_PIECE_LENGTH) {
   let piece = MIN_PIECE_LENGTH;
-  while (piece < MAX_PIECE_LENGTH && totalBytes / piece > MAX_PIECES) {
+  while (piece < limit && totalBytes / piece > MAX_PIECES) {
     piece *= 2;
   }
   return piece;
@@ -63,7 +64,7 @@ function createTorrents({ guard, jobs, tools, getPasskey, onProgress = () => {},
     return { target, files };
   }
 
-  async function parse({ targetPath, outputDir, requestId, mkbrrWorkers }) {
+  async function parse({ targetPath, outputDir, requestId, mkbrrWorkers, maxPieceMiB }) {
     const target = await guard.resolveExisting(targetPath);
     if (guard.isRoot(target)) {
       throw new AppError(400, 'Scegli un file o una cartella dentro quelle configurate.');
@@ -80,14 +81,21 @@ function createTorrents({ guard, jobs, tools, getPasskey, onProgress = () => {},
       throw new AppError(400, 'Richiesta non valida.');
     }
     const workers = Math.max(0, Math.min(64, Math.round(Number(mkbrrWorkers) || 0)));
-    return { target, dir: await jobs.resolveDir(outputDir, { create: true }), passkey, id, workers };
+    const maxPiece = Number(maxPieceMiB) || 0;
+    if (maxPiece && !PIECE_SIZES_MIB.includes(maxPiece)) {
+      throw new AppError(400, 'Dimensione dei pezzi non valida.');
+    }
+    return { target, dir: await jobs.resolveDir(outputDir, { create: true }), passkey, id, workers, maxPiece: maxPiece * 1024 * 1024 };
   }
 
-  async function runMkbrr({ target, passkey, workers }, outputPath, signal, send) {
+  async function runMkbrr({ target, passkey, workers, maxPiece }, outputPath, signal, send) {
     let tail = '';
     const args = ['create', target, '-t', `${ANNOUNCE_BASE}${passkey}`, '-o', outputPath];
     if (workers) {
       args.push('--workers', String(workers));
+    }
+    if (maxPiece) {
+      args.push('--max-piece-length', String(Math.log2(maxPiece)));
     }
     const result = await run(tools.mkbrr, args, {
       signal,
@@ -102,7 +110,7 @@ function createTorrents({ guard, jobs, tools, getPasskey, onProgress = () => {},
     }
   }
 
-  function runWorker({ target, passkey }, totalBytes, outputPath, signal, send) {
+  function runWorker({ target, passkey, maxPiece }, totalBytes, outputPath, signal, send) {
     return new Promise((resolve, reject) => {
       const worker = new Worker(path.join(__dirname, 'torrent-worker.js'), {
         workerData: {
@@ -113,7 +121,7 @@ function createTorrents({ guard, jobs, tools, getPasskey, onProgress = () => {},
             private: true,
             name: path.basename(target),
             createdBy: 'SHRI-Tools',
-            pieceLength: calculatePieceLength(totalBytes)
+            pieceLength: calculatePieceLength(totalBytes, maxPiece || undefined)
           }
         }
       });

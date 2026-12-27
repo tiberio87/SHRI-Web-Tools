@@ -44,7 +44,7 @@ function createJobs({ outputDir }) {
   const isText = (name) => TEXT_FILES.has(name);
   const isTorrent = (name) => /\.torrent$/i.test(name);
   const isNfo = (name) => /\.nfo$/i.test(name);
-  const isScreenshot = (name) => /\.png$/i.test(name);
+  const isScreenshot = (name) => /\.(png|jpe?g)$/i.test(name);
 
   return {
     resolveDir,

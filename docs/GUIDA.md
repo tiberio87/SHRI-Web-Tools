@@ -9,8 +9,20 @@ Dettagli su ogni funzione di SHRI-Web-Tools. Per installarlo e fare il primo upl
 - **In alto** il nome del file scelto. **Chiudi file** lo toglie dall'app senza toccarlo.
 - **Al centro** i dati del file scelto: compaiono solo dopo la scelta.
 - **Su telefono e tablet** l'elenco dei file si chiude dopo la scelta; **Cambia** lo riapre. Le opzioni sono in fondo alla pagina e **Upload** resta sempre in basso, al centro.
-- **A destra**, in Upload, le opzioni: Anonimo, Personal release, Coda moderazione, Internal, Refundable, Double Upload, Free. Valgono finché non le cambi; **Salva come predefinite** le ripropone a ogni apertura. Restano modificabili anche nel riepilogo prima dell'upload.
+- **A destra**, in Upload, le [opzioni](#opzioni-upload) di questo upload. Restano modificabili anche nel riepilogo finale le principali: Anonimo, Personal release, Coda moderazione, Internal, Refundable, Free, Double Upload.
 - **Impostazioni** è una pagina divisa per categorie. Le modifiche valgono dopo **Salva impostazioni**; un punto sull'icona segnala quelle non salvate.
+
+## Opzioni upload
+
+Le opzioni sono divise in gruppi: un clic sul titolo apre o chiude il gruppo. Puoi cercarle per nome o sigla, filtrarle per Film, Serie TV o Disco e portare in cima le preferite con la stella. Il pulsante con le frecce allarga il pannello.
+
+- **Tracker**: oltre alle opzioni già presenti, durata in giorni di Free e Double Upload, In evidenza e In cima. Tutte queste, con Internal, Free, Double Upload e Refundable, sono riservate a staff e internal: agli altri il tracker le ignora senza dare errore.
+- **Titolo**: tag del gruppo; togliere anno, stagione, edizione o tag dal titolo sul tracker. Non cambia i nomi dei file.
+- **Screenshot**: numero, fotogrammi scelti (`1250` oppure `0:12:30`), host immagini e cartella con le immagini dei menu del disco. I menu si aggiungono agli screenshot, non li sostituiscono.
+- **Descrizione**: testo aggiuntivo, anche preso da un `.txt` o `.nfo`.
+- **Torrent e client**: dimensione massima dei pezzi, tag in qBittorrent, non inviare al client.
+
+**Salva come predefinite** conserva le opzioni valide per ogni upload: quelle del tracker (tranne durate, In evidenza e In cima), la dimensione dei pezzi e il tag di qBittorrent. Le altre valgono solo per il file scelto e si azzerano quando ne scegli un altro.
 
 ## Torrent e client
 
@@ -64,6 +76,7 @@ Ogni upload resta qui, anche quando il tracker lo rifiuta: in quel caso vedi il 
 - Compatibile con **qBittorrent 5.2.0+** (gestione cookie `QBT_SID_<porta>`, header CSRF, risposta HTTP 204).
 - **Seed immediato**: SHRI-Tools rileva la versione WebAPI di qBittorrent e usa `skip_checking` fino alla WebAPI 2.15.x oppure `seedMode` dalla WebAPI 2.16.0 (qBittorrent 5.3+). In questo modo i torrent creati da file già presenti possono partire in seeding senza un nuovo controllo hash.
 - **Flag upload avanzati** nella schermata di conferma: Upload anonimo, Personal release, Coda moderazione, Internal, Refundable, Free (%), Double Upload.
+- **Canali audio nei nomi dei file**: attaccati per DDP, DD e AAC (`DDP5.1.Atmos`), separati per gli altri (`TrueHD.7.1.Atmos`, `DTS-HD.MA.5.1`). Il titolo sul tracker segue invece le regole: `DD+ 5.1 Atmos`.
 - **Mapping percorsi multipli** locale/remoto quando il client gira su un'altra macchina.
 - **BBCode con link tracker**: la sezione LINKS include IMDb, TMDb e — per le serie TV — TheTVDB.
 - **Sezioni Extra Encode**: per le release **Encode** (x264/x265) la finestra chiede se inserire nel BBCode la **sorgente** (`--- SORGENTE ---`), la **comparazione screen** (`--- COMPARAZIONE ---`, es. link slow.pics) e il **log dell'encode** (`--- ENCODE NOTES ---`). Le sezioni compaiono tra RELEASE NOTES e SHOUTOUTS solo quando compilate.

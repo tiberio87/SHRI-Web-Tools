@@ -272,6 +272,13 @@ export function createRenameTools(deps) {
       }
     }
 
+    // Nei nomi dei file DDP, DD e AAC portano i canali attaccati (DDP5.1.Atmos), gli altri no (TrueHD.7.1.Atmos).
+    if (data.tokenStyle !== 'title' && data.audioChannels && /^(DD\+|DD|AAC)$/.test(data.audioCodec)) {
+      const codec = data.audioCodec === 'DD+' ? 'DDP' : data.audioCodec;
+      const index = tokens.findIndex((token, i) => token === codec && tokens[i + 1] === data.audioChannels);
+      tokens.splice(index, 2, `${codec}${data.audioChannels}`);
+    }
+
     const tag = data.tag ? data.tag.replace(/^[\-\s]+/, '') : '';
     const allowNoGroupTag = data.allowNoGroupTag === true;
     if (tag && tokens.length && (allowNoGroupTag || tag.toLowerCase() !== 'nogroup')) {
@@ -289,7 +296,9 @@ export function createRenameTools(deps) {
       name = name.replace(/\s+/g, ' ').trim();
     }
 
-    return sanitizeName(name);
+    const clean = sanitizeName(name);
+    // Nel titolo sul tracker i due punti sono ammessi e la regola 9.5.17 li vuole.
+    return data.tokenStyle === 'title' && data.audioCodec === 'DTS:X' ? clean.replace(/\bDTSX\b/, 'DTS:X') : clean;
   }
 
   function getMissingRenameRequirements(form) {

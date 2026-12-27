@@ -14,8 +14,9 @@ const MAX_DOWNLOADS = 500;
 const UPLOAD_FIELDS = [
   'name', 'description', 'mediainfo', 'bdinfo', 'category_id', 'type_id', 'resolution_id', 'season_number', 'episode_number',
   'tmdb', 'imdb', 'tvdb', 'mal', 'igdb', 'anonymous', 'personal_release', 'mod_queue_opt_in', 'stream', 'sd', 'keywords',
-  'internal', 'refundable', 'featured', 'free', 'doubleup', 'sticky'
+  'internal', 'refundable', 'featured', 'free', 'fl_until', 'doubleup', 'du_until', 'sticky'
 ];
+const DAY_FIELDS = new Set(['fl_until', 'du_until']);
 
 // Il link di download contiene la chiave RSS dell'utente: al browser arriva senza.
 const DOWNLOAD_LINK = /\/torrents?\/download\/(\d+)[./]([A-Za-z0-9]+)/;
@@ -157,6 +158,9 @@ function createTracker({ settings, jobs, torrents, scene, dataDir }) {
       }
       if (typeof value !== 'string' && typeof value !== 'number') {
         throw new AppError(400, `Valore non valido per "${field}".`);
+      }
+      if (DAY_FIELDS.has(field) && !(Number.isInteger(Number(value)) && value >= 1 && value <= 365)) {
+        throw new AppError(400, 'La durata in giorni va da 1 a 365.');
       }
       form.append(field, String(value));
     }
