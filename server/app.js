@@ -10,6 +10,7 @@ const { AppError } = require('./errors');
 const { createEvents } = require('./events');
 const { createPathGuard } = require('./paths');
 const { createApiRoutes } = require('./routes/api');
+const { createArr } = require('./services/arr');
 const { createApiKeys } = require('./services/api-keys');
 const { createBdInfo } = require('./services/bdinfo');
 const { createFiles } = require('./services/files');
@@ -101,6 +102,7 @@ function createApp(config, { log = console } = {}) {
     onProgress: (data) => events.send('torrent-progress', data)
   });
   const scene = createScene({ cacheDir: path.join(config.dataDir, 'cache', 'srrdb'), jobs });
+  const arr = createArr({ guard, settings });
   const bdinfo = createBdInfo({ guard, tools, onProgress: (data) => events.send('bdinfo-progress', data) });
 
   app.use((_req, res, next) => {
@@ -147,6 +149,7 @@ function createApp(config, { log = console } = {}) {
       jobs,
       screenshots,
       bdinfo,
+      arr,
       metadata,
       apiKeys: createApiKeys({ getSecret }),
       scene,

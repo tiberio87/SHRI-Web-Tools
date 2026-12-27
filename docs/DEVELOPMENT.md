@@ -50,6 +50,7 @@ app/renderer/*.js -> window.api (app/web-api.js) -> server/routes/api.js -> serv
 | Descrizione BBCode | `bbcode.js` | |
 | Torrent | `upload-kit.js` | `torrents.js`, `torrent-worker.js` |
 | Duplicati, analisi, upload | `dupe-check.js`, `tracker-analysis.js`, `upload-kit.js`, `upload-options.js` | `tracker.js` |
+| Radarr e Sonarr | `arr-tools.js` | `arr.js` |
 | Client torrent | `upload-kit.js` | `torrent-clients.js`, `qbittorrent-api.js` |
 | Storico | `upload-history.js` | `upload-history.js` |
 

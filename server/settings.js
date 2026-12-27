@@ -19,6 +19,8 @@ const SECRET_SETTING_KEYS = [
   'unit3dApiKey',
   'qbitPassword',
   'transmissionPassword',
+  'radarrApiKey',
+  'sonarrApiKey',
   'torrentPasskey'
 ];
 
@@ -68,6 +70,13 @@ const DEFAULT_SETTINGS = {
   transmissionSavePath: '',
   transmissionAutoStart: true,
   transmissionPathMappings: [],
+  radarrUrl: '',
+  radarrPathMappings: [],
+  radarrCategory: 'radarr',
+  sonarrUrl: '',
+  sonarrPathMappings: [],
+  sonarrCategory: 'tv-sonarr',
+  arrAfterUpload: false,
   mkvTaggerEncoder: 'SHRI'
 };
 

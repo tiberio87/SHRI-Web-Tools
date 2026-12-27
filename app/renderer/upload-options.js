@@ -43,6 +43,7 @@ export const OPTIONS = [
 
   { id: 'maxPiece', group: 'torrent', saved: 'torrentMaxPieceMiB', label: 'Dimensione massima dei pezzi', flag: '--max-piece-size', type: 'select', number: true, choices: [[0, 'Automatica'], ...[1, 2, 4, 8, 16, 32, 64, 128].map((size) => [size, `${size} MiB`])], help: 'Vale per il prossimo .torrent che generi.' },
   { id: 'qbitTag', group: 'torrent', saved: 'qbitTag', label: 'Tag in qBittorrent', flag: '--qbit-tag', type: 'text', placeholder: 'nessuno', help: 'Più tag separati da virgola. Transmission non lo usa.' },
+  { id: 'arrAfterUpload', group: 'torrent', saved: 'arrAfterUpload', label: 'Categoria di Radarr o Sonarr', flag: '--arr', help: 'Dopo l’upload il torrent va in qBittorrent con la loro categoria, così lo importano da soli. Transmission non la usa.' },
   { id: 'noClient', group: 'torrent', file: true, label: 'Non inviare al client', flag: '--no-seed', help: 'Dopo l’upload disattiva l’invio al client torrent.' }
 ];
 

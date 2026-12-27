@@ -24,6 +24,7 @@ import {
   getDvdSource
 } from './renderer/parsing-tools.js';
 import { createUploadKit } from './renderer/upload-kit.js';
+import { createArrTools } from './renderer/arr-tools.js';
 import { createUploadHistory } from './renderer/upload-history.js';
 import { createMetadataTools, hasCjkChars } from './renderer/metadata.js';
 import { detectNameTags, detectService } from './renderer/name-tags.js';
@@ -2229,6 +2230,7 @@ async function loadPath(targetPath) {
   await sceneManager.runSceneDetection();
   mkvTagger?.syncMetadata();
   mkvTagger?.syncTitle();
+  arrTools.update();
   // Finalizza il piano di rinomina (format/source/nome) prima di eventuali
   // operazioni successive.
   await refreshPreview();
@@ -2291,6 +2293,16 @@ const uploadKit = createUploadKit({
 });
 uploadKit.initUploadKitEvents();
 
+const arrTools = createArrTools({
+  ui,
+  loadSettings,
+  getSettings,
+  getFormState,
+  isFullDisc: () => ui.formatSelect.value === 'Full Disc',
+  setHint,
+  showToast
+});
+
 // ===== Storico upload =====
 const uploadHistory = createUploadHistory({
   ui,
@@ -2336,6 +2348,7 @@ function refreshMainUploadTitle() {
   }
   ui.mainUploadTitleInput.value = title || '-';
   mkvTagger?.syncTitle();
+  arrTools.update();
   if (ui.mainUploadTitleHint) {
     ui.mainUploadTitleHint.textContent = overridden ? 'Titolo modificato manualmente.' : '';
   }
@@ -2858,6 +2871,7 @@ ui.saveSettingsBtn.addEventListener('click', async () => {
     return;
   }
   applySettingsToUI(loadSettings());
+  arrTools.update();
   showToast('Impostazioni salvate.', 'success');
   refreshSettingsSnapshot();
 });

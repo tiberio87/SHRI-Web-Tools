@@ -219,6 +219,7 @@ Impostazioni e storico restano in `/data`. Per fermarti a una versione precisa u
 |---|---|
 | Capire l'interfaccia | [Interfaccia](docs/GUIDA.md#interfaccia) |
 | Collegare un client su un altro server | [Torrent e client](docs/GUIDA.md#torrent-e-client) |
+| Mandare un file a Radarr o Sonarr | [Radarr e Sonarr](docs/GUIDA.md#radarr-e-sonarr) |
 | Sistemare i tag di una stagione | [Tag MKV](docs/GUIDA.md#tag-mkv) |
 | Conoscere ogni funzione nel dettaglio | [Funzioni principali](docs/GUIDA.md#funzioni-principali) |
 | Sapere a cosa serve un'impostazione | [Impostazioni](docs/GUIDA.md#impostazioni-panoramica) |

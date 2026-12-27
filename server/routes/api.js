@@ -13,7 +13,7 @@ const streamingServices = JSON.parse(fs.readFileSync(path.join(__dirname, '../..
 
 function createApiRoutes(services) {
   const { guard, resolveVideo, settings, files, rename, mkv, events, runExclusive } = services;
-  const { jobs, screenshots, bdinfo, metadata, apiKeys, scene, tasks } = services;
+  const { jobs, screenshots, bdinfo, arr, metadata, apiKeys, scene, tasks } = services;
   const { torrents, tracker, torrentClients, uploadHistory, updates } = services;
   const readTextFile = createTextFile({ guard });
   const router = express.Router();
@@ -106,6 +106,17 @@ function createApiRoutes(services) {
 
   route('post', '/client/test', (body) => torrentClients.test(body));
   route('post', '/client/add', (body) => torrentClients.add(body));
+
+  route('post', '/arr/test', (body) => arr.test(body));
+  route('post', '/arr/preview', (body) => {
+    const job = arr.parse(body);
+    return tasks.start(() => arr.preview(job));
+  });
+  route('post', '/arr/import', (body) => {
+    const job = arr.parse(body);
+    // Esclusivo: rinominare durante la copia la farebbe fallire a metà.
+    return tasks.start(() => runExclusive(`importazione in ${job.app.name}`, () => arr.run(job)));
+  });
 
   route('get', '/uploads', () => uploadHistory.list());
   route('post', '/uploads', (body) => uploadHistory.add(body));

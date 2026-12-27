@@ -56,6 +56,9 @@ export function createUploadKit(deps) {
   const loadSettings = () => uploadOptions.applyTo(deps.loadSettings());
 
   let uploadMiMode = 'short';
+  let lastArrService = '';
+  let lastArrCategory = '';
+  let lastUsualCategory = '';
   let uploadMiShortCache = '';
   let uploadMiFullCache = '';
   let uploadMiCopyLabel = 'MediaInfo copiato.';
@@ -612,26 +615,44 @@ export function createUploadKit(deps) {
     }) || '';
   }
 
+  const getArrService = (uploadCategory) => (String(uploadCategory || '').toUpperCase() === 'TV' ? 'sonarr' : 'radarr');
+
   function populateQbitCategorySelect(settings, uploadCategory) {
     const categoryRow = document.getElementById('qbitCategoryRow');
-    if (!ui.qbitCategorySelect) return;
+    const select = ui.qbitCategorySelect;
     const cats = parseQbitCategories(settings);
-    if (cats.length <= 1) {
-      if (categoryRow) categoryRow.classList.add('hidden');
-      return;
+    const service = getArrService(uploadCategory);
+    const preferArr = uploadOptions.value('arrAfterUpload');
+    lastArrCategory = '';
+    if (settings.torrentClient !== 'transmission' && (preferArr || settings[`${service}Url`])) {
+      lastArrCategory = settings[`${service}Category`] || '';
     }
-    ui.qbitCategorySelect.innerHTML = '';
-    cats.forEach((cat) => {
-      const opt = document.createElement('option');
-      opt.value = cat;
-      opt.textContent = cat;
-      ui.qbitCategorySelect.appendChild(opt);
-    });
-    const autoMatch = pickQbitCategoryForUpload(cats, uploadCategory);
-    if (autoMatch) {
-      ui.qbitCategorySelect.value = autoMatch;
+    lastArrService = service;
+    const usual = pickQbitCategoryForUpload(cats, uploadCategory) || cats[0] || '';
+    select.replaceChildren();
+    // Senza categorie configurate resta possibile non usarne nessuna.
+    for (const category of cats.length ? cats : ['']) {
+      select.append(new Option(category || 'Nessuna', category));
     }
-    if (categoryRow) categoryRow.classList.remove('hidden');
+    if (lastArrCategory && !cats.includes(lastArrCategory)) {
+      select.append(new Option(`${lastArrCategory} (importa in ${service === 'sonarr' ? 'Sonarr' : 'Radarr'})`, lastArrCategory));
+    }
+    select.value = preferArr && lastArrCategory ? lastArrCategory : usual;
+    lastUsualCategory = usual === lastArrCategory ? cats.find((category) => category !== lastArrCategory) || '' : usual;
+    categoryRow.classList.toggle('hidden', settings.torrentClient === 'transmission' || select.options.length <= 1);
+  }
+
+  // Un file già importato non va rimandato: resterebbe bloccato nella loro coda.
+  async function chooseClientCategory(settings) {
+    const category = ui.qbitCategorySelect.value;
+    if (!category || category !== lastArrCategory || !settings[`${lastArrService}Url`]) {
+      return { category };
+    }
+    const meta = state.metadata || {};
+    const preview = await window.api.arrPreview({ service: lastArrService, path: state.targetPath, tmdbId: meta.tmdbId, tvdbId: lastArrService === 'sonarr' ? meta.tvdbSeriesId : '' });
+    return preview?.inLibrary
+      ? { category: lastUsualCategory, note: ` È già in ${lastArrService === 'sonarr' ? 'Sonarr' : 'Radarr'}: categoria ${lastUsualCategory || 'non usata'}.` }
+      : { category };
   }
 
   function getJobFileTitle() {
@@ -757,8 +778,7 @@ export function createUploadKit(deps) {
     }
     runPostUploadAction('Scarico il .torrent e lo invio al client…', async () => {
       await ensureTrackerTorrent();
-      const categories = isTransmission ? [] : parseQbitCategories(settings);
-      const category = categories.length > 1 ? ui.qbitCategorySelect?.value || categories[0] : categories[0] || '';
+      const { category, note = '' } = isTransmission ? { category: '' } : await chooseClientCategory(settings);
       const payload = { torrentPath: lastTrackerTorrentPath, savePath, category, tag: isTransmission ? '' : uploadOptions.value('qbitTag') };
       const result = await window.api.clientAddTorrent(payload);
       logDebug?.('client add', { client, ...payload, result });
@@ -766,7 +786,7 @@ export function createUploadKit(deps) {
         throw new Error(result?.error || 'Errore invio al client.');
       }
       showToast('Torrent inviato al client.', 'success');
-      setPostUploadHint(`Inviato al client: ${result.message || 'OK'}`);
+      setPostUploadHint(`Inviato al client: ${result.message || 'OK'}${note}`);
       sentToClient = true;
     });
   }

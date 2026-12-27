@@ -75,7 +75,7 @@ test('qBittorrent: errori comprensibili e test con password salvata', async (t) 
   assert.deepEqual(await clients.test({ ...base, password: SECRET_PLACEHOLDER }), { ok: true, version: '5.1.0' });
   assert.equal((await clients.test({ ...base, password: 'sbagliata' })).error, 'Username o password errati.');
   assert.ok(requests.length);
-  assert.match((await clients.test({ ...base, port: '1', password: 'x' })).error, /non raggiungibile/);
+  assert.match((await clients.test({ ...base, port: '1', password: 'x' })).error, /non è raggiungibile/);
 });
 
 test('Transmission: sessione, credenziali e invio', async (t) => {

@@ -58,6 +58,8 @@ export function createSettingsTools({
     const settings = window.api.getSettings();
     settings.qbitPathMappings = normalizePathMappings(settings.qbitPathMappings);
     settings.transmissionPathMappings = normalizePathMappings(settings.transmissionPathMappings);
+    settings.radarrPathMappings = normalizePathMappings(settings.radarrPathMappings);
+    settings.sonarrPathMappings = normalizePathMappings(settings.sonarrPathMappings);
     return settings;
   }
 
@@ -75,7 +77,7 @@ export function createSettingsTools({
   }
 
   function pathMapContainer(client) {
-    return client === 'transmission' ? ui.transmissionPathMapList : ui.qbitPathMapList;
+    return ui[`${client}PathMapList`];
   }
 
   function createPathMapRow(client, local = '', remote = '') {
@@ -96,7 +98,7 @@ export function createSettingsTools({
     const remoteInput = document.createElement('input');
     remoteInput.type = 'text';
     remoteInput.className = 'path-map-remote';
-    remoteInput.placeholder = 'Percorso sul client (es. /mnt/media/serie)';
+    remoteInput.placeholder = `Percorso ${{ radarr: 'in Radarr', sonarr: 'in Sonarr' }[client] || 'sul client'} (es. /mnt/media/serie)`;
     remoteInput.value = remote;
 
     const removeBtn = document.createElement('button');
@@ -160,11 +162,8 @@ export function createSettingsTools({
   }
 
   function initPathMapUi() {
-    if (ui.qbitPathMapAddBtn) {
-      ui.qbitPathMapAddBtn.addEventListener('click', () => addPathMapRow('qbit'));
-    }
-    if (ui.transmissionPathMapAddBtn) {
-      ui.transmissionPathMapAddBtn.addEventListener('click', () => addPathMapRow('transmission'));
+    for (const client of ['qbit', 'transmission', 'radarr', 'sonarr']) {
+      ui[`${client}PathMapAddBtn`].addEventListener('click', () => addPathMapRow(client));
     }
   }
 
@@ -494,6 +493,12 @@ export function createSettingsTools({
       ui.transmissionAutoStartToggle.checked = settings.transmissionAutoStart !== false;
     }
     renderPathMapRows('transmission', settings.transmissionPathMappings);
+    for (const service of ['radarr', 'sonarr']) {
+      ui[`${service}UrlInput`].value = settings[`${service}Url`] || '';
+      ui[`${service}ApiKeyInput`].value = settings[`${service}ApiKey`] || '';
+      ui[`${service}CategoryInput`].value = settings[`${service}Category`] || '';
+      renderPathMapRows(service, settings[`${service}PathMappings`]);
+    }
     updateQbitMappingHint(settings);
     if (ui.settingsAnnounceInput) {
       const passkey = settings.torrentPasskey || '';
@@ -591,6 +596,12 @@ export function createSettingsTools({
       transmissionSavePath: ui.transmissionSavePathInput?.value.trim() || '',
       transmissionAutoStart: Boolean(ui.transmissionAutoStartToggle?.checked),
       transmissionPathMappings: readPathMapRows('transmission'),
+      ...Object.fromEntries(['radarr', 'sonarr'].flatMap((service) => [
+        [`${service}Url`, ui[`${service}UrlInput`].value.trim()],
+        [`${service}ApiKey`, ui[`${service}ApiKeyInput`].value.trim()],
+        [`${service}Category`, ui[`${service}CategoryInput`].value.trim()],
+        [`${service}PathMappings`, readPathMapRows(service)]
+      ])),
       torrentPasskey: passkey,
       torrentAnnounceUrl: announceUrl,
       torrentMkbrrPath: ui.settingsMkbrrPathInput?.value.trim() || '',

@@ -99,6 +99,14 @@ tests/
   originale sia libero.
 - I percorsi su Linux distinguono maiuscole e minuscole.
 
+## Radarr e Sonarr
+
+- Importazione diretta con il loro comando `ManualImport`, sempre `importMode: copy`:
+  `auto` e `move` sposterebbero l'originale, che può essere in seed.
+- Quel comando ignora i motivi di rifiuto e sostituisce il file in libreria:
+  l'anteprima li mostra e l'importazione ricontrolla il piano (409 se è cambiato).
+- Dopo l'upload vero basta la loro categoria in qBittorrent: niente torrent finti.
+
 ## Tag MKV
 
 - `mkvmerge -J` per leggere, `mkvpropedit` per scrivere; codice d'uscita 1 =

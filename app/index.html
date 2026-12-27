@@ -105,6 +105,7 @@
       <a href="#impostazioni/immagini" data-page-link="immagini" data-title="Host immagini" data-subtitle="Dove si caricano gli screenshot.">Host immagini</a>
       <a href="#impostazioni/torrent" data-page-link="torrent" data-title="Creazione torrent" data-subtitle="Come si genera il .torrent.">Creazione torrent</a>
       <a href="#impostazioni/client" data-page-link="client" data-title="Client torrent" data-subtitle="Dove inviare il .torrent dopo l’upload.">Client torrent</a>
+      <a href="#impostazioni/arr" data-page-link="arr" data-title="Radarr e Sonarr" data-subtitle="Dove importare film e serie.">Radarr e Sonarr</a>
       <h2>Tracker</h2>
       <a href="#impostazioni/shareisland" data-page-link="shareisland" data-title="ShareIsland" data-subtitle="Credenziali del tracker.">ShareIsland</a>
       <a href="#impostazioni/id" data-page-link="id" data-title="ID personalizzati" data-subtitle="Correzioni agli ID di categorie, tipi e risoluzioni.">ID personalizzati</a>
@@ -1053,6 +1054,98 @@
               </div>
             </div>
           </section>
+          <section class="settings-card client-section" data-page="arr">
+            <header>
+              <div>
+                <h2>Radarr</h2>
+              </div>
+              <div class="settings-card-actions">
+                <div id="radarrTestHint" class="hint" role="status"></div>
+                <button id="radarrTestBtn" class="secondary small" type="button">Test connessione</button>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="radarrUrlInput">Indirizzo</label>
+                  <button class="info-tip" type="button" aria-label="Come lo raggiunge questo server, non il tuo browser. Comprendi l’eventuale percorso di base." data-tip="Come lo raggiunge questo server, non il tuo browser. Comprendi l’eventuale percorso di base.">i</button>
+                </div>
+                <input id="radarrUrlInput" type="text" placeholder="http://radarr:7878" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="radarrApiKeyInput">API key</label>
+                  <button class="info-tip" type="button" aria-label="In Radarr: Settings, General, API Key." data-tip="In Radarr: Settings, General, API Key.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="radarrApiKeyInput" type="password" placeholder="API key" autocomplete="new-password" />
+                  <button class="icon-button" type="button" data-target="radarrApiKeyInput" aria-label="Mostra: API key Radarr"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="radarrCategoryInput">Categoria in qBittorrent</label>
+                  <button class="info-tip" type="button" aria-label="Quella che Radarr controlla: in Radarr, Settings, Download Clients. Serve solo per mandargli il torrent dopo l’upload." data-tip="Quella che Radarr controlla: in Radarr, Settings, Download Clients. Serve solo per mandargli il torrent dopo l’upload.">i</button>
+                </div>
+                <input id="radarrCategoryInput" type="text" placeholder="radarr" autocomplete="off" />
+              </div>
+              <div class="setting wide">
+                <div class="setting-head">
+                  <span class="setting-label">Mapping percorsi</span>
+                  <button class="info-tip" type="button" aria-label="A sinistra la cartella vista da questa app, a destra la stessa cartella vista da Radarr." data-tip="A sinistra la cartella vista da questa app, a destra la stessa cartella vista da Radarr.">i</button>
+                </div>
+                <div id="radarrPathMapList" class="path-map-list"></div>
+                <button id="radarrPathMapAddBtn" class="secondary small path-map-add" type="button">+ Aggiungi mapping</button>
+                <div class="hint">Serve solo se Radarr vede i film con un percorso diverso.</div>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card client-section" data-page="arr">
+            <header>
+              <div>
+                <h2>Sonarr</h2>
+              </div>
+              <div class="settings-card-actions">
+                <div id="sonarrTestHint" class="hint" role="status"></div>
+                <button id="sonarrTestBtn" class="secondary small" type="button">Test connessione</button>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="sonarrUrlInput">Indirizzo</label>
+                  <button class="info-tip" type="button" aria-label="Come lo raggiunge questo server, non il tuo browser. Comprendi l’eventuale percorso di base." data-tip="Come lo raggiunge questo server, non il tuo browser. Comprendi l’eventuale percorso di base.">i</button>
+                </div>
+                <input id="sonarrUrlInput" type="text" placeholder="http://sonarr:8989" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="sonarrApiKeyInput">API key</label>
+                  <button class="info-tip" type="button" aria-label="In Sonarr: Settings, General, API Key." data-tip="In Sonarr: Settings, General, API Key.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="sonarrApiKeyInput" type="password" placeholder="API key" autocomplete="new-password" />
+                  <button class="icon-button" type="button" data-target="sonarrApiKeyInput" aria-label="Mostra: API key Sonarr"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="sonarrCategoryInput">Categoria in qBittorrent</label>
+                  <button class="info-tip" type="button" aria-label="Quella che Sonarr controlla: in Sonarr, Settings, Download Clients. Serve solo per mandargli il torrent dopo l’upload." data-tip="Quella che Sonarr controlla: in Sonarr, Settings, Download Clients. Serve solo per mandargli il torrent dopo l’upload.">i</button>
+                </div>
+                <input id="sonarrCategoryInput" type="text" placeholder="tv-sonarr" autocomplete="off" />
+              </div>
+              <div class="setting wide">
+                <div class="setting-head">
+                  <span class="setting-label">Mapping percorsi</span>
+                  <button class="info-tip" type="button" aria-label="A sinistra la cartella vista da questa app, a destra la stessa cartella vista da Sonarr." data-tip="A sinistra la cartella vista da questa app, a destra la stessa cartella vista da Sonarr.">i</button>
+                </div>
+                <div id="sonarrPathMapList" class="path-map-list"></div>
+                <button id="sonarrPathMapAddBtn" class="secondary small path-map-add" type="button">+ Aggiungi mapping</button>
+                <div class="hint">Serve solo se Sonarr vede le serie con un percorso diverso.</div>
+              </div>
+            </div>
+          </section>
           <section class="settings-card" data-page="shareisland">
             <header>
               <div>
@@ -1116,6 +1209,7 @@
       </main>
 
       <div class="upload-bar" data-in="upload">
+        <button id="arrSendBtn" class="secondary" type="button" hidden>Invia a Radarr</button>
         <button id="openUploadWizardBtn" class="primary" type="button">Upload</button>
       </div>
     </div>
@@ -1222,6 +1316,21 @@
         Seleziona i badge qui sotto per aggiungerli o rimuoverli dalla lista dei tuoi tag.
       </div>
       <div id="groupDefaultsList" class="group-list"></div>
+    </div>
+  </div>
+
+  <div id="arrModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="arrTitle">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content rename-modal">
+      <div class="modal-header">
+        <h2 id="arrTitle"></h2>
+      </div>
+      <div id="arrList" class="arr-list"></div>
+      <div id="arrHint" class="hint" role="status"></div>
+      <div class="confirm-actions">
+        <button id="arrCloseBtn" class="secondary" type="button">Chiudi</button>
+        <button id="arrImportBtn" class="primary" type="button">Importa</button>
+      </div>
     </div>
   </div>
 

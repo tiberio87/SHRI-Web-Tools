@@ -519,8 +519,55 @@ body:not(.light) .theme-switch .icon-moon {
   background: var(--panel);
 }
 
+.upload-bar {
+  gap: 10px;
+}
+
 .upload-bar button {
-  width: min(320px, 100%);
+  flex: 0 1 320px;
+}
+
+.upload-bar button[hidden] {
+  display: none;
+}
+
+/* ===== Radarr e Sonarr ===== */
+.arr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.arr-list:empty {
+  display: none;
+}
+
+.arr-item {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.arr-item.is-skipped strong {
+  color: var(--muted);
+}
+
+.arr-file,
+.arr-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.arr-warning {
+  color: var(--accent);
+  font-size: 12px;
 }
 
 .app:not([data-source="file"], [data-source="dir"]) .upload-bar,

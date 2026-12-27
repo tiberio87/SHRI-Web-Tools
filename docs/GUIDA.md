@@ -20,7 +20,7 @@ Le opzioni sono divise in gruppi: un clic sul titolo apre o chiude il gruppo. Pu
 - **Titolo**: tag del gruppo; togliere anno, stagione, titolo dell’episodio, edizione o tag dal titolo sul tracker. Non cambia i nomi dei file.
 - **Screenshot**: numero, fotogrammi scelti (`1250` oppure `0:12:30`), host immagini e cartella con le immagini dei menu del disco. I menu si aggiungono agli screenshot, non li sostituiscono.
 - **Descrizione**: testo aggiuntivo, anche preso da un `.txt` o `.nfo`.
-- **Torrent e client**: dimensione massima dei pezzi, tag in qBittorrent, non inviare al client.
+- **Torrent e client**: dimensione massima dei pezzi, tag in qBittorrent, categoria di Radarr o Sonarr, non inviare al client.
 
 **Salva come predefinite** conserva le opzioni valide per ogni upload: quelle del tracker (tranne durate, In evidenza e In cima), la dimensione dei pezzi e il tag di qBittorrent. Le altre valgono solo per il file scelto e si azzerano quando ne scegli un altro.
 
@@ -30,6 +30,17 @@ Le opzioni sono divise in gruppi: un clic sul titolo apre o chiude il gruppo. Pu
 - mkbrr è il generatore predefinito; se fallisce si usa quello interno, più lento.
 - qBittorrent o Transmission possono stare su un altro server. In **Mapping percorsi** indica a sinistra la cartella come la vede questa app (per esempio `/film`) e a destra come la vede il client (per esempio `/mnt/nas/film`).
 - Se il client gira sul computer che ospita il container, come host usa il suo indirizzo IP oppure `host.docker.internal` (Docker Desktop): `127.0.0.1` è il container stesso.
+
+## Radarr e Sonarr
+
+Si configurano in **Impostazioni → Radarr e Sonarr**: indirizzo, API key e, se vedono i file con un percorso diverso, il mapping. Il film o la serie deve essere già nella loro libreria.
+
+- **Senza condividere**: accanto a **Upload** c'è **Invia a Radarr** per i film o **Invia a Sonarr** per serie e anime. Una finestra mostra a quale film o episodio va ogni file e avvisa se ne sostituisce uno già in libreria; dopo **Importa** ci pensano loro. Non serve un torrent.
+- **L'originale non si sposta mai**. Se in Radarr o Sonarr gli hardlink sono attivi e i file stanno sullo stesso disco, non si occupa altro spazio.
+- **Dopo l'upload**: nella finestra finale puoi scegliere per qBittorrent la categoria di Radarr o Sonarr, così importano da soli il torrent vero. L'opzione **Categoria di Radarr o Sonarr** la propone sempre. Se il file è già nella loro libreria si usa la categoria normale.
+- Per l'import dopo l'upload Radarr e Sonarr devono avere qBittorrent fra i loro client, con la stessa categoria. Se lì è attiva la rimozione dei download completati, a fine seed possono togliere il torrent.
+- I dischi interi (`BDMV`, `VIDEO_TS`) non si possono importare.
+- Con un hardlink libreria e originale sono lo stesso file: i tag MKV scritti su uno cambiano anche l'altro.
 
 ## Tag MKV
 

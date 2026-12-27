@@ -13,7 +13,7 @@ const { getQbitSeedingParameterName } = require('./qbittorrent-api');
 const TIMEOUT_MS = 30000;
 
 // http nativo: permette i certificati self-signed quando l'utente li autorizza.
-async function request(url, { method = 'GET', headers = {}, body, allowInsecure = false } = {}) {
+async function request(url, { method = 'GET', headers = {}, body, allowInsecure = false, name = 'Il client', timeout = TIMEOUT_MS } = {}) {
   let payload = body;
   const allHeaders = { ...headers };
   if (body instanceof FormData) {
@@ -27,7 +27,7 @@ async function request(url, { method = 'GET', headers = {}, body, allowInsecure 
   return new Promise((resolve, reject) => {
     const req = (url.startsWith('https:') ? https : http).request(
       url,
-      { method, headers: allHeaders, rejectUnauthorized: !allowInsecure, signal: AbortSignal.timeout(TIMEOUT_MS) },
+      { method, headers: allHeaders, rejectUnauthorized: !allowInsecure, signal: AbortSignal.timeout(timeout) },
       (res) => {
         const chunks = [];
         res.on('data', (chunk) => chunks.push(chunk));
@@ -36,7 +36,7 @@ async function request(url, { method = 'GET', headers = {}, body, allowInsecure 
       }
     );
     req.on('error', (error) =>
-      reject(new Error(error.name === 'TimeoutError' || error.cause?.name === 'TimeoutError' ? 'Il client non ha risposto in tempo.' : `Client non raggiungibile: ${error.code || error.message}`))
+      reject(new Error(error.name === 'TimeoutError' || error.cause?.name === 'TimeoutError' ? `${name} non ha risposto in tempo.` : `${name} non è raggiungibile: ${error.code || error.message}`))
     );
     req.end(payload);
   });
@@ -55,7 +55,7 @@ function buildBaseUrl(host, port, useHttps) {
   const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `${useHttps ? 'https' : 'http'}://${trimmed}`;
   const full = port && !/:\d+(\/|$)/.test(withProtocol.replace(/^https?:/i, '')) ? withProtocol.replace(/^(https?:\/\/[^/]+)/i, `$1:${port}`) : withProtocol;
   if (!trimmed || !URL.canParse(full)) {
-    throw new AppError(400, 'Host del client torrent non valido.');
+    throw new AppError(400, 'Indirizzo non valido.');
   }
   return full;
 }
@@ -241,4 +241,4 @@ function createTorrentClients({ settings, jobs }) {
   return { test, add };
 }
 
-module.exports = { buildBaseUrl, createTorrentClients };
+module.exports = { buildBaseUrl, createTorrentClients, request };
