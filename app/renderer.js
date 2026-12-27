@@ -1351,7 +1351,7 @@ function updateFormatServiceSuggest() {
   const nameHasWebMarker =
     nameFormat === 'WEB-DL' || nameFormat === 'WEBRip' || /\bWEB\b/i.test(baseName);
   const sourceIsPhysical = /\b(?:blu[-\s.]?ray|uhd|dvd)\b/i.test(String(source || ''));
-  const isConfidentEncode = Boolean(trackerRelease?.source) ||
+  const isConfidentEncode = Boolean(trackerRelease?.format) ||
     format === 'Encode' &&
     !isRemuxWithEncodeMarker &&
     hasRealEncoderSignature &&
@@ -1375,7 +1375,14 @@ function updateFormatServiceSuggest() {
 
   // Se formato sconosciuto o rilevato come Encode (potrebbe essere WEB-DL da NF/HMAX), chiedi all'utente.
   // Eccezione: un Encode "sicuro" (firma encoder reale + sorgente fisica) non viene messo in dubbio.
-  if ((!format || (format === 'Encode' && !isConfidentEncode)) && state.targetPath !== formatAskedForPath) {
+  // In Analisi si aspetta il rapporto da incollare: la risposta può essere lì.
+  const isAwaitingReport = state.kind === 'tracker' && state.trackerNeedsReport && !state.mediaInfo;
+  const refreshOpenBbcode = () => {
+    if (state.kind === 'tracker' && !ui.bbcodeModal.classList.contains('hidden')) {
+      showBbcodeModal(uploadKit.buildUploadDescription(getFormState(), { edited: true }));
+    }
+  };
+  if (!isAwaitingReport && (!format || (format === 'Encode' && !isConfidentEncode)) && state.targetPath !== formatAskedForPath) {
     const askFormatKey = `ask-format:${state.targetPath}`;
     if (state.lastAutoSuggestKey !== askFormatKey) {
       state.lastAutoSuggestKey = askFormatKey;
@@ -1410,6 +1417,7 @@ function updateFormatServiceSuggest() {
           if (picked) chosenSource = picked;
         }
         applyNameSuggestions(chosenFormat, service, chosenSource, repack, settings);
+        refreshOpenBbcode();
       })();
     }
   }
@@ -1505,7 +1513,7 @@ function updateFormatServiceSuggest() {
       source,
       repack
     });
-    if (autoKey && state.lastAutoSuggestKey !== autoKey) {
+    if (!isAwaitingReport && state.lastAutoSuggestKey !== autoKey) {
       state.lastAutoSuggestKey = autoKey;
       (async () => {
         let resolvedSource = source;
@@ -1536,6 +1544,9 @@ function updateFormatServiceSuggest() {
           autoKey
         });
         applyNameSuggestions(format, service, resolvedSource, repack, settings);
+        if (resolvedSource !== source) {
+          refreshOpenBbcode();
+        }
         // Se era un GPU encode rilevato dal nome, correggi anche il video codec
         if (isRemuxWithEncodeMarker && ui.videoCodecInput && ui.videoCodecSelectBtn) {
           const codecFromName = /\bx265\b/i.test(baseName) ? 'x265' : /\bx264\b/i.test(baseName) ? 'x264' : '';

@@ -79,6 +79,82 @@ Bitstream type: MPEG-4 Part 2
 User data: DivX503b1393p
 Interlaced: No`;
 
+// Così copiano il rapporto certi siti: senza parentesi né due punti, e con i nomi lunghi a capo.
+const PLAIN_MKV = `Info sul file
+
+Nome Film.Prova.2018.FULL.HD.1080p.DTS+AC3.ITA.ENG.
+SUB.GRP.mkv
+Data Mon, 05 Nov 2018 23:51:54 +0100
+Dimensione 16,612,864,172 bytes (15843.261883 MiB)
+
+Info generiche
+
+Durata 02:01:31 (7291.136 s)
+Contenitore matroska
+Totale tracce 5
+Traccia n. 1 video (V_MPEG4/ISO/AVC) [1080p] {eng}
+Traccia n. 2 audio (A_DTS) [DTS ITA] {ita}
+Traccia n. 3 audio (A_AC3) {ger}
+Traccia n. 4 subtitle (S_TEXT/UTF8) [SUB ITA [forced]] {ita}
+Traccia n. 5 subtitle (S_VOBSUB) {und}
+Muxing library libebml v1.3.6 + libmatroska v1.4.9
+Writing application mkvmerge v28.0.0 ('Voice In My Head') 64-bit
+
+Dati rilevanti
+
+Risoluzione 1920 x 1036
+
+Traccia video
+
+Codec ID V_MPEG4/ISO/AVC
+Risoluzione 1920 x 1036
+Display aspect ratio 480:259 = 1.853282 (~1.85:1)
+Framerate 24 fps
+Dimensione stream 11,337,957,105 bytes (10812.718492 MiB)
+Durata 02:01:31 (7291.04155 s)
+Bitrate (bs) 12440.425174 kbps
+
+Traccia audio nr. 1
+
+Codec ID A_DTS
+Freq. campionamento 48000 Hz
+Canali 6
+Dimensione campioni 16-bit
+Tipo di bitstream (bs) DTS
+Bitrate (bs) 1536 kbps CBR
+Modo (bs) C + L + R+ SL+SR
+
+Traccia audio nr. 2
+
+Codec ID A_AC3
+Canali 6
+Tipo di bitstream (bs) AC3
+Bitrate (bs) 640 kbps CBR
+Modo (bs) 3 front, 2 rear, 1 LFE
+
+Bitstream video
+
+Tipo di bitstream MPEG-4 Part 10
+User data x264 | core 157 r2935 545de2f | H.264/MPEG-4 AVC codec
+User data options: | cabac=0 | ref=1 | deblock=0:0:0
+User data interlaced=0 | rc=2pass
+Profile Baseline@L4.1
+Num ref frames 1
+Chroma format YUV 4:2:0
+
+File allegato
+
+Nome file ..png
+Dimensione 80,440 bytes
+
+Edition entry
+
+Capitoli
+00:00:00,000-00:10:11,125 00:00:00.000 {und}
+00:10:11,125-02:01:31,136 Finale {ita}
+
+Rapporto creato da AVInaptic (18-12-2011) in data 5-11-2018 23:56:58`;
+
 const track = (text, type) => parseMediaInfoText(text).media.track.filter((item) => item['@type'] === type);
 
 test('AVInaptic: il rapporto diventa un MediaInfo che il resto dell’app capisce', () => {
@@ -107,6 +183,24 @@ test('AVInaptic: rapporto inglese, DivX e due tracce audio; ciò che manca non s
   assert.match(text, /Audio #2/);
   assert.deepEqual(audio.map(({ Language }) => Language), ['Italian', undefined], 'solo la prima traccia');
   assert.doesNotMatch(text, /undefined|NaN|Sampling rate|Display aspect/);
+});
+
+test('AVInaptic: rapporto senza parentesi e due punti di un MKV, con lingue, sottotitoli e capitoli', () => {
+  assert.ok(isAvinapticReport(PLAIN_MKV));
+  const text = convertAvinapticReport(PLAIN_MKV);
+  const flat = text.replace(/ +/g, ' ');
+  for (const line of ['Format : Matroska', 'File size : 15.5 GiB', 'Bit rate : 12 440 kb/s', 'Display aspect ratio : 1.85:1', 'Writing library : x264 core 157 r2935 545de2f', 'Encoding settings : cabac=0 / ref=1 / deblock=0:0:0 / interlaced=0 / rc=2pass', 'Scan type : Progressive', 'Channel layout : C L R Ls Rs LFE', 'Title : SUB ITA [forced]', '00:10:11.125 : Finale']) {
+    assert.ok(flat.includes(line), line);
+  }
+  const [general] = track(text, 'General');
+  const [video] = track(text, 'Video');
+  assert.equal(general.Complete_name, 'Film.Prova.2018.FULL.HD.1080p.DTS+AC3.ITA.ENG.SUB.GRP.mkv');
+  assert.equal(general.MenuCount, 1);
+  assert.equal(mapVideoCodec(video, 'Encode'), 'x264');
+  assert.deepEqual(track(text, 'Audio').map((item) => [mapAudioCodec(item), getTrackChannels(item), item.Language]), [['DTS', '5.1', 'Italian'], ['DD', '5.1', 'German']]);
+  assert.deepEqual(track(text, 'Text').map(({ Language }) => Language), ['Italian', undefined]);
+  const remux = inferRelease({ type: 'Remux', names: [general.Complete_name, 'Film BluRay'], video, preferNames: true });
+  assert.deepEqual(remux, { format: 'Encode', source: 'BluRay' }, 'la firma x264 smentisce il Remux');
 });
 
 test('titolo di un AVI: formato e sorgente secondo il regolamento', () => {

@@ -189,6 +189,10 @@ function inferRelease({ type = '', names = [], video = null, preferNames = false
   if (isFile && format === 'Full Disc') {
     format = 'Encode';
   }
+  // Nel rapporto la firma di x264 o x265 smentisce un Remux scelto sul tracker.
+  if (preferNames && ['', 'Remux'].includes(format) && /^x26[45]\b/i.test(video?.Encoded_Library || '')) {
+    format = 'Encode';
+  }
   if (isWebRip && (!format || isOldEncode)) {
     format = 'WEBRip';
   } else if (isOldEncode && ['', 'WEB-DL', 'Remux'].includes(format)) {

@@ -339,6 +339,8 @@ export function createTrackerAnalysis({
   // Il MediaInfo può precisare la sorgente, per esempio da DVD a PAL DVD.
   function applyRelease(names, preferNames = false) {
     const release = inferRelease({ type: state.trackerData?.attributes?.type, names, video: getVideoTrack(state.mediaInfo), preferNames });
+    // Una sorgente già scelta nella finestra resta, se nessun nome la dice.
+    release.source ||= preferNames ? ui.sourceInput.value : '';
     const isOldEncode = /xvid|divx/i.test([mapVideoCodec(getVideoTrack(state.mediaInfo)), ...names].join(' '));
     state.trackerRelease = isOldEncode || state.trackerNeedsReport ? release : null;
     setInputAuto(ui.formatSelect, release.format);
@@ -366,9 +368,9 @@ export function createTrackerAnalysis({
     applyRelease(names, true);
     applyNameTags(names);
     metadataTools.fillFromMediaInfo();
-    // Più tracce ma una sola lingua nota: le altre può dirle solo il nome.
+    // Se di qualche traccia manca la lingua, può dirla solo il nome.
     const nameLangs = extractLangsFromName(reportName);
-    if (nameLangs.length > 1 && tracks.filter((track) => track['@type'] === 'Audio').length > 1) {
+    if (nameLangs.length > 1 && tracks.some((track) => track['@type'] === 'Audio' && !track.Language)) {
       ui.languageTagInput.value = metadataTools.buildLanguageTag(nameLangs, ui.originalLanguageInput.value);
     }
 
