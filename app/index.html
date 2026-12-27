@@ -328,8 +328,14 @@
                   <button class="dropdown-item" type="button" data-value="">Seleziona sorgente</button>
                   <button class="dropdown-item" type="button" data-value="BluRay">BluRay</button>
                   <button class="dropdown-item" type="button" data-value="UHD BluRay">UHD BluRay</button>
-                  <button class="dropdown-item" type="button" data-value="DVD5">DVD5</button>
-                  <button class="dropdown-item" type="button" data-value="DVD9">DVD9</button>
+                  <button class="dropdown-item" type="button" data-value="HD DVD">HD DVD</button>
+                  <button class="dropdown-item" type="button" data-value="PAL DVD5">PAL DVD5</button>
+                  <button class="dropdown-item" type="button" data-value="PAL DVD9">PAL DVD9</button>
+                  <button class="dropdown-item" type="button" data-value="PAL DVD">PAL DVD (Remux)</button>
+                  <button class="dropdown-item" type="button" data-value="NTSC DVD5">NTSC DVD5</button>
+                  <button class="dropdown-item" type="button" data-value="NTSC DVD9">NTSC DVD9</button>
+                  <button class="dropdown-item" type="button" data-value="NTSC DVD">NTSC DVD (Remux)</button>
+                  <button class="dropdown-item" type="button" data-value="DVDRip">DVDRip (Encode)</button>
                   <button class="dropdown-item" type="button" data-value="HDTV">HDTV (obsoleta)</button>
                 </div>
                 <input id="sourceInput" type="hidden" value="" />
@@ -349,7 +355,7 @@
             </div>
             <div class="field manual-field" id="regionWrapper">
               <label for="regionInput">Regione</label>
-              <input id="regionInput" type="text" placeholder="EUR / USA / IT" />
+              <input id="regionInput" type="text" placeholder="EUR / USA / IT / JP" />
             </div>
             <div class="field manual-field">
               <label for="repackSelect">Repack</label>
@@ -389,9 +395,12 @@
                     <button class="dropdown-item" type="button" data-value="">Seleziona risoluzione</button>
                     <button class="dropdown-item" type="button" data-value="2160p">2160p</button>
                     <button class="dropdown-item" type="button" data-value="1080p">1080p</button>
+                    <button class="dropdown-item" type="button" data-value="1080i">1080i</button>
                     <button class="dropdown-item" type="button" data-value="720p">720p</button>
                     <button class="dropdown-item" type="button" data-value="576p">576p</button>
+                    <button class="dropdown-item" type="button" data-value="576i">576i</button>
                     <button class="dropdown-item" type="button" data-value="480p">480p</button>
+                    <button class="dropdown-item" type="button" data-value="480i">480i</button>
                   </div>
                   <input id="resolutionInput" type="hidden" value="" />
                 </div>
@@ -408,6 +417,8 @@
                     <button class="dropdown-item" type="button" data-value="H.264">H.264</button>
                     <button class="dropdown-item" type="button" data-value="x264">x264</button>
                     <button class="dropdown-item" type="button" data-value="AVC" data-conditional="avc-remux">AVC</button>
+                    <button class="dropdown-item" type="button" data-value="VC-1" data-conditional="avc-remux">VC-1</button>
+                    <button class="dropdown-item" type="button" data-value="MPEG-2" data-conditional="avc-remux">MPEG-2</button>
                     <button class="dropdown-item" type="button" data-value="AV1">AV1</button>
                   </div>
                   <input id="videoCodecInput" type="hidden" value="" />

@@ -1,5 +1,5 @@
 // MediaInfo helpers: normalize codec/lang and choose best audio track for naming.
-import { AUDIO_CODEC_SCORE, LANG_MAP } from './constants.js';
+import { AUDIO_CODEC_SCORE, EXTRA_LANG_MAP, LANG_MAP } from './constants.js';
 
 export function normalizeLangTag(raw) {
   if (!raw) {
@@ -10,6 +10,9 @@ export function normalizeLangTag(raw) {
   const key = token.replace(/[^a-z]/g, '');
   if (LANG_MAP[key]) {
     return LANG_MAP[key];
+  }
+  if (Object.hasOwn(EXTRA_LANG_MAP, key)) {
+    return EXTRA_LANG_MAP[key];
   }
   if (token.length === 2 || token.length === 3) {
     return token.toUpperCase();
@@ -46,6 +49,13 @@ export function parseChannels(value) {
     8: '7.1'
   };
   return map[channels] || `${channels}.0`;
+}
+
+// Con un canale LFE i canali sono 2.1, 3.1 e 4.1, non 3.0, 4.0 e 5.0.
+export function getTrackChannels(track) {
+  const channels = parseChannels(track?.Channels || track?.['Channel(s)'] || '');
+  const layout = `${track?.ChannelLayout || ''} ${track?.ChannelPositions || ''}`;
+  return /\bLFE\b/i.test(layout) ? { '3.0': '2.1', '4.0': '3.1', '5.0': '4.1' }[channels] || channels : channels;
 }
 
 export function mapAudioCodec(track) {
@@ -100,7 +110,7 @@ export function detectAudioMeta(track) {
   if (extra.includes('atmos') || extra.includes('joc')) {
     return 'Atmos';
   }
-  if (extra.includes('auro')) {
+  if (/auro[ -]?3d/.test(extra)) {
     return 'Auro3D';
   }
   return '';
@@ -109,7 +119,7 @@ export function detectAudioMeta(track) {
 export function scoreAudioTrack(track) {
   const codec = mapAudioCodec(track);
   const scoreBase = AUDIO_CODEC_SCORE[codec] || 40;
-  const channels = parseChannels(track?.Channels || track?.['Channel(s)'] || '');
+  const channels = getTrackChannels(track);
   const channelsValue = parseFloat(channels) || 0;
   const bitrateMatch = String(track?.BitRate || '').match(/\d+/);
   const bitrateValue = bitrateMatch ? parseInt(bitrateMatch[0], 10) : 0;
@@ -326,6 +336,10 @@ export function mapVideoCodec(videoTrack, releaseFormat) {
   if (formatRaw.includes('VC-1')) {
     return 'VC-1';
   }
+  if (formatRaw.includes('MPEG-4')) {
+    // Non è fra i codec della regola 9.5.16, ma di certo non è MPEG-2.
+    return /xvid/i.test(videoTrack?.Encoded_Library || videoTrack?.CodecID || '') ? 'XviD' : 'MPEG-4';
+  }
   if (formatRaw.includes('MPEG')) {
     return 'MPEG-2';
   }
@@ -401,11 +415,11 @@ export function formatLangName(tag) {
     JPN: 'Giapponese',
     SPA: 'Spagnolo',
     FRA: 'Francese',
-    DEU: 'Tedesco',
+    GER: 'Tedesco',
     POR: 'Portoghese',
     KOR: 'Coreano',
     RUS: 'Russo',
-    ZHO: 'Cinese'
+    CHI: 'Cinese'
   };
   return map[normalized] || normalized;
 }

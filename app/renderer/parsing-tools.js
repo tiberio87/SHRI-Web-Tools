@@ -59,7 +59,15 @@ function getBdInfoBlocker() {
   return '';
 }
 
-function getDiscSourceHint(width, height) {
+// PAL o NTSC, richiesti dalla regola 9.5.14 per i DVD.
+function getDvdSource(source, videoTrack) {
+  const height = normalizeNumber(videoTrack?.Height);
+  const standard = String(videoTrack?.Standard || '').toUpperCase();
+  const prefix = /PAL|NTSC/.exec(standard)?.[0] || { 576: 'PAL', 288: 'PAL', 480: 'NTSC', 240: 'NTSC' }[height];
+  return prefix ? `${prefix} ${source}` : source;
+}
+
+function getDiscSourceHint(width, height, videoTrack) {
   const files = Array.isArray(state.videoFiles) ? state.videoFiles : [];
   const hasVideoTs = files.some((filePath) => /[\\\/]VIDEO_TS[\\\/]/i.test(filePath || ''));
   if (hasVideoTs) {
@@ -69,7 +77,7 @@ function getDiscSourceHint(width, height) {
     const layer = totalSize > DVD5_MAX_BYTES ? 'DVD9' : 'DVD5';
     const sizeGb = totalSize ? ` (${(totalSize / 1e9).toFixed(2)} GB)` : '';
     return {
-      source: layer,
+      source: getDvdSource(layer, videoTrack),
       sourceReason: `Rilevato da struttura disco VIDEO_TS: ${layer}${sizeGb}`
     };
   }
@@ -95,21 +103,23 @@ function detectFormatFromName(name) {
   const upper = String(name || '').toUpperCase();
   if (/\bDVD[-.\s]?RIP\b/.test(upper) || /\bDVDRIP\b/.test(upper)) {
     return 'Encode';
-  }  if (/\bBD[-.]?RIP\b/.test(upper) || /\bBDRIP\b/.test(upper)) {
+  }
+  if (/\b(?:BD|BR)[-.]?RIP\b|\bBD[-.]?MUX\b/.test(upper)) {
     return 'Encode';
-  }  if (/\bWEB[-.\s]?DL\b/.test(upper) || /\bWEBDL\b/.test(upper)) {
+  }
+  if (/\bWEB[-.\s]?DL\b|\b(?:DL|WEB)[-.]?MUX\b/.test(upper)) {
     return 'WEB-DL';
   }
   if (/\bWEB[-.\s]?RIP\b/.test(upper) || /\bWEBRIP\b/.test(upper)) {
     return 'WEBRip';
   }
-  if (/\bREMUX\b/.test(upper)) {
+  if (/\b(?:BD)?REMUX\b/.test(upper)) {
     return 'Remux';
   }
   if (/\bFULL\s*DISC\b/.test(upper) || /\bBDMV\b/.test(upper) || /\bBDISO\b/.test(upper)) {
     return 'Full Disc';
   }
-  if (/\bBLU[-\s]?RAY\b/.test(upper) || /\bBLURAY\b/.test(upper) || /\bUHD\b/.test(upper)) {
+  if (/\bBLU[-.\s]?RAY\b/.test(upper) || /\bBLURAY\b/.test(upper) || /\bUHD\b/.test(upper)) {
     return 'Encode';
   }
   return '';
@@ -123,31 +133,21 @@ function detectSourceFromName(name) {
   if (/\bDVD[-.\s]?RIP\b/.test(upper) || /\bDVDRIP\b/.test(upper)) {
     return 'DVD';
   }
-  if (/\bUHD\b/.test(upper) && /(\bBLU[-\s]?RAY\b|\bBLURAY\b)/.test(upper)) {
+  if (/\bUHD\b/.test(upper) && /(\bBLU[-.\s]?RAY\b|\bBLURAY\b)/.test(upper)) {
     return 'UHD BluRay';
   }
-  if (/\bBLU[-\s]?RAY\b/.test(upper) || /\bBLURAY\b/.test(upper)) {
+  if (/\bBLU[-.\s]?RAY\b/.test(upper) || /\bBLURAY\b/.test(upper)) {
     return 'BluRay';
   }
-  if (/\bBD[-.]?RIP\b/.test(upper) || /\bBDRIP\b/.test(upper)) {
+  if (/\b(?:BD|BR)[-.]?RIP\b|\bBD[-.]?(?:RE)?MUX\b/.test(upper)) {
     return 'BluRay';
   }
-  if (/\bDVD\b/.test(upper)) {
-    return 'DVD';
+  if (/\bHD[-.\s]?DVD\b/.test(upper)) {
+    return 'HD DVD';
   }
-  return '';
-}
-
-function detectRepackFromName(name) {
-  const upper = String(name || '').toUpperCase();
-  if (/\bRERIP\b/.test(upper)) {
-    return 'RERIP';
-  }
-  if (/\bPROPER\b/.test(upper)) {
-    return 'PROPER';
-  }
-  if (/\bREPACK\b/.test(upper)) {
-    return 'REPACK';
+  const dvd = upper.match(/\b(?:(PAL|NTSC)[-.\s]+)?(DVD[59]?)\b/);
+  if (dvd) {
+    return [dvd[1], dvd[2]].filter(Boolean).join(' ');
   }
   return '';
 }
@@ -285,7 +285,7 @@ function detectFormatFromMediaInfo(mediaInfo, baseName, { service, source } = {}
   const withDebug = (result) => ({ ...result, debug: debugInfo });
 
   if (isDiscStructure()) {
-    const discHint = getDiscSourceHint(width, height);
+    const discHint = getDiscSourceHint(width, height, videoTrack);
     return withDebug({
       value: 'Full Disc',
       reason: 'Rilevato da struttura disco: BDMV/VIDEO_TS',
@@ -577,28 +577,31 @@ function extractTokensPresent(name, tokens) {
   return matches;
 }
 
-// Known region codes that can appear as tokens in a Blu-ray/DVD release name.
-const KNOWN_REGION_CODES = new Set([
-  'USA', 'EUR', 'GBR', 'GER', 'FRA', 'ITA', 'ESP', 'NLD', 'SWE', 'NOR', 'DNK',
-  'FIN', 'AUS', 'NZL', 'JPN', 'KOR', 'TWN', 'HKG', 'CHN', 'CAN', 'BRA', 'ARG',
-  'MEX', 'RUS', 'POL', 'CZE', 'HUN', 'PRT', 'BEL', 'CHE', 'AUT', 'TUR'
+// Regola 9.5.12. Le sigle che indicano anche una lingua valgono solo dopo la
+// risoluzione, dove la regola 9.1 mette la regione: prima sono la lingua.
+const REGION_CODES = new Set([
+  'USA', 'EUR', 'GBR', 'ESP', 'NOR', 'DNK', 'AUS', 'NZL', 'TWN', 'HKG', 'CHN', 'CAN', 'BRA', 'ARG', 'MEX', 'CZE',
+  'PRT', 'BEL', 'CHE', 'AUT', 'TUR'
 ]);
+const REGION_CODES_AFTER_RESOLUTION = new Set([
+  'IT', 'JP', 'UK', 'US', 'FR', 'DE', 'ES', 'GER', 'FRA', 'NLD', 'SWE', 'FIN', 'KOR', 'RUS', 'POL', 'HUN'
+]);
+const REGION_ALIASES = { ITA: 'IT', JPN: 'JP' };
 
 function extractRegionFromName(name) {
   // Strip group tag (trailing -TAG) then tokenize.
-  const tokens = String(name || '').replace(/[-][^.\s]+$/, '').split(/[.\s_-]+/);
-  for (const token of tokens) {
-    if (KNOWN_REGION_CODES.has(token.toUpperCase())) {
-      return token.toUpperCase();
-    }
+  const tokens = String(name || '').replace(/[-][^.\s-]+$/, '').toUpperCase().split(/[.\s_-]+/);
+  const resolution = tokens.findIndex((token) => /^\d{3,4}[PI]$/.test(token));
+  const next = resolution >= 0 ? tokens[resolution + 1] : '';
+  if (REGION_ALIASES[next] || REGION_CODES_AFTER_RESOLUTION.has(next)) {
+    return REGION_ALIASES[next] || next;
   }
-  return '';
+  return tokens.slice(1).find((token) => REGION_CODES.has(token)) || '';
 }
 
 export {
   detectFormatFromName,
   detectSourceFromName,
-  detectRepackFromName,
   detectFormatFromMediaInfo,
   extractRegionFromName,
   extractTokensPresent,
@@ -606,5 +609,6 @@ export {
   isBdmvStructure,
   getBdInfoBlocker,
   getBdInfoCandidates,
-  getDiscSourceHint
+  getDiscSourceHint,
+  getDvdSource
 };

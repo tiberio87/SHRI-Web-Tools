@@ -17,7 +17,7 @@ Dettagli su ogni funzione di SHRI-Web-Tools. Per installarlo e fare il primo upl
 Le opzioni sono divise in gruppi: un clic sul titolo apre o chiude il gruppo. Puoi cercarle per nome o sigla, filtrarle per Film, Serie TV o Disco e portare in cima le preferite con la stella. Il pulsante con le frecce allarga il pannello.
 
 - **Tracker**: oltre alle opzioni già presenti, durata in giorni di Free e Double Upload, In evidenza e In cima. Tutte queste, con Internal, Free, Double Upload e Refundable, sono riservate a staff e internal: agli altri il tracker le ignora senza dare errore.
-- **Titolo**: tag del gruppo; togliere anno, stagione, edizione o tag dal titolo sul tracker. Non cambia i nomi dei file.
+- **Titolo**: tag del gruppo; togliere anno, stagione, titolo dell’episodio, edizione o tag dal titolo sul tracker. Non cambia i nomi dei file.
 - **Screenshot**: numero, fotogrammi scelti (`1250` oppure `0:12:30`), host immagini e cartella con le immagini dei menu del disco. I menu si aggiungono agli screenshot, non li sostituiscono.
 - **Descrizione**: testo aggiuntivo, anche preso da un `.txt` o `.nfo`.
 - **Torrent e client**: dimensione massima dei pezzi, tag in qBittorrent, non inviare al client.
@@ -59,7 +59,13 @@ Ogni upload resta qui, anche quando il tracker lo rifiuta: in quel caso vedi il 
 - **Popup disambiguazione formato**: quando il formato non è rilevabile dal nome file o da MediaInfo, compare un popup che chiede di selezionare il formato corretto (WEB-DL, WEBRip, Encode, Remux, Full Disc). Se si seleziona Encode viene chiesta anche la sorgente (BluRay, UHD BluRay, WEBRip, DVD, HDTV). Il popup compare anche per contenuti rilevati come Encode che potrebbero essere WEB-DL (es. NF/HMAX).
 - **Full Disc Blu-ray/DVD**: naming dedicato, regione obbligatoria, gestione della traccia audio italiana e rilevamento del tag gruppo dal nome cartella. Distinzione automatica della sorgente **DVD5/DVD9**. Per i Blu-ray l'upload si apre solo dopo la scansione BDInfo della playlist selezionata.
 - **Tag UHD** applicato nel titolo solo per i formati da disco in 2160p.
-- **Ordinamento dei tag lingua audio** in base alla qualità della traccia.
+- **Titolo sul tracker secondo le regole di ShareIsland** (`docs/RULES.txt`, punto 9):
+  - lingua `ITA`, `ITA - ENG` (sempre prima l'italiano) o `ITA - MULTI`; il francese è `FRA`;
+  - nelle serie l'anno solo se fa parte del titolo su TVDB (serve la chiave TVDB; altrimenti spunta **Includi anno**);
+  - titolo dell'episodio dopo `S01E01`;
+  - edizione, `Hybrid`, `3D` e `REPACK` letti dal nome del file o della cartella, solo dopo il titolo;
+  - `1080i`, `576i` e `480i` per i video interlacciati, `HDR` anche per HLG, `DV` anche nei Blu-ray UHD;
+  - DVD come `PAL DVD5`, `NTSC DVD9` o `DVDRip`, e regione solo per i Full Disc.
 - **Rinomina automatica dei singoli episodi** all'interno delle cartelle di stagioni serie TV.
 - **Rilevamento release Scene** (srrDB e predb.net): riconosce le release Scene dal nome esatto e recupera l'NFO da srrDB.
 - Correzione automatica di titolo/anno quando il titolo inizia con un anno.

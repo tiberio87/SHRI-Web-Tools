@@ -1,5 +1,5 @@
 import { LANG_MAP } from './constants.js';
-import { normalizeLangTag, getTrackLang, parseChannels, mapAudioCodec, scoreAudioTrack, orderAudioLangsByQuality } from './media-utils.js';
+import { normalizeLangTag, getTrackChannels, getTrackLang, mapAudioCodec, scoreAudioTrack, orderAudioLangsByQuality } from './media-utils.js';
 import { extractRegionFromName } from './parsing-tools.js';
 
 // Tracker analysis (Unit3D): fetch payload, parse MediaInfo, and build title suggestion.
@@ -276,6 +276,7 @@ export function createTrackerAnalysis({
   logDebug,
   showToast,
   resetAllInputs,
+  applyNameTags,
   setSelectedPath,
   setScanHint,
   updateTagSuggestion,
@@ -452,6 +453,8 @@ export function createTrackerAnalysis({
       setInputAuto(ui.sourceInput, inferredSource);
     }
 
+    applyNameTags([nameForGuess || name]);
+
     // Auto-fill region from name for Blu-ray Full Disc releases.
     if (inferredSource && (inferredSource === 'BluRay' || inferredSource === 'UHD BluRay')) {
       const inferredRegion = extractRegionFromName(nameForGuess || name);
@@ -486,7 +489,7 @@ export function createTrackerAnalysis({
       }, null);
       if (best) {
         inferredAudioCodec = mapAudioCodec(best);
-        inferredAudioChannels = parseChannels(best.Channels || best['Channel(s)'] || '');
+        inferredAudioChannels = getTrackChannels(best);
       }
     }
     if (!inferredAudioCodec || !inferredAudioChannels) {

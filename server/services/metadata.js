@@ -922,11 +922,15 @@ function createMetadata({ getSecret }) {
         if (seriesId) {
           result.tvdbSeriesId = seriesId;
         }
+        result.tvdbTitleHasYear = /\S \((19|20)\d{2}\)$/.test(seriesName.trim());
         if (seriesSlug) {
           result.tvdbSeriesSlug = seriesSlug;
         }
         if (seriesName && !result.title) {
-          result.title = seriesName;
+          // "Serie (2021)": l'anno ha il suo campo.
+          const [, title, titleYear] = seriesName.trim().match(/^(.+?)(?: \(((?:19|20)\d{2})\))?$/) || [];
+          result.title = title || seriesName;
+          result.year = result.year || titleYear || '';
         }
 
         if (seriesId) {

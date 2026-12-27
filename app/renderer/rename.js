@@ -9,12 +9,12 @@ import {
 } from './path-utils.js';
 import {
   detectAudioMeta,
+  getTrackChannels,
   mapAudioCodec,
-  parseChannels,
   pickBestItalianAudioFromBdInfo,
   pickBestItalianAudioTrack
 } from './media-utils.js';
-import { extractTokensPresent } from './parsing-tools.js';
+import { cleanEpisodeName, detectService } from './name-tags.js';
 
 // Regola 9.5.11: UHD solo per i 2160p da disco (Full Disc, Remux, Encode BluRay), mai per i WEB.
 export function isUhdRelease({ format, source, resolution }) {
@@ -71,7 +71,7 @@ export function createRenameTools(deps) {
       }
     }
     if (!channelsManual) {
-      const channels = parseChannels(best.Channels || best['Channel(s)'] || '');
+      const channels = getTrackChannels(best);
       if (channels) {
         overrides.audioChannels = channels;
       }
@@ -117,8 +117,9 @@ export function createRenameTools(deps) {
           tokens.push(`E${pad2(data.episode)}`);
         }
       }
-      if (data.episodeTitle && !data.episodeEnd) {
-        tokens.push(data.episodeTitle);
+      const episodeTitle = cleanEpisodeName(data.episodeTitle);
+      if (episodeTitle && !data.episodeEnd) {
+        tokens.push(episodeTitle);
       }
       if (data.part) {
         tokens.push(data.part);
@@ -205,7 +206,7 @@ export function createRenameTools(deps) {
       }
     } else if (format === 'Encode') {
       if (data.source) {
-        tokens.push(data.source === 'DVD' ? 'DVDRip' : data.source);
+        tokens.push(/DVD/.test(data.source) && !/HD DVD/.test(data.source) ? 'DVDRip' : data.source);
       }
       if (data.audioCodec) {
         tokens.push(data.audioCodec);
@@ -335,7 +336,7 @@ export function createRenameTools(deps) {
       if (!serviceCodes.length) {
         return rawForm;
       }
-      const detected = extractTokensPresent(originalBaseName, serviceCodes)[0] || '';
+      const detected = detectService(originalBaseName, serviceCodes);
       return detected ? { ...rawForm, service: detected } : rawForm;
     })();
     const audioOverride = getAudioOverrides();

@@ -6,6 +6,7 @@ import {
   formatDuration,
   getAudioTracks,
   getGeneralTrack,
+  getTrackChannels,
   getTrackLang,
   getTrackValue,
   getVideoTrack,
@@ -13,7 +14,6 @@ import {
   mapVideoCodec,
   normalizeLangTag,
   orderAudioLangsByQuality,
-  parseChannels,
   scoreAudioTrack
 } from './media-utils.js';
 import { getParentPath, getPathBaseName, pad2, stripExtension } from './path-utils.js';
@@ -140,12 +140,12 @@ const LANGUAGE_WORDS = new Set([
 // Technical/release markers that always follow the title+year block. Used to
 // bound the search for the release year so a leading year that is part of the
 // title (e.g. "2001 A Space Odyssey", "1917") is not mistaken for it.
-const RELEASE_INFO_RE = /\b(?:\d{3,4}[pi]|4k|uhd|web[-_.]?dl|web[-_.]?rip|webmux|dlmux|hdtv|blu[-_.]?ray|bd(?:remux|rip|mux)?|br[-_.]?rip|remux|hdrip|dvdrip|x26[45]|h[-_.]?26[45]|hevc|avc|av1)\b/i;
+export const RELEASE_INFO_RE = /\b(?:\d{3,4}[pi]|4k|uhd|web[-_.]?dl|web[-_.]?rip|webmux|dlmux|hdtv|blu[-_.]?ray|bd(?:remux|rip|mux)?|br[-_.]?rip|remux|hdrip|dvdrip|x26[45]|h[-_.]?26[45]|hevc|avc|av1)\b/i;
 
 // Pick the release year out of a name, correctly handling titles that start
 // with a year. Returns { year, index } where index is where the chosen year
 // begins (-1 when none). A year at position 0 is treated as part of the title.
-function findReleaseYear(rawText) {
+export function findReleaseYear(rawText) {
   const text = String(rawText || '');
   const parenMatch = text.match(/\((19\d{2}|20\d{2})\)/);
   if (parenMatch) {
@@ -181,7 +181,14 @@ export function hasCjkChars(value) {
 export function createMetadataTools(deps) {
   const { state, ui, logDebug, setDropdownAuto, setInputAuto, applyFormatSuggestion } = deps;
 
-  function getHdrTokens(videoTrack) {
+  // Nei Blu-ray il Dolby Vision sta in una seconda traccia video: si guardano tutte.
+  function getHdrTokens(...videoTracks) {
+    const found = videoTracks.map(getTrackHdrTokens);
+    const has = (token) => found.some((tokens) => tokens.includes(token));
+    return [has('DV') && 'DV', has('HDR10+') ? 'HDR10+' : has('HDR') && 'HDR'].filter(Boolean);
+  }
+
+  function getTrackHdrTokens(videoTrack) {
     const hdrFields = {
       HDR_Format: videoTrack?.HDR_Format || '',
       HDR_Format_String: videoTrack?.HDR_Format_String || '',
@@ -200,7 +207,10 @@ export function createMetadataTools(deps) {
     const tokens = [];
     const hasDv = hdrRaw.includes('dolby vision');
     const hasHdr10Plus = hdrRaw.includes('hdr10+') || hdrRaw.includes('hdr10 plus');
-    const hasHdr = hdrRaw.includes('hdr10') || hdrRaw.includes('hdr');
+    // HLG e PQ senza metadati si riconoscono solo dalla curva di trasferimento. Il
+    // Dolby Vision profilo 5 usa PQ ma non ha una base HDR.
+    const isHdrTransfer = !hasDv && /\b(?:PQ|HLG)\b/.test(String(videoTrack?.transfer_characteristics || ''));
+    const hasHdr = /hdr|hlg/.test(hdrRaw) || hdrRaw.includes('smpte st 2086') || isHdrTransfer;
 
     if (hasDv) {
       tokens.push('DV');
@@ -233,6 +243,7 @@ export function createMetadataTools(deps) {
 
     const width = snapUp(widthList, widthRaw);
     const height = snapUp(heightList, heightRaw);
+    const scan = /interlaced|mbaff|paff/i.test(String(videoTrack?.ScanType || videoTrack?.['Scan type'] || '')) ? 'i' : 'p';
 
     if (width >= 3840 || height >= 2160) {
       return '2160p';
@@ -241,16 +252,16 @@ export function createMetadataTools(deps) {
       return '1440p';
     }
     if (width >= 1920 || height >= 1080) {
-      return '1080p';
+      return `1080${scan}`;
     }
     if (width >= 1280 || height >= 720) {
       return '720p';
     }
     if (width >= 1024 || height >= 576) {
-      return '576p';
+      return `576${scan}`;
     }
     if (width >= 854 || height >= 480) {
-      return '480p';
+      return `480${scan}`;
     }
     return '';
   }
@@ -283,8 +294,8 @@ export function createMetadataTools(deps) {
       return langs[0];
     }
 
-    // 2 lingue: l'ordine riflette la qualità audio (traccia migliore per prima).
-    return langs.join(separator);
+    // Regola 9.5.6.3: prima l'italiano, poi la lingua originale (ITA - GER).
+    return langs.sort((a, b) => (b === 'ITA') - (a === 'ITA')).join(separator);
   }
 
   function extractYear(raw) {
@@ -304,7 +315,7 @@ export function createMetadataTools(deps) {
       return true;
     }
     if (
-      /^(ITA|ENG|FRE|GER|SPA|POR|JPN|RUS|CHI|KOR|UKR|NLD|POL|SWE)([-_.](ITA|ENG|FRE|GER|SPA|POR|JPN|RUS|CHI|KOR|UKR|NLD|POL|SWE))+$/i.test(
+      /^(ITA|ENG|FRA|FRE|GER|SPA|POR|JPN|RUS|CHI|KOR|UKR|NLD|POL|SWE)([-_.](ITA|ENG|FRA|FRE|GER|SPA|POR|JPN|RUS|CHI|KOR|UKR|NLD|POL|SWE))+$/i.test(
         upper
       )
     ) {
@@ -775,10 +786,12 @@ export function createMetadataTools(deps) {
         setInputAuto(ui.resolutionInput, resolution);
       }
 
-      const hdrTokens = getHdrTokens(videoTrack);
-      ui.dvCheckbox.checked = hdrTokens.includes('DV');
-      ui.hdr10plusCheckbox.checked = hdrTokens.includes('HDR10+');
-      ui.hdrCheckbox.checked = hdrTokens.includes('HDR') && !hdrTokens.includes('HDR10+');
+      const hdrTokens = getHdrTokens(...state.mediaInfo.media.track.filter((track) => track['@type'] === 'Video'));
+      for (const [checkbox, token] of [[ui.dvCheckbox, 'DV'], [ui.hdr10plusCheckbox, 'HDR10+'], [ui.hdrCheckbox, 'HDR']]) {
+        if (checkbox.dataset.manual !== 'true') {
+          checkbox.checked = hdrTokens.includes(token);
+        }
+      }
 
       const format = ui.formatSelect.value;
       const videoCodec = mapVideoCodec(videoTrack, format);
@@ -816,7 +829,7 @@ export function createMetadataTools(deps) {
 
       if (best) {
         const mappedAudio = mapAudioCodec(best);
-        const channels = parseChannels(best.Channels || best['Channel(s)'] || '');
+        const channels = getTrackChannels(best);
         if (ui.audioCodecSelectBtn) {
           setDropdownAuto(ui.audioCodecInput, ui.audioCodecSelectBtn, mappedAudio, mappedAudio);
         } else {

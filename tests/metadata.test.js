@@ -61,3 +61,18 @@ test('verifica chiavi: il segnaposto usa quella salvata, senza rivelarla', async
   assert.equal((await verify({ service: 'omdb', apiKey: SECRET_PLACEHOLDER })).ok, false);
   await assert.rejects(verify({ service: 'constructor', apiKey: 'x' }), { status: 400 });
 });
+
+test('metadata: l\'anno nel titolo di una serie si legge da TVDB', async (t) => {
+  let name = 'Serie di prova (2021)';
+  fakeNet(t, {
+    '/v4/login': () => ({ data: { token: 't' } }),
+    '/v4/series/9/episodes': () => ({ data: { episodes: [] } }),
+    '/v4/series/9': () => ({ data: { id: 9, name, slug: 'serie-di-prova' } })
+  });
+  const { fetchMetadata } = createMetadata(secrets({ tvdbKey: 'k' }));
+  const query = { title: 'Serie di prova', tvdbId: '9', typeHint: 'tv-season' };
+  const result = await fetchMetadata(query);
+  assert.deepEqual([result.tvdbTitleHasYear, result.title, result.year], [true, 'Serie di prova', '2021']);
+  name = '1923';
+  assert.equal((await fetchMetadata(query)).tvdbTitleHasYear, false);
+});

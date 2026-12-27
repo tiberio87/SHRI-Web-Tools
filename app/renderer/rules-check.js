@@ -1,8 +1,11 @@
 // Rules check: normalize tokens and compare against naming rules for warnings.
 import { LANG_MAP, UNIT3D_RESOLUTION_ID } from './constants.js';
+import { normalizeLangTag } from './media-utils.js';
+import { detectService } from './name-tags.js';
+import { detectFormatFromName, detectSourceFromName, extractTokensPresent } from './parsing-tools.js';
 import { getPathBaseName, stripExtension } from './path-utils.js';
 
-const LANGUAGE_CODES = Array.from(new Set([...Object.values(LANG_MAP), 'MULTI']))
+const LANGUAGE_CODES = Array.from(new Set([...Object.values(LANG_MAP), 'FRE', 'MULTI']))
   .filter(Boolean)
   .map((value) => String(value).toUpperCase());
 const LANGUAGE_CODES_PATTERN = LANGUAGE_CODES.join('|');
@@ -85,7 +88,7 @@ function extractLanguagesFromName(name) {
   let match;
   while ((match = regex.exec(name)) !== null) {
     if (match[1]) {
-      found.add(match[1].toUpperCase());
+      found.add(match[1].toUpperCase() === 'MULTI' ? 'MULTI' : normalizeLangTag(match[1]));
     }
   }
   return Array.from(found);
@@ -106,47 +109,9 @@ function extractResolutionFromName(name) {
   return match ? match[1] : '';
 }
 
-function detectFormatFromName(name) {
-  const upper = String(name || '').toUpperCase();
-  if (/\bWEB[-.\s]?DL\b/.test(upper) || /\bWEBDL\b/.test(upper)) {
-    return { value: 'WEB-DL', isWeb: true };
-  }
-  if (/\bWEB[-.\s]?RIP\b/.test(upper) || /\bWEBRIP\b/.test(upper)) {
-    return { value: 'WEBRip', isWeb: true };
-  }
-  if (/\bREMUX\b/.test(upper)) {
-    return { value: 'REMUX', isWeb: false };
-  }
-  if (/\bFULL\s*DISC\b/.test(upper) || /\bBDMV\b/.test(upper) || /\bBDISO\b/.test(upper)) {
-    return { value: 'FULL DISC', isWeb: false };
-  }
-  if (/\bBLU[-\s]?RAY\b/.test(upper) || /\bBLURAY\b/.test(upper) || /\bUHD\b/.test(upper)) {
-    return { value: 'ENCODE', isWeb: false };
-  }
-  return { value: '', isWeb: null };
-}
-
-function detectSourceFromName(name) {
-  const upper = String(name || '').toUpperCase();
-  if (/\bUHD\b/.test(upper) && /\bBLU[-\s]?RAY\b/.test(upper)) {
-    return 'UHD BluRay';
-  }
-  if (/\bBLU[-\s]?RAY\b/.test(upper) || /\bBLURAY\b/.test(upper)) {
-    return 'BluRay';
-  }
-  if (/\bHD\s*DVD\b/.test(upper)) {
-    return 'HD DVD';
-  }
-  if (/\bDVD\b/.test(upper)) {
-    return 'DVD';
-  }
-  if (/\bPAL\b/.test(upper)) {
-    return 'PAL';
-  }
-  if (/\bNTSC\b/.test(upper)) {
-    return 'NTSC';
-  }
-  return '';
+function detectFormat(name) {
+  const value = detectFormatFromName(name);
+  return { value, isWeb: value ? value.startsWith('WEB') : null };
 }
 
 function extractVideoCodecFromName(name, releaseFormat) {
@@ -228,22 +193,6 @@ function extractAudioChannelsFromName(name) {
   // Fallback: numero canale attaccato al codec senza separatore (DDP5.1, DD5.1)
   const loose = s.match(/(?:DDP|DD\+?|EAC3|TRUEHD|DTS|AAC)([1-7]\.[01])/i);
   return loose ? loose[1] : '';
-}
-
-function extractTokensPresent(name, tokens) {
-  const matches = [];
-  const safeName = String(name || '');
-  for (const token of tokens) {
-    if (!token) {
-      continue;
-    }
-    const escaped = escapeRegExp(token);
-    const regex = new RegExp(`\\b${escaped}\\b`, 'i');
-    if (regex.test(safeName)) {
-      matches.push(token);
-    }
-  }
-  return matches;
 }
 
 function parseLanguageTag(value) {
@@ -377,9 +326,9 @@ export function createRulesCheckTools({
     // would wrongly report ENCODE.
     const actualFormat = isDisc
       ? { value: 'FULL DISC', isWeb: false }
-      : detectFormatFromName(baseName);
+      : detectFormat(baseName);
     const serviceOptions = buildServiceOptions(settings).map((item) => item.code);
-    const actualService = extractTokensPresent(baseName, serviceOptions)[0] || '';
+    const actualService = detectService(baseName, serviceOptions);
     const actualSource = detectSourceFromName(baseName);
     const actualVideoCodec = extractVideoCodecFromName(baseName, actualFormat.value || form.format);
     const actualAudioCodec = extractAudioCodecFromName(baseName);

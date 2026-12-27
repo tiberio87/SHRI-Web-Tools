@@ -10,22 +10,23 @@ import {
 import {
   normalizeLangTag,
   getAudioTracks,
-  getTrackLang
+  getTrackLang,
+  getVideoTrack
 } from './renderer/media-utils.js';
 import {
   detectFormatFromName,
   detectSourceFromName,
-  detectRepackFromName,
   detectFormatFromMediaInfo,
-  extractTokensPresent,
   isDiscStructure,
   isBdmvStructure,
   getBdInfoBlocker,
-  getBdInfoCandidates
+  getBdInfoCandidates,
+  getDvdSource
 } from './renderer/parsing-tools.js';
 import { createUploadKit } from './renderer/upload-kit.js';
 import { createUploadHistory } from './renderer/upload-history.js';
 import { createMetadataTools, hasCjkChars } from './renderer/metadata.js';
+import { detectNameTags, detectService } from './renderer/name-tags.js';
 import { createRenameTools, isUhdRelease } from './renderer/rename.js';
 import { getParentPath, getPathBaseName, stripExtension } from './renderer/path-utils.js';
 import { createLogger } from './renderer/logger.js';
@@ -116,11 +117,9 @@ function updateVideoCodecMenu() {
     return;
   }
   const isRemuxOrDisc = /^(Remux|Full Disc)$/i.test(ui.formatSelect?.value || '');
-  const avcOption = ui.videoCodecDropdownMenu.querySelector('[data-conditional="avc-remux"]');
-  if (!avcOption) {
-    return;
-  }
-  avcOption.classList.toggle('hidden', !isRemuxOrDisc);
+  ui.videoCodecDropdownMenu
+    .querySelectorAll('[data-conditional="avc-remux"]')
+    .forEach((option) => option.classList.toggle('hidden', !isRemuxOrDisc));
   if (!isRemuxOrDisc && ui.videoCodecInput?.value === 'AVC') {
     logDebug?.('video codec cleared (menu)', {
       format: ui.formatSelect?.value || '',
@@ -256,6 +255,7 @@ function resetAllInputs(options = {}) {
 
   if (ui.includeYear) {
     ui.includeYear.checked = true;
+    ui.includeYear.dataset.manual = 'false';
   }
   [
     ui.resolutionInput,
@@ -288,6 +288,7 @@ function resetAllInputs(options = {}) {
   ].forEach((checkbox) => {
     if (checkbox) {
       checkbox.checked = false;
+      checkbox.dataset.manual = 'false';
     }
   });
 
@@ -1234,6 +1235,18 @@ function applyNameSuggestions(format, service, source, repack, settingsOverride)
   schedulePreview();
 }
 
+// Edizione, Hybrid e 3D dal nome della cartella o del file, senza toccare ciò che ha scelto l'utente.
+function applyNameTags(names) {
+  const file = state.mainVideo && !isDiscStructure() ? stripExtension(getPathBaseName(state.mainVideo)) : '';
+  const folder = state.kind === 'dir' ? getPathBaseName(state.targetPath) : '';
+  const found = (names || [folder, file]).map(detectNameTags);
+  if (ui.editionInput.dataset.manual !== 'true') {
+    setInputAuto(ui.editionInput, found.map(({ edition }) => edition).find(Boolean) || '');
+  }
+  setIfAuto(ui.hybridCheckbox, found.some(({ hybrid }) => hybrid));
+  setIfAuto(ui.threeDCheckbox, found.some(({ is3d }) => is3d));
+}
+
 function updateFormatServiceSuggest() {
   if (!ui.formatSuggestRow || !ui.formatSuggestText) {
     return;
@@ -1252,7 +1265,9 @@ function updateFormatServiceSuggest() {
     return;
   }
   const basePath = state.mainVideo || state.videoFiles?.[0] || state.targetPath;
-  const baseName = basePath ? stripExtension(getPathBaseName(basePath)) : '';
+  // In un disco i file si chiamano 00001.m2ts: il nome utile è quello della cartella.
+  const isDisc = isDiscStructure();
+  const baseName = isDisc ? getPathBaseName(state.targetPath) : basePath ? stripExtension(getPathBaseName(basePath)) : '';
   if (!baseName) {
     ui.formatSuggestRow.classList.add('is-empty');
     if (ui.formatSuggestText.dataset.lastHtml !== '') {
@@ -1261,10 +1276,10 @@ function updateFormatServiceSuggest() {
     }
     return;
   }
-  const nameFormat = detectFormatFromName(baseName);
+  const nameFormat = isDisc ? 'Full Disc' : detectFormatFromName(baseName);
   const serviceOptions = buildServiceOptions(settings);
   const serviceCodes = serviceOptions.map((item) => item.code);
-  const service = extractTokensPresent(baseName, serviceCodes)[0] || '';
+  const service = isDisc ? '' : detectService(baseName, serviceCodes);
   if (service && ui.serviceInput && ui.serviceInputBtn) {
     const serviceOpt = serviceOptions.find((item) => item.code === service);
     if (serviceOpt) {
@@ -1273,7 +1288,7 @@ function updateFormatServiceSuggest() {
   }
   const sourceFromName = detectSourceFromName(baseName);
   let source = sourceFromName;
-  const repack = detectRepackFromName(baseName);
+  const { repack } = detectNameTags(baseName);
   const mediaInfoFormat = detectFormatFromMediaInfo(state.mediaInfo, baseName, { service, source });
   let format = mediaInfoFormat.value || nameFormat;
   let formatReason = mediaInfoFormat.value
@@ -1282,11 +1297,7 @@ function updateFormatServiceSuggest() {
       ? 'Rilevato da parsing del nome file: token formato'
       : '';
   let sourceReason = '';
-  if (!source && mediaInfoFormat.source) {
-    source = mediaInfoFormat.source;
-    sourceReason = mediaInfoFormat.sourceReason;
-  } else if (source === 'DVD' && /^DVD[59]$/.test(mediaInfoFormat.source || '')) {
-    // La struttura VIDEO_TS distingue DVD5/DVD9: più specifico del generico "DVD" dal nome.
+  if (mediaInfoFormat.source && (!source || (isDisc && source !== 'HD DVD'))) {
     source = mediaInfoFormat.source;
     sourceReason = mediaInfoFormat.sourceReason;
   } else if (source) {
@@ -1295,6 +1306,9 @@ function updateFormatServiceSuggest() {
   if (!format && source) {
     format = 'Encode';
     formatReason = 'Rilevato da parsing del nome file: sorgente rilevata (fallback Encode)';
+  }
+  if (format === 'Remux' && source === 'DVD') {
+    source = getDvdSource('DVD', getVideoTrack(state.mediaInfo));
   }
   // Se il formato suggerito è Remux ma il nome contiene x264/x265, potrebbe essere un GPU encode
   const nameHasEncodeMarker = /\bx264\b|\bx265\b/i.test(baseName);
@@ -1381,7 +1395,7 @@ function updateFormatServiceSuggest() {
               { value: 'BluRay', label: 'BluRay' },
               { value: 'UHD BluRay', label: 'UHD BluRay' },
               { value: 'WEBRip', label: 'WEBRip' },
-              { value: 'DVD', label: 'DVD' },
+              { value: 'DVDRip', label: 'DVDRip' },
               { value: 'HDTV', label: 'HDTV' }
             ]
           );
@@ -1497,7 +1511,7 @@ function updateFormatServiceSuggest() {
               { value: 'BluRay', label: 'BluRay' },
               { value: 'UHD BluRay', label: 'UHD BluRay' },
               { value: 'WEBRip', label: 'WEBRip' },
-              { value: 'DVD', label: 'DVD' },
+              { value: 'DVDRip', label: 'DVDRip' },
               { value: 'HDTV', label: 'HDTV' }
             ]
           );
@@ -1663,7 +1677,6 @@ function getFormState() {
   const allowNoGroupTag = settings.autoNoGroupTag !== false;
 
   const type = ui.typeSelect.value;
-  const isSeason = type === 'tv-season' || type === 'anime-season';
 
   return {
     type,
@@ -1674,7 +1687,7 @@ function getFormState() {
     season: ui.seasonInput.value,
     episode: ui.episodeInput.value,
     episodeTitle: ui.episodeTitleInput.value.trim(),
-    multiEpisode: (isSeason && ui.multiEpisodeToggle?.checked) || false,
+    multiEpisode: Boolean(ui.multiEpisodeToggle?.checked),
     part: ui.partInput.value.trim(),
     languageTag: ui.languageTagInput.value.trim(),
     languageTagInFolders,
@@ -1842,6 +1855,7 @@ const autoDetectFlow = createAutoDetectFlow({
   setFetchBadge,
   setIfAuto,
   setInputAuto,
+  applyNameTags,
   updateVisibility,
   schedulePreview,
   renderFetchStatus,
@@ -1928,6 +1942,7 @@ const trackerAnalysis = createTrackerAnalysis({
   logDebug,
   showToast,
   resetAllInputs,
+  applyNameTags,
   setSelectedPath,
   setScanHint,
   updateTagSuggestion,
@@ -2408,7 +2423,10 @@ if (ui.applyNameSuggestBtn) {
       ui.formatSelect,
       ui.sourceInput,
       ui.serviceInput,
-      ui.repackSelect
+      ui.repackSelect,
+      ui.hdrCheckbox,
+      ui.hdr10plusCheckbox,
+      ui.dvCheckbox
     ].forEach((input) => {
       if (input) {
         input.dataset.manual = 'false';

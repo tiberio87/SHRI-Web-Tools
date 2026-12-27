@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRenameTools, isUhdRelease } from '../app/renderer/rename.js';
-import { detectAudioMeta, mapAudioCodec } from '../app/renderer/media-utils.js';
+import { detectAudioMeta, formatLangName, getTrackChannels, mapAudioCodec, mapVideoCodec, normalizeLangTag } from '../app/renderer/media-utils.js';
+import { detectNameTags, detectService } from '../app/renderer/name-tags.js';
+import { detectFormatFromName, detectSourceFromName, extractRegionFromName, getDvdSource } from '../app/renderer/parsing-tools.js';
 import { createMetadataTools } from '../app/renderer/metadata.js';
 import { applyFolderRenamePath, applyPathMappings, isSamePath, sanitizeName } from '../app/renderer/path-utils.js';
 import { buildMkvTitle, collectTrackEdits, formatEpisodeToken, pickReferenceLayout } from '../app/renderer/mkv-titles.js';
@@ -73,6 +75,9 @@ test('titolo: episodi, multi-episodio e stagioni', () => {
   assert.match(title({ ...tv, type: 'tv-episode', episode: '2', episodeTitle: 'Pilota' }), /^Il Film parte 2 S01E02 Pilota ITA/);
   assert.match(title({ ...tv, type: 'tv-episode', episode: '2', episodeEnd: '3', episodeTitle: 'Pilota' }), /S01E02E03 ITA/);
   assert.match(title({ ...tv, type: 'tv-season' }), /^Il Film parte 2 S01 ITA/);
+  for (const placeholder of ['Episodio 2', 'Episode 2', 'TBA']) {
+    assert.match(title({ ...tv, type: 'tv-episode', episode: '2', episodeTitle: placeholder }), /S01E02 ITA/);
+  }
 });
 
 test('nome file: punti, DDP e HDR10Plus', () => {
@@ -199,4 +204,106 @@ test('cartelle: film o stagione', () => {
   assert.equal(type('Film.2020.1080p', ['/m/Film.2020.1080p/Film.2020.mkv']), 'movie');
   assert.equal(type('Serie', ['/m/Serie/Serie.S01E01.mkv']), 'tv-season');
   assert.equal(type('Serie', ['/m/Serie/1.mkv', '/m/Serie/2.mkv']), 'tv-season');
+});
+
+test('nome: edizione, Hybrid, 3D e repack, mai presi dal titolo', () => {
+  const tags = (name) => {
+    const { edition, hybrid, is3d, repack } = detectNameTags(name);
+    return [edition, hybrid && 'Hybrid', is3d && '3D', repack].filter(Boolean).join('|');
+  };
+  const cases = {
+    "Film.2020.ITA.Director's.Cut.1080p.BluRay.x264-GRP": "Director's Cut",
+    'Film.2020.Directors.Cut.1080p.BluRay.x264-GRP': "Director's Cut",
+    'Film 2020 ITA Extended Edition Hybrid REPACK2 2160p UHD BluRay REMUX-GRP': 'Extended|Hybrid|REPACK',
+    'Film.2020.3D.ITA.IMAX.1080p.Blu-ray.AVC-GRP': 'IMAX|3D',
+    'Film.1980.ITA.25th.Anniversary.Edition.4K.Remastered.1080p.BluRay.x264-GRP': '25th Anniversary 4K Remaster',
+    'Film.2020.Open.Matte.1080p.NF.WEB-DL.H.264-GRP': 'Open Matte',
+    'Film.2020.LIMITED.1080p.BluRay.x264-GRP': '',
+    'The.Final.Cut.2004.1080p.BluRay.x264-GRP': '',
+    'Serie.S01E05.Extended.ITA.1080p.NF.WEB-DL.H.264-GRP': '',
+    'Serie.S01E05.Titolo.ITA.Extended.PROPER.1080p.NF.WEB-DL.H.264-GRP': 'Extended|PROPER',
+    'Serie.S01.Uncut.1080p.BluRay.x264-GRP': 'Uncut'
+  };
+  for (const [name, expected] of Object.entries(cases)) {
+    assert.equal(tags(name), expected, name);
+  }
+});
+
+test('nome: il servizio non si confonde con le parole del titolo o con la lingua', () => {
+  const codes = ['AMZN', 'NF', 'NOW', 'CR', 'iT', 'MAX'];
+  const cases = {
+    'Mad.Max.2015.1080p.NF.WEB-DL.H.264-GRP': 'NF',
+    'Mad.Max.2015.1080p.WEB-DL.H.264-GRP': '',
+    'It.2017.1080p.WEB-DL.H.264-GRP': '',
+    'It.2017.1080p.iT.WEB-DL.H.264-GRP': 'iT',
+    'Serie.S01E02.Here.and.Now.ITA.1080p.AMZN.WEB-DL.H.264-GRP': 'AMZN',
+    'film.2020.1080p.nf.web-dl.h264-grp': 'NF',
+    'Film.2020.IT.1080p.WEB-DL.H.264-NOW': '',
+    'Film.2020.NF.1080p.H.264-GRP': 'NF'
+  };
+  for (const [name, expected] of Object.entries(cases)) {
+    assert.equal(detectService(name, codes), expected, name);
+  }
+});
+
+test('nome: formato, sorgente e regione', () => {
+  assert.equal(detectFormatFromName('Film.2020.BDRemux.1080p'), 'Remux');
+  assert.equal(detectFormatFromName('Film.2020.1080p.DLMux.H264'), 'WEB-DL');
+  assert.equal(detectSourceFromName('Film.2020.PAL.DVD5.MPEG-2'), 'PAL DVD5');
+  assert.equal(detectSourceFromName('Film.2020.1080p.HD-DVD.REMUX'), 'HD DVD');
+  assert.equal(detectSourceFromName('Film.2020.DVDRip.x264'), 'DVD');
+  assert.equal(getDvdSource('DVD9', { Height: '576' }), 'PAL DVD9');
+  assert.equal(getDvdSource('DVD5', { Height: '480', Standard: 'NTSC' }), 'NTSC DVD5');
+  const regions = {
+    'Film.2020.ITA.1080p.Blu-ray.AVC-GRP': '',
+    'Film.2020.1080p.ITA.Blu-ray.AVC-GRP': 'IT',
+    'Film.2020.1080p.IT.Blu-ray.AVC-GRP': 'IT',
+    'Film.2020.2160p.JPN.UHD.Blu-ray.HEVC-GRP': 'JP',
+    'Film.2020.EUR.1080p.Blu-ray.AVC-GRP': 'EUR',
+    'Film.2020.GER.1080p.Blu-ray.AVC-USA': ''
+  };
+  for (const [name, expected] of Object.entries(regions)) {
+    assert.equal(extractRegionFromName(name), expected, name);
+  }
+});
+
+test('titolo: DVD scritti secondo la regola 9.5.14', () => {
+  assert.match(title({ format: 'Encode', source: 'DVD', resolution: '576p' }), /576p DVDRip DD\+/);
+  assert.match(title({ format: 'Full Disc', source: 'PAL DVD5', resolution: '576i', videoCodec: 'MPEG-2' }), /576i PAL DVD5 MPEG-2/);
+  assert.match(title({ format: 'Remux', source: 'NTSC DVD', resolution: '480i', videoCodec: 'MPEG-2' }), /480i NTSC DVD REMUX MPEG-2/);
+});
+
+test('MediaInfo: lingua, risoluzione, HDR, codec e canali secondo le regole', () => {
+  assert.deepEqual(['fr', 'fre', 'French', 'de', 'cn', 'da', 'und', ''].map(normalizeLangTag), ['FRA', 'FRA', 'FRA', 'GER', 'CHI', 'DAN', '', '']);
+  assert.deepEqual(['fr', 'de', 'zh'].map(formatLangName), ['Francese', 'Tedesco', 'Cinese']);
+  const lang = (...langs) => metadata.buildLanguageTag(langs, '');
+  assert.equal(lang('ENG', 'ITA'), 'ITA - ENG');
+  assert.equal(lang('ita'), 'ITA');
+  assert.equal(lang('fr'), 'FRA');
+  assert.equal(lang('ENG', 'FRA', 'ITA'), 'ITA - MULTI');
+
+  const resolution = (Width, Height, ScanType) => metadata.getResolution({ Width, Height, ScanType });
+  assert.equal(resolution(1920, 1080, 'Interlaced'), '1080i');
+  assert.equal(resolution(1920, 1080, 'MBAFF'), '1080i');
+  assert.equal(resolution(1920, 800, 'Progressive'), '1080p');
+  assert.equal(resolution(720, 576, 'Interlaced'), '576i');
+  assert.equal(resolution(3840, 1600), '2160p');
+
+  const hdr = (...tracks) => metadata.getHdrTokens(...tracks).join(' ');
+  const dv = { HDR_Format: 'Dolby Vision', HDR_Format_Profile: 'dvhe.07' };
+  assert.equal(hdr({ HDR_Format: 'SMPTE ST 2086', HDR_Format_Compatibility: 'HDR10' }), 'HDR');
+  assert.equal(hdr({ HDR_Format: 'SMPTE ST 2086', HDR_Format_Compatibility: 'HDR10' }, dv), 'DV HDR');
+  assert.equal(hdr({ HDR_Format: 'Dolby Vision / SMPTE ST 2094 App 4', HDR_Format_Compatibility: 'HDR10 / HDR10+ Profile B' }), 'DV HDR10+');
+  assert.equal(hdr({ transfer_characteristics: 'HLG' }), 'HDR');
+  assert.equal(hdr({ HDR_Format: 'Dolby Vision', transfer_characteristics: 'PQ' }), 'DV');
+  assert.equal(hdr({ transfer_characteristics: 'BT.709' }), '');
+
+  const codec = (Format, format) => mapVideoCodec({ Format }, format);
+  assert.deepEqual(['WEB-DL', 'WEBRip', 'Encode', 'Remux', 'Full Disc'].map((format) => codec('HEVC', format)), ['H.265', 'x265', 'x265', 'HEVC', 'HEVC']);
+  assert.equal(codec('MPEG Video', 'Full Disc'), 'MPEG-2');
+  assert.notEqual(codec('MPEG-4 Visual', 'Encode'), 'MPEG-2');
+
+  assert.equal(getTrackChannels({ Channels: '3', ChannelLayout: 'L R LFE' }), '2.1');
+  assert.equal(getTrackChannels({ Channels: '6', ChannelLayout: 'L R C LFE Ls Rs' }), '5.1');
+  assert.equal(getTrackChannels({ Channels: '3', ChannelLayout: 'L R C' }), '3.0');
 });

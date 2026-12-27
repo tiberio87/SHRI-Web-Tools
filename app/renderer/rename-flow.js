@@ -1,4 +1,5 @@
 // Rename flow: build rename plan, preview, and apply for file/folder or tracker analysis.
+import { cleanEpisodeName } from './name-tags.js';
 import { getBdInfoCandidates } from './parsing-tools.js';
 
 export function createRenameFlow({
@@ -267,12 +268,11 @@ export function createRenameFlow({
       // Tracker analysis is preview-only: disable rename actions and show suggested name.
       const form = getFormState();
       logDebug?.('form state', form);
-      const isEpisode = form.type === 'tv-episode' || form.type === 'anime-episode';
       const audioOverrides = renameTools.getAudioOverrides ? renameTools.getAudioOverrides() : {};
       const baseName = renameTools.computeBaseName(form, {
         tokenStyle: 'title',
         separatorStyle: 'spaces',
-        ...(isEpisode ? { episodeTitle: '' } : {}),
+        episodeTitle: cleanEpisodeName(form.episodeTitle),
         ...audioOverrides
       });
       if (ui.renameFileCheckbox) {

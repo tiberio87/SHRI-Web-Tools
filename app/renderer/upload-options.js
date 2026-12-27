@@ -29,6 +29,7 @@ export const OPTIONS = [
   { id: 'groupTag', group: 'titolo', type: 'static', label: 'Tag gruppo', flag: '--tag', help: 'Va in fondo al nome. Vuoto: quello rilevato dal file.' },
   { id: 'noYear', group: 'titolo', file: true, label: 'Togli l’anno', flag: '--no-year', help: 'Solo dal titolo sul tracker. Per i film l’anno è previsto dalle regole.' },
   { id: 'noSeason', group: 'titolo', file: true, media: ['tv'], label: 'Togli la stagione', flag: '--no-season', help: 'Solo dal titolo sul tracker. Le regole la prevedono.' },
+  { id: 'noEpisodeTitle', group: 'titolo', file: true, media: ['tv'], label: 'Togli il titolo dell’episodio', flag: '--no-episode-title', help: 'Solo dal titolo sul tracker. Le regole lo prevedono.' },
   { id: 'noEdition', group: 'titolo', file: true, label: 'Togli l’edizione', flag: '--no-edition', help: 'Solo dal titolo sul tracker.' },
   { id: 'noTag', group: 'titolo', file: true, label: 'Togli il tag', flag: '--no-tag', help: 'Solo dal titolo sul tracker.' },
 

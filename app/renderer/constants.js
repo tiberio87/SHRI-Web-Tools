@@ -117,12 +117,12 @@ export const LANG_MAP = {
   enin: 'ENG',
   eng: 'ENG',
   english: 'ENG',
-  fr: 'FRE',
-  frfr: 'FRE',
-  frca: 'FRE',
-  fre: 'FRE',
-  fra: 'FRE',
-  french: 'FRE',
+  fr: 'FRA',
+  frfr: 'FRA',
+  frca: 'FRA',
+  fre: 'FRA',
+  fra: 'FRA',
+  french: 'FRA',
   de: 'GER',
   dede: 'GER',
   deat: 'GER',
@@ -175,6 +175,17 @@ export const LANG_MAP = {
   swedish: 'SWE'
 };
 
+// Lingue meno comuni: servono per leggere MediaInfo, ma non per cercare nei nomi,
+// dove sigle come PER, CAT o ICE sono parole normali.
+export const EXTRA_LANG_MAP = {
+  ar: 'ARA', bg: 'BUL', ca: 'CAT', cn: 'CHI', cs: 'CZE', da: 'DAN', el: 'GRE', et: 'EST', fa: 'PER', fi: 'FIN',
+  he: 'HEB', hi: 'HIN', hr: 'HRV', hu: 'HUN', id: 'IND', is: 'ICE', lt: 'LIT', lv: 'LAV', nb: 'NOR', no: 'NOR',
+  ro: 'RUM', sk: 'SLO', sl: 'SLV', sr: 'SRP', ta: 'TAM', te: 'TEL', th: 'THA', tr: 'TUR', vi: 'VIE',
+  ces: 'CZE', ell: 'GRE', fas: 'PER', isl: 'ICE', nob: 'NOR', ron: 'RUM', slk: 'SLO',
+  // Lingua non indicata o assente: nessun tag.
+  und: '', mis: '', mul: '', zxx: ''
+};
+
 export const RULES_SECTIONS = [
   {
     title: 'Regole generali',
@@ -185,7 +196,7 @@ export const RULES_SECTIONS = [
       },
       {
         label: 'Lingue audio',
-        pattern: 'Tag in maiuscolo; 2 lingue in ordine di qualità (ITA-ENG o ENG-ITA), 3+ lingue: ITA-MULTI.'
+        pattern: 'Tag in maiuscolo: solo italiano ITA, italiano e originale ITA - ENG, tre o più lingue ITA - MULTI.'
       },
       {
         label: 'Tag gruppo',

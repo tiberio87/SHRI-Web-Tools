@@ -18,6 +18,7 @@ export function createAutoDetectFlow({
   getPathBaseName,
   getParentPath,
   isDiscStructure,
+  applyNameTags,
   fetchMetadata,
   onAmbiguity,
   showToast
@@ -118,6 +119,9 @@ export function createAutoDetectFlow({
       if (finalData.year) {
         setIfAuto(ui.yearInput, finalData.year);
       }
+      // Regola 9.5.3: nelle serie l'anno va messo solo se fa parte del titolo su TVDB.
+      const isSeries = /^(tv|anime)/.test(ui.typeSelect.value);
+      setIfAuto(ui.includeYear, !isSeries || Boolean(finalData.tvdbTitleHasYear));
       if (finalData.imdbId) {
         setIfAuto(ui.imdbInput, finalData.imdbId);
       }
@@ -248,6 +252,8 @@ export function createAutoDetectFlow({
 
     logDebug('autoDetect: guess', guess);
     updateVisibility();
+
+    applyNameTags();
 
     // Auto-fill region from folder/file name for Blu-ray Full Disc releases.
     if (!ui.regionInput?.value?.trim() || ui.regionInput?.dataset?.manual !== 'true') {

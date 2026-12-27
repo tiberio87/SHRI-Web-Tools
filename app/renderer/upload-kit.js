@@ -7,6 +7,7 @@ import {
   UNIT3D_RESOLUTION_ID
 } from './constants.js';
 import { renderBbcodePreview } from './bbcode.js';
+import { cleanEpisodeName } from './name-tags.js';
 import { applyPathMappings } from './path-utils.js';
 import { getParentPath } from './path-utils.js';
 import { getBdInfoBlocker, isDiscStructure } from './parsing-tools.js';
@@ -15,6 +16,7 @@ import {
   formatLangName,
   getAudioTracks,
   getGeneralTrack,
+  getTrackChannels,
   getTrackLang,
   getTrackValue,
   getVideoTrack,
@@ -87,17 +89,7 @@ export function createUploadKit(deps) {
   window.api?.getAppVersion?.().then((v) => { appVersion = v || ''; }).catch(() => {});
 
   function getHdrLabelFromForm(form) {
-    const tokens = [];
-    if (form.dv) {
-      tokens.push('DV');
-    }
-    if (form.hdr10plus) {
-      tokens.push('HDR10+');
-    }
-    if (form.hdr) {
-      tokens.push('HDR');
-    }
-    return tokens.join(' ');
+    return (form.hdrTokens || []).join(' ');
   }
 
   function isFullDisc(form) {
@@ -308,7 +300,7 @@ export function createUploadKit(deps) {
       if (audioCodec) {
         audioBits.push(audioCodec);
       }
-      const channels = parseChannels(bestAudio.Channels || bestAudio['Channel(s)'] || '');
+      const channels = getTrackChannels(bestAudio);
       if (channels) {
         audioBits.push(channels);
       }
@@ -363,17 +355,21 @@ export function createUploadKit(deps) {
       tag: uploadOptions.value('noTag') ? '' : tag,
       ...(uploadOptions.value('noYear') && { year: '' }),
       ...(uploadOptions.value('noSeason') && { season: '' }),
-      ...(uploadOptions.value('noEdition') && { edition: '' })
+      ...(uploadOptions.value('noEdition') && { edition: '' }),
+      episodeTitle: uploadOptions.value('noEpisodeTitle') ? '' : cleanEpisodeName(baseForm.episodeTitle)
     };
     const isDir = state.kind === 'dir';
     const seasonType = baseForm.type.includes('anime') ? 'anime-season' : 'tv-season';
     const type = isDir && baseForm.type !== 'movie' ? seasonType : baseForm.type;
-    const dropEpisodeTitle = type === 'tv-episode' || type === 'anime-episode';
+    // Un file con due episodi: S01E01E02, senza titolo.
+    const episodeEnd = baseForm.multiEpisode && !isDir && state.mainVideo
+      ? metadataTools.parseSeasonEpisodeRange(getPathBaseName(state.mainVideo)).episodeEnd || ''
+      : '';
     const audioOverrides = typeof getAudioOverrides === 'function' ? getAudioOverrides() : {};
     const baseName = computeBaseName(form, {
       type,
       separatorStyle: 'spaces',
-      episodeTitle: dropEpisodeTitle ? '' : form.episodeTitle,
+      episodeEnd,
       allowNoGroupTag: settings.autoNoGroupTag !== false,
       tokenStyle: 'title',
       ...audioOverrides
@@ -1094,7 +1090,7 @@ export function createUploadKit(deps) {
 
   function buildReleaseNotesSection(form) {
     const tag = (form.tag || '').replace(/^-/, '').trim();
-    const tonemapNote = (state.screenshotsMeta?.tonemapped || form.dv || form.hdr || form.hdr10plus)
+    const tonemapNote = state.screenshotsMeta?.tonemapped
       ? 'Screenshot tonemappati (HDR -> SDR).'
       : '';
     const manualNotes = ui.uploadReleaseNotesInput?.value.trim();
@@ -1302,7 +1298,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       warnings.push('Type ID non disponibile per UNIT3D.');
     }
     warnings.push(...getMissingRenameRequirements(form));
-    const removed = [['noYear', 'anno'], ['noSeason', 'stagione'], ['noEdition', 'edizione'], ['noTag', 'tag']]
+    const removed = [['noYear', 'anno'], ['noSeason', 'stagione'], ['noEpisodeTitle', 'titolo dell’episodio'], ['noEdition', 'edizione'], ['noTag', 'tag']]
       .filter(([id]) => uploadOptions.value(id))
       .map(([, label]) => label);
     if (removed.length) {
