@@ -17,3 +17,7 @@ I file con un nome incompleto arrivano a Radarr e Sonarr con i dati giusti.
 - Il servizio compare solo se in Radarr o Sonarr c'è un Custom Format che lo riconosce.
 
 I dettagli sono nella [guida](https://github.com/tiberio87/SHRI-Web-Tools/blob/master/docs/GUIDA.md#radarr-e-sonarr).
+
+## Aggiornare
+
+L'immagine è `ghcr.io/tiberio87/shri-web-tools:6.4.0`, oppure `latest`. Impostazioni e storico restano validi.
