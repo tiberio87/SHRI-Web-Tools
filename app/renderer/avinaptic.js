@@ -1,5 +1,7 @@
 // Da un rapporto AVInaptic a un testo in formato MediaInfo.
 // Si scrive solo ciò che il rapporto dice o che si calcola da lì: il resto manca.
+// Unica eccezione la lingua, che AVInaptic non riporta: la prima traccia è italiana
+// per scelta del proprietario.
 
 // Alcuni siti sostituiscono di nascosto delle lettere con quelle cirilliche ("dаta").
 const LOOKALIKES = { а: 'a', е: 'e', о: 'o', с: 'c', р: 'p', х: 'x', і: 'i' };
@@ -189,12 +191,13 @@ export function convertAvinapticReport(text) {
       ['Sampling rate', sampling && `${(sampling / 1000).toFixed(1)} kHz`],
       ['Compression mode', known.lossless ? 'Lossless' : 'Lossy'],
       ['Stream size', share(bytes(get(audio, /^(dimensione stream|stream size)/)))],
-      ['Interleave, preload duration', preload && `${preload} ms`]
+      ['Interleave, preload duration', preload && `${preload} ms`],
+      ['Language', !index && 'Italian']
     ]);
   });
 
   // La provenienza resta scritta, come fa MediaInfo con la propria riga ReportBy.
   const version = String(text).match(/AVInaptic\s*\(([^)]+)\)/i)?.[1];
-  const origin = `${'ReportBy'.padEnd(41)}: AVInaptic${version ? ` (${version})` : ''}, convertito da SHRI Web Tools`;
+  const origin = `${'ReportBy'.padEnd(41)}: AVInaptic${version ? ` (${version})` : ''}, converted by SHRI Web Tools`;
   return [general, videoText, ...audioTexts, origin].join('\n\n');
 }

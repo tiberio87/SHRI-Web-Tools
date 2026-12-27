@@ -341,6 +341,9 @@ export function createTrackerAnalysis({
     const release = inferRelease({ type: state.trackerData?.attributes?.type, names, video: getVideoTrack(state.mediaInfo) });
     const isOldEncode = /xvid|divx/i.test([mapVideoCodec(getVideoTrack(state.mediaInfo)), ...names].join(' '));
     state.trackerRelease = isOldEncode || state.trackerNeedsReport ? release : null;
+    if (ui.formatSelect.value === 'Full Disc' && release.format !== 'Full Disc') {
+      ui.formatSelect.dataset.manual = 'false';
+    }
     setInputAuto(ui.formatSelect, release.format);
     setInputAuto(ui.sourceInput, release.source);
     return release;
@@ -360,6 +363,9 @@ export function createTrackerAnalysis({
     setMediaInfoText(mediaInfoText, names.find((name) => extractLangsFromName(name).length) || '');
     applyRelease(names);
     applyNameTags(names);
+    state.trackerReportName = reportName;
+    updateTagSuggestion(loadSettings());
+    updateTagOptions(loadSettings());
     metadataTools.fillFromMediaInfo();
     updateVisibility();
     schedulePreview();
@@ -397,6 +403,7 @@ export function createTrackerAnalysis({
     state.trackerData = payload;
     state.trackerId = payload?.id || '';
     state.trackerName = name;
+    state.trackerReportName = '';
     state.trackerVideoCodecFallback = '';
     state.trackerIdMismatch = null;
     state.metadata = null;

@@ -239,9 +239,9 @@ export function createServiceTagTools({ ui, state, logDebug, metadataTools }) {
             source: 'tracker'
           })
         : '';
-      const tagFromFile = fileName
-        ? metadataTools.extractGroupTagFromName(fileName, knownTags, { allowNoGroup: false })
-        : '';
+      const tagFromFile = [fileName, state.trackerReportName].filter(Boolean)
+        .map((name) => metadataTools.extractGroupTagFromName(name, knownTags, { allowNoGroup: false }))
+        .find((tag) => tag && tag.toLowerCase() !== 'nogroup') || '';
       if (tagFromTracker && tagFromTracker.toLowerCase() !== 'nogroup') {
         state.tagSuggestion = tagFromTracker;
       } else if (tagFromFile && tagFromFile.toLowerCase() !== 'nogroup') {

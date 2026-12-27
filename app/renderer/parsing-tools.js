@@ -174,13 +174,19 @@ function inferRelease({ type = '', names = [], video = null }) {
   const first = (detect) => names.map(detect).find(Boolean) || '';
   // XviD e DivX sono sempre ricodifiche: mai un WEB-DL o un Remux.
   const isOldEncode = /xvid|divx|dx50/i.test([video?.CodecID, video?.Encoded_Library, ...names].join(' '));
+  // Un singolo file, e a maggior ragione un XviD, non è un disco: sul tracker il tipo può essere sbagliato.
+  const isFile = isOldEncode || names.some((name) => /\.(?:avi|divx|ogm|mkv|mp4)$/i.test(name));
   const isWebRip = names.some((name) => /\b(?:WEB[-.\s]?)?(?:DL|WEB)[-.\s]?RIP\b/i.test(name));
 
   let source = first((name) => RIP_SOURCES.find(([pattern]) => pattern.test(name))?.[1] || detectSourceFromName(name));
   if (/^DVD/.test(source)) {
     source = getDvdSource(source, video);
   }
-  let format = RELEASE_FORMATS.includes(type) ? type : first(detectFormatFromName);
+  const isValidType = RELEASE_FORMATS.includes(type) && !(isFile && type === 'Full Disc');
+  let format = isValidType ? type : first(detectFormatFromName);
+  if (isFile && format === 'Full Disc') {
+    format = 'Encode';
+  }
   if (isWebRip && (!format || isOldEncode)) {
     format = 'WEBRip';
   } else if (isOldEncode && ['', 'WEB-DL', 'Remux'].includes(format)) {
