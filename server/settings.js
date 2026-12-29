@@ -103,6 +103,7 @@ const DEFAULT_SETTINGS = {
   sonarrPathMappings: [],
   sonarrCategory: 'tv-sonarr',
   arrAfterUpload: false,
+  clientAfterUpload: false,
   mkvTaggerEncoder: 'SHRI'
 };
 

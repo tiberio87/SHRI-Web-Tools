@@ -418,23 +418,6 @@ body:not(.light) .theme-switch .icon-moon {
   align-items: start;
 }
 
-.confirm-others {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  margin-top: 10px;
-  font-size: 12px;
-}
-
-.confirm-others span {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  overflow-wrap: anywhere;
-}
-
 .path-picker {
   width: min(560px, 100vw - 32px);
   max-height: min(640px, 100dvh - 48px);
@@ -1225,6 +1208,15 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
   border-radius: 14px;
   background: var(--panel);
   box-shadow: 0 24px 60px var(--shadow);
+}
+
+/* Le opzioni si aprono anche dal riepilogo, con la finestra Upload (100) già aperta. */
+.options-panel.expanded::before {
+  z-index: 101;
+}
+
+.options-panel.expanded > .options-inner {
+  z-index: 102;
 }
 
 .browser-head,
@@ -2139,11 +2131,6 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
   }
 }
 
-/* style.css imposta display dopo .hidden: senza questa regola resterebbe visibile. */
-.qbit-category-row.hidden {
-  display: none;
-}
-
 /* Al centro, sopra il pulsante Upload. */
 .toast {
   right: auto;
@@ -2183,4 +2170,202 @@ body:has(#uploadWizardModal:not(.hidden)) .toast {
 
 .toast.toast-error {
   background: linear-gradient(var(--toast-error-bg), var(--toast-error-bg)), var(--surface-modal);
+}
+
+/* Riepilogo finale: resta aperto fino all'esito dell'upload e dell'invio al client. */
+#uploadSummaryModal .modal-content {
+  width: min(600px, 100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 24px;
+  gap: 18px;
+  overflow-y: auto;
+  font-size: 14px;
+  outline: none;
+}
+
+#uploadSummaryModal h2 {
+  margin: 0;
+}
+
+.summary-name {
+  margin-bottom: 6px;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.summary-muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.summary-muted.warning {
+  color: var(--toast-warning);
+}
+
+.summary-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--border);
+  list-style: none;
+}
+
+.summary-step {
+  display: flex;
+  gap: 10px;
+  line-height: 1.45;
+}
+
+.summary-step > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.summary-step-icon {
+  flex: none;
+  width: 16px;
+  color: var(--plan-new);
+  text-align: center;
+}
+
+.summary-step.warn,
+.summary-step.warn .summary-step-icon {
+  color: var(--toast-warning);
+}
+
+.summary-step.missing .summary-step-icon {
+  color: var(--toast-error);
+}
+
+.summary-step.loading .summary-step-icon {
+  color: var(--muted);
+}
+
+.summary-step small,
+.summary-step .summary-link {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.summary-link,
+.summary-step .summary-link {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.summary-options {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.summary-options > span {
+  flex: none;
+}
+
+#summaryOptionsList {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.summary-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.summary-client {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.summary-client > :empty {
+  display: none;
+}
+
+.summary-client.on {
+  border-color: var(--accent);
+}
+
+.summary-client .switch {
+  justify-content: space-between;
+}
+
+.summary-client .switch label {
+  flex: 1;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.summary-client-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.summary-client-row label,
+.summary-client-row > span:first-child {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.summary-client-row select {
+  width: auto;
+  min-width: 150px;
+  max-width: 70%;
+}
+
+#summaryClientPath {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  text-align: right;
+}
+
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+#uploadSummaryModal :is(div, button).hidden {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  #uploadSummaryModal .modal-content {
+    padding: 18px;
+  }
+
+  .summary-actions > button {
+    flex: 1 1 auto;
+  }
 }

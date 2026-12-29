@@ -1632,100 +1632,6 @@ body.light .badge.error {
   width: min(840px, 94vw);
 }
 
-.confirm-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.confirm-intro {
-  font-size: 13px;
-  color: var(--text);
-  margin-bottom: 4px;
-}
-
-.confirm-row {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-}
-
-.confirm-label {
-  font-weight: 600;
-  color: var(--text);
-  min-width: 88px;
-}
-
-.confirm-value {
-  color: var(--muted);
-  word-break: break-word;
-}
-
-.confirm-value.warning {
-  color: var(--toast-warning);
-  font-weight: 600;
-}
-
-.confirm-row-input {
-  align-items: center;
-}
-
-.confirm-input {
-  flex: 1;
-  min-width: 140px;
-  max-width: 220px;
-  padding: 6px 8px;
-  font-size: 12px;
-}
-
-.confirm-row-hint {
-  margin-left: 96px;
-}
-
-.confirm-hint {
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.confirm-value.highlight-title {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.confirm-value.highlight-category {
-  color: var(--plan-new);
-  font-weight: 600;
-}
-
-.confirm-value.highlight-type {
-  color: var(--accent-strong);
-  font-weight: 600;
-}
-
-.confirm-flags {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--border-dashed);
-}
-
-.confirm-flags-title {
-  font-size: 12px;
-  color: var(--muted);
-  margin-bottom: 6px;
-}
-
-.confirm-flags-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.confirm-flag-free select {
-  width: auto;
-  padding: 2px 6px;
-  font-size: 12px;
-}
-
 .scene-indicator {
   display: flex;
   align-items: center;
@@ -2096,7 +2002,7 @@ body.light .badge.error {
   z-index: 140;
 }
 
-#postUploadModal {
+#uploadSummaryModal {
   z-index: 145;
 }
 
@@ -2125,65 +2031,6 @@ body.light .badge.error {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.post-upload-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.post-upload-torrent-link {
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.08));
-  text-align: center;
-}
-
-.torrent-page-link {
-  font-size: 0.95rem;
-  font-weight: 500;
-  color: var(--accent-color, #4ea1f3);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.torrent-page-link:hover {
-  text-decoration: underline;
-  opacity: 0.85;
-}
-
-.qbit-category-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-  padding: 0 4px;
-}
-.qbit-category-row label {
-  white-space: nowrap;
-  font-size: 13px;
-  opacity: 0.8;
-}
-.qbit-category-row select {
-  flex: 1;
-}
-
-.post-upload-actions {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.post-upload-secondary {
-  display: flex;
-  justify-content: center;
-}
-
-.post-upload-actions .primary,
-.post-upload-actions .success {
-  min-width: 210px;
 }
 
 #groupDefaultsModal {

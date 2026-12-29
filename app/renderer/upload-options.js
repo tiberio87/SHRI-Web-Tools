@@ -45,8 +45,7 @@ export const OPTIONS = [
 
   { id: 'maxPiece', group: 'torrent', saved: 'torrentMaxPieceMiB', label: 'Dimensione massima dei pezzi', flag: '--max-piece-size', type: 'select', number: true, choices: [[0, 'Automatica'], ...[1, 2, 4, 8, 16, 32, 64, 128].map((size) => [size, `${size} MiB`])], help: 'Vale per il prossimo .torrent che generi.' },
   { id: 'qbitTag', group: 'torrent', saved: 'qbitTag', label: 'Tag in qBittorrent', flag: '--qbit-tag', type: 'text', placeholder: 'nessuno', help: 'Più tag separati da virgola. Transmission non lo usa.' },
-  { id: 'arrAfterUpload', group: 'torrent', saved: 'arrAfterUpload', label: 'Categoria di Radarr o Sonarr', flag: '--arr', help: 'Dopo l’upload il torrent va in qBittorrent con la loro categoria, così lo importano da soli. Serve l’invio attivo nelle Impostazioni. Transmission non la usa.' },
-  { id: 'noClient', group: 'torrent', file: true, label: 'Non inviare al client', flag: '--no-seed', help: 'Dopo l’upload disattiva l’invio al client torrent.' }
+  { id: 'arrAfterUpload', group: 'torrent', saved: 'arrAfterUpload', label: 'Categoria di Radarr o Sonarr', flag: '--arr', help: 'Dopo l’upload il torrent va in qBittorrent con la loro categoria, così lo importano da soli. Serve l’invio attivo nelle Impostazioni. Transmission non la usa.' }
 ];
 
 const inputId = (option) => option.input || `option${option.id[0].toUpperCase()}${option.id.slice(1)}`;
@@ -335,6 +334,15 @@ export function createUploadOptions({ loadSettings, saveSettings, showToast, pic
     (expanded ? searchInput : expandButton).focus({ preventScroll: true });
   }
 
+  // Accanto alla pagina se c'è posto, altrimenti a tutto schermo.
+  function show() {
+    if (window.matchMedia('(max-width: 1200px)').matches) {
+      setExpanded(true);
+    } else {
+      searchInput.focus();
+    }
+  }
+
   // ----- Valori -----
 
   const savedOptions = OPTIONS.filter((option) => option.saved);
@@ -384,12 +392,11 @@ export function createUploadOptions({ loadSettings, saveSettings, showToast, pic
     }
   }
 
-  // Voci attive che nel riepilogo non hanno già una casella.
+  // Voci attive da mostrare nel riepilogo finale.
   function describeActive() {
-    const inSummary = new Set(['anonymous', 'personal', 'modQueue', 'internal', 'refundable', 'free', 'doubleup', 'maxPiece']);
     // Una durata senza il suo sconto non viene inviata.
     const unused = { freeDays: !value('free'), doubleDays: !value('doubleup') };
-    return OPTIONS.filter((option) => !inSummary.has(option.id) && !unused[option.id] && isActive(option)).map((option) => {
+    return OPTIONS.filter((option) => !unused[option.id] && isActive(option)).map((option) => {
       const current = value(option.id);
       const text = option.type === 'select' ? option.choices.find(([key]) => key === current)?.[1] : String(current);
       return isCheckbox(option) || option.type === 'textarea' ? option.label : `${option.label}: ${text}`;
@@ -468,6 +475,7 @@ export function createUploadOptions({ loadSettings, saveSettings, showToast, pic
     value,
     resetFile,
     describeActive,
+    show,
     applyTo: (settings) => overrideSettings(settings, { screens: value('screens'), imageHost: value('imageHost') })
   };
 }

@@ -615,17 +615,21 @@ async function prepareUploadPage() {
 
 const CHECK_ICONS = { ok: '✓', warn: '!', missing: '✕', loading: '…' };
 
-function refreshUploadChecks() {
-  if (ui.uploadWizardModal.classList.contains('hidden')) {
-    return;
-  }
-  const checks = getUploadChecks({
+function readUploadChecks() {
+  return getUploadChecks({
     badNames: ui.uploadWizardModal.querySelectorAll('.wizard-rules-block:not(.hidden) .wizard-rule-badge.bad').length,
     dupes: dupeCheck.getResult(),
     torrentReady: Boolean(state.lastTorrentPath),
     torrentBusy: ui.generateTorrentBtn.disabled,
     ...uploadKit.getContentChecks()
   });
+}
+
+function refreshUploadChecks() {
+  if (ui.uploadWizardModal.classList.contains('hidden')) {
+    return;
+  }
+  const checks = readUploadChecks();
   ui.uploadChecks.replaceChildren(...checks.map((check) => {
     const chip = document.createElement('button');
     chip.type = 'button';
@@ -2304,6 +2308,9 @@ const uploadKit = createUploadKit({
   logDebug,
   getDupeResult: () => dupeCheck.getResult(),
   onChecksChange: refreshUploadChecks,
+  getChecks: readUploadChecks,
+  saveSettings,
+  showUploadOptions: () => uploadOptions.show(),
   showUploadSection,
   openConfirmModal,
   setHint,

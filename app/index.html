@@ -1740,32 +1740,45 @@
     </div>
   </div>
 
-  <div id="postUploadModal" class="modal hidden">
+  <div id="uploadSummaryModal" class="modal hidden">
     <div class="modal-backdrop"></div>
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2>Upload completato</h2>
-        <button id="closePostUploadBtn" class="secondary">Chiudi</button>
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="summaryTitle" tabindex="-1">
+      <h2 id="summaryTitle">Riepilogo</h2>
+      <div>
+        <div id="summaryName" class="summary-name"></div>
+        <div id="summaryDetails">
+          <div id="summaryFacts"></div>
+          <div id="summaryIds" class="summary-muted"></div>
+        </div>
       </div>
-        <div id="postUploadTorrentLink" class="post-upload-torrent-link hidden">
-          <a id="postUploadTorrentLinkAnchor" href="#" class="torrent-page-link">Apri pagina torrent sul tracker ↗</a>
+      <ul id="summarySteps" class="summary-steps" aria-live="polite"></ul>
+      <div id="summaryOptions" class="summary-options">
+        <span class="summary-muted">Opzioni attive</span>
+        <div id="summaryOptionsList"></div>
+        <button id="summaryEditBtn" class="summary-link" type="button">Modifica</button>
+      </div>
+      <div id="summaryClient" class="summary-client">
+        <div id="summaryClientSwitch" class="switch">
+          <label for="summaryClientToggle" id="summaryClientName"></label>
+          <input id="summaryClientToggle" type="checkbox" role="switch" aria-describedby="summaryClientNote" />
         </div>
-        <div class="post-upload-body">
-          <div class="hint">Il .torrent del tracker viene scaricato da solo quando lo invii al client o lo salvi.</div>
-          <div id="qbitCategoryRow" class="qbit-category-row hidden">
-            <label for="qbitCategorySelect">Categoria qBittorrent</label>
-            <select id="qbitCategorySelect"></select>
-          </div>
-          <div class="post-upload-actions">
-            <button id="sendToClientBtn" class="primary" type="button">Invia al client torrent</button>
-          </div>
-          <div class="post-upload-secondary">
-            <button id="saveTrackerTorrentBtn" class="secondary" type="button">Salva .torrent su questo dispositivo</button>
-          </div>
-          <div id="postUploadHint" class="hint"></div>
+        <div id="summaryClientNote" class="summary-muted"></div>
+        <div id="qbitCategoryRow" class="summary-client-row">
+          <label for="qbitCategorySelect">Categoria</label>
+          <select id="qbitCategorySelect"></select>
         </div>
+        <div class="summary-client-row">
+          <span>Cartella</span>
+          <span id="summaryClientPath"></span>
+        </div>
+      </div>
+      <div class="summary-actions">
+        <button id="saveTrackerTorrentBtn" class="secondary" type="button">Salva .torrent</button>
+        <button id="summaryCloseBtn" class="secondary" type="button">Annulla</button>
+        <button id="summaryMainBtn" class="primary" type="button">Carica sul tracker</button>
       </div>
     </div>
+  </div>
 
   <div id="uploadWizardModal" class="modal hidden">
     <div class="modal-backdrop"></div>
