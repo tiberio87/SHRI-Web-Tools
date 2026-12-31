@@ -74,8 +74,11 @@ async function searchTmdbByTitle(query, type, apiKey, language, year) {
   });
 }
 
-async function fetchTmdbDetails(type, id, apiKey, language) {
+async function fetchTmdbDetails(type, id, apiKey, language, append = '') {
   const params = new URLSearchParams({ api_key: apiKey });
+  if (append) {
+    params.set('append_to_response', append);
+  }
   if (language) {
     params.set('language', language);
   }
@@ -475,6 +478,23 @@ function cleanPayload(payload = {}) {
   };
 }
 
+const tmdbImage = (size, file) => (/^\/[\w-]+\.\w+$/.test(file) ? `https://image.tmdb.org/t/p/${size}${file}` : '');
+
+// Quello che serve alla scheda mostrata durante l'upload.
+function buildTmdbCard(details) {
+  const names = (list) => (Array.isArray(list) ? list : []).map((item) => String(item?.name || '').trim()).filter(Boolean);
+  const produced = (Array.isArray(details?.production_countries) ? details.production_countries : []).map((item) => item?.iso_3166_1);
+  const origin = Array.isArray(details?.origin_country) ? details.origin_country : [];
+  return {
+    poster: tmdbImage('w342', details?.poster_path),
+    backdrop: tmdbImage('w780', details?.backdrop_path),
+    genres: names(details?.genres),
+    releaseDate: String(details?.release_date || details?.first_air_date || ''),
+    cast: names(details?.credits?.cast).slice(0, 5),
+    countries: (origin.length ? origin : produced).filter((code) => /^[A-Z]{2}$/.test(code))
+  };
+}
+
 async function enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, fallbackTitle = '') {
   if (!tmdbKey || !result?.tmdbId) {
     return;
@@ -483,7 +503,8 @@ async function enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, 
   const inferredType = hint.startsWith('tv') || hint.startsWith('anime') ? 'tv' : 'movie';
   const type = result.tmdbType || inferredType;
 
-  const details = await fetchTmdbDetails(type, result.tmdbId, tmdbKey, preferredLanguage);
+  const details = await fetchTmdbDetails(type, result.tmdbId, tmdbKey, preferredLanguage, 'credits');
+  result.tmdbCard = buildTmdbCard(details);
   if (!result.title) {
     result.title = details?.title || details?.name || result.title;
   }
@@ -1046,7 +1067,7 @@ function createMetadata({ getSecret }) {
     try {
       const details = await fetchTmdbDetails(type, id, apiKey, 'it-IT');
       return {
-        url: /^\/[\w-]+\.\w+$/.test(details.poster_path) ? `https://image.tmdb.org/t/p/w154${details.poster_path}` : '',
+        url: tmdbImage('w154', details.poster_path),
         year: String(extractYear(details.release_date || details.first_air_date) || '')
       };
     } catch (error) {

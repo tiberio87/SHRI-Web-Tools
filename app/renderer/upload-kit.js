@@ -28,6 +28,7 @@ import {
   mapAudioCodec,
   mapVideoCodec
 } from './media-utils.js';
+import { pickClientCategory, pickNeutralCategory } from './client-category.js';
 
 export function createUploadKit(deps) {
   const {
@@ -613,21 +614,6 @@ export function createUploadKit(deps) {
       .filter(Boolean);
   }
 
-  // Sceglie la categoria qBittorrent più adatta in base alla categoria upload (TV/MOVIE).
-  function pickQbitCategoryForUpload(cats, uploadCategory) {
-    const key = String(uploadCategory || '').toUpperCase();
-    if (key !== 'TV' && key !== 'MOVIE') {
-      return '';
-    }
-    const keywords = key === 'TV'
-      ? ['tv', 'serie', 'series', 'show', 'episod', 'anime']
-      : ['movie', 'film'];
-    return cats.find((cat) => {
-      const c = cat.toLowerCase();
-      return keywords.some((k) => c.includes(k));
-    }) || '';
-  }
-
   const getArrService = (uploadCategory) => (String(uploadCategory || '').toUpperCase() === 'TV' ? 'sonarr' : 'radarr');
 
   function populateQbitCategorySelect(settings, uploadCategory) {
@@ -641,7 +627,7 @@ export function createUploadKit(deps) {
       lastArrCategory = settings[`${service}Category`] || '';
     }
     lastArrService = service;
-    const usual = pickQbitCategoryForUpload(cats, uploadCategory) || cats[0] || '';
+    const usual = pickClientCategory({ categories: cats, uploadCategory, sourcePath: state.targetPath });
     select.replaceChildren();
     // Senza categorie configurate resta possibile non usarne nessuna.
     for (const category of cats.length ? cats : ['']) {
@@ -651,7 +637,7 @@ export function createUploadKit(deps) {
       select.append(new Option(`${lastArrCategory} (importa in ${service === 'sonarr' ? 'Sonarr' : 'Radarr'})`, lastArrCategory));
     }
     select.value = preferArr && lastArrCategory ? lastArrCategory : usual;
-    lastUsualCategory = usual === lastArrCategory ? cats.find((category) => category !== lastArrCategory) || '' : usual;
+    lastUsualCategory = pickNeutralCategory({ categories: cats, uploadCategory, arrCategories: [settings.radarrCategory, settings.sonarrCategory] });
     categoryRow.classList.toggle('hidden', settings.torrentClient === 'transmission' || (select.options.length <= 1 && !select.value));
   }
 
@@ -2935,6 +2921,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
   }
 
   return {
+    buildUploadIds,
     buildScreensBbcode,
     buildUploadDescription,
     buildUploadWarnings,

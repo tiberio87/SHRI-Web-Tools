@@ -9,7 +9,7 @@ Dettagli su ogni funzione di SHRI-Web-Tools. Per installarlo e fare il primo upl
 - **In alto** il nome del file scelto. **Chiudi file** lo toglie dall'app senza toccarlo.
 - **Al centro** i dati del file scelto: compaiono solo dopo la scelta.
 - **Su telefono e tablet** l'elenco dei file si chiude dopo la scelta; **Cambia** lo riapre. Le opzioni sono in fondo alla pagina e **Upload** resta sempre in basso, al centro.
-- **A destra**, in Upload, le [opzioni](#opzioni-upload) di questo upload. Il riepilogo finale elenca quelle attive, e **Modifica** riporta qui.
+- **A destra**, in Upload, le [opzioni](#opzioni-upload) di questo upload. Il riepilogo finale elenca quelle attive, e **Modifica** riporta qui. Premendo **Upload** al loro posto compare la [scheda](#scheda-del-titolo); le linguette in alto passano dall'una all'altra.
 - **Impostazioni** è una pagina divisa per categorie. Le modifiche valgono dopo **Salva impostazioni**; un punto sull'icona segnala quelle non salvate.
 
 ## Opzioni upload
@@ -24,7 +24,13 @@ Le opzioni sono divise in gruppi: un clic sul titolo apre o chiude il gruppo. Pu
 
 **Salva come predefinite** conserva le opzioni valide per ogni upload: quelle del tracker (tranne durate, In evidenza e In cima), la dimensione dei pezzi e il tag di qBittorrent. Le altre valgono solo per il file scelto e si azzerano quando ne scegli un altro.
 
+## Scheda del titolo
+
+Durante l'upload la colonna destra mostra che cosa stai caricando: locandina, ID con i link, generi, trama, lingue di audio e sottotitoli, dati del file, uscita, cast e paese. L'interruttore accanto ad Audio e Sottotitoli elenca le singole tracce. Locandina, trama e cast vengono da TMDB e servono la sua API key. Su telefono e tablet stretti la scheda è in fondo alla pagina, sotto le schede principali.
+
 ## Torrent e client
+
+- **Categoria di qBittorrent**: se la sorgente è in una cartella con il nome di una tua categoria, per esempio `/data/torrents/radarr`, viene proposta quella. Altrimenti si sceglie in base a film o serie. Nel riepilogo puoi sempre cambiarla.
 
 - Il `.torrent` vale finché i file non cambiano. Se li rinomini o ne modifichi i tag dopo averlo creato, l'app chiede di rigenerarlo prima dell'upload.
 - mkbrr è il generatore predefinito; se fallisce si usa quello interno, più lento.
@@ -40,7 +46,7 @@ L'invio è spento finché non lo attivi. Si configurano in **Impostazioni → Ra
 - **Già importato male?** Apri lo stesso file, sistema la scheda e premi di nuovo **Invia a…**: il pulsante diventa **Correggi** e cambiano solo i dati e il nome nella libreria.
 - **Cartelle con più serie**: i file che sembrano di un'altra serie restano fuori.
 - **L'originale non si sposta mai**. Se in Radarr o Sonarr gli hardlink sono attivi e i file stanno sullo stesso disco, non si occupa altro spazio.
-- **Dopo l'upload**: nella finestra finale puoi scegliere per qBittorrent la categoria di Radarr o Sonarr, così importano da soli il torrent vero. L'opzione **Categoria di Radarr o Sonarr** la propone sempre. Se il file è già nella loro libreria si usa la categoria normale.
+- **Dopo l'upload**: nella finestra finale puoi scegliere per qBittorrent la categoria di Radarr o Sonarr, così importano da soli il torrent vero. L'opzione **Categoria di Radarr o Sonarr** la propone sempre. Se il file è già nella loro libreria si usa una categoria che nessuno dei due importa, o nessuna.
 - Per l'import dopo l'upload Radarr e Sonarr devono avere qBittorrent fra i loro client, con la stessa categoria. Se lì è attiva la rimozione dei download completati, a fine seed possono togliere il torrent.
 - I dischi interi (`BDMV`, `VIDEO_TS`) non si possono importare.
 - Con un hardlink libreria e originale sono lo stesso file: i tag MKV scritti su uno cambiano anche l'altro.
@@ -174,7 +180,7 @@ Ogni upload resta qui, anche quando il tracker lo rifiuta: in quel caso vedi il 
 ### Client torrent
 **qBittorrent**
 - Host / Porta / HTTPS, Username / Password.
-- Save path, Categoria (supporto **categorie multiple** separate da virgola), Auto-start.
+- Save path, Categoria (una per riga), Auto-start.
 - **Salta controllo hash (seed immediato)**: attivo di default; la compatibilità fra `skip_checking` e `seedMode` è automatica. Da usare solo quando i file sono già presenti e corrispondono esattamente al torrent (save path e nomi corretti).
 - Mapping percorsi **multipli** locale/remoto (quando il client è su altra macchina).
 

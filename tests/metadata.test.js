@@ -12,11 +12,17 @@ const secrets = (values) => ({ getSecret: (name) => values[name] || '' });
 test('metadata: usa le chiavi del server e ignora quelle del browser', async (t) => {
   const calls = fakeNet(t, {
     '/3/find/tt0000001': () => ({ movie_results: [{ id: 42 }], tv_results: [] }),
-    '/3/movie/42': () => ({ id: 42, title: 'Film di prova', original_title: 'Test Movie', release_date: '2020-01-02' })
+    '/3/movie/42': () => ({
+      id: 42, title: 'Film di prova', original_title: 'Test Movie', release_date: '2020-01-02', poster_path: '/a.jpg', backdrop_path: '/../x', genres: [{ id: 28, name: 'Azione' }],
+      production_countries: [{ iso_3166_1: 'US' }], credits: { cast: ['A', 'B', 'C', 'D', 'E', 'F'].map((name) => ({ name })) }
+    })
   });
   const { fetchMetadata } = createMetadata(secrets({ tmdbKey: 'chiave-server' }));
   const result = await fetchMetadata({ imdbId: 'tt0000001', typeHint: 'movie', tmdbKey: 'chiave-browser' });
   assert.equal(String(result.tmdbId), '42');
+  assert.deepEqual(result.tmdbCard, {
+    poster: 'https://image.tmdb.org/t/p/w342/a.jpg', backdrop: '', genres: ['Azione'], releaseDate: '2020-01-02', cast: ['A', 'B', 'C', 'D', 'E'], countries: ['US']
+  });
   const tmdb = calls.filter((call) => call.url.includes('themoviedb'));
   assert.ok(tmdb.length);
   assert.ok(tmdb.every((call) => call.url.includes('api_key=chiave-server')));

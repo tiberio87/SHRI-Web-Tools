@@ -45,6 +45,7 @@ import { createDupeCheckTools } from './renderer/dupe-check.js';
 import { createMkvTagger } from './renderer/mkv-tagger.js';
 import { initNavigation, showSettingsPage } from './renderer/navigation.js';
 import { createUploadOptions } from './renderer/upload-options.js';
+import { createReleaseCard } from './renderer/release-card.js';
 import { pickPath } from './renderer/file-picker.js';
 import { getUploadChecks, summarizeUploadChecks } from './renderer/upload-checks.js';
 
@@ -365,6 +366,7 @@ function resetAllInputs(options = {}) {
 }
 
 function resetSource() {
+  releaseCard.show('opzioni');
   uploadOptions.resetFile();
   uploadKit?.resetScreensForSource?.();
   dupeCheck.reset();
@@ -683,6 +685,7 @@ function openUploadWizard() {
     return;
   }
   ui.uploadWizardModal.classList.remove('hidden');
+  releaseCard.show('scheda');
   prepareUploadPage();
 }
 
@@ -725,6 +728,7 @@ function closeUploadWizard() {
     return;
   }
   ui.uploadWizardModal.classList.add('hidden');
+  releaseCard.show('opzioni');
 }
 
 function openMediaInfoModal() {
@@ -2293,6 +2297,18 @@ const uploadOptions = createUploadOptions({
     }
   }
 });
+const releaseCard = createReleaseCard({
+  getData: () => ({
+    metadata: state.metadata,
+    form: getFormState(),
+    mediaInfo: state.mediaInfo,
+    bdInfo: state.bdInfoParsed,
+    sourcePath: state.targetPath,
+    totalSize: state.totalSize,
+    fileCount: state.videoFiles.length,
+    ids: uploadKit.buildUploadIds()
+  })
+});
 const uploadKit = createUploadKit({
   uploadOptions,
   buildMediaInfoShort: metadataTools.buildMediaInfoShort,
@@ -2310,7 +2326,10 @@ const uploadKit = createUploadKit({
   onChecksChange: refreshUploadChecks,
   getChecks: readUploadChecks,
   saveSettings,
-  showUploadOptions: () => uploadOptions.show(),
+  showUploadOptions: () => {
+    releaseCard.show('opzioni');
+    uploadOptions.show();
+  },
   showUploadSection,
   openConfirmModal,
   setHint,
@@ -2380,6 +2399,7 @@ function refreshMainUploadTitle() {
   if (!ui.mainUploadTitleInput) {
     return;
   }
+  releaseCard.render();
   const { title, overridden } = uploadKit.buildUploadTitle();
   // Non sovrascrivere se l'utente sta editando direttamente il campo
   if (ui.mainUploadTitleInput.dataset.editing === 'true') {
