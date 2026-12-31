@@ -196,7 +196,9 @@ function deriveScreenshotBase(title) {
 }
 
 // Filtro libplacebo: tonemap HDR/Dolby Vision → SDR bt709 su GPU (legge l'RPU DV).
-const LIBPLACEBO_TONEMAP = 'libplacebo=tonemapping=bt.2390:colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv:format=yuv420p';
+// Il recupero del contrasto resta spento: con Vulkan software (llvmpipe) stampa a caso
+// una griglia di barre che si ripete ogni 640x360 pixel.
+const LIBPLACEBO_TONEMAP = 'libplacebo=tonemapping=bt.2390:contrast_recovery=0:colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv:format=yuv420p';
 
 const TONEMAP_ALGORITHMS = ['mobius', 'hable', 'reinhard', 'gamma', 'linear', 'clip', 'none'];
 

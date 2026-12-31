@@ -313,3 +313,8 @@ test('impostazioni: i due host della 6.4 diventano un elenco, Radarr e Sonarr pa
   assert.equal(createSettings({ dataDir }).getPublic().imageHosts, '', 'una scelta vuota non torna indietro');
   assert.equal(createSettings({ dataDir: tempDir(t) }).getPublic().imageHosts, 'ptscreens');
 });
+
+test('la conversione con libplacebo tiene spento il recupero del contrasto, che lascia barre', () => {
+  const { buildScreenshotFilters } = require('../server/services/frame');
+  assert.match(buildScreenshotFilters({ tonemap: true, libplacebo: true }), /^libplacebo=[^,]*:contrast_recovery=0:/);
+});
