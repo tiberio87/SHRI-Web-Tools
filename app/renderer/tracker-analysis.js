@@ -1,6 +1,7 @@
 import { LANG_MAP } from './constants.js';
 import { getVideoTrack, normalizeLangTag, getTrackChannels, getTrackLang, mapAudioCodec, mapVideoCodec, scoreAudioTrack, orderAudioLangsByQuality } from './media-utils.js';
 import { convertAvinapticReport, isAvinapticReport } from './avinaptic.js';
+import { checkImages, parseDescription } from './tracker-review.js';
 import { extractRegionFromName, inferRelease } from './parsing-tools.js';
 
 // Tracker analysis (Unit3D): fetch payload, parse MediaInfo, and build title suggestion.
@@ -442,7 +443,11 @@ export function createTrackerAnalysis({
     state.bdInfoProgressDone = 0;
     state.bdInfoShowAllPlaylists = false;
     state.episodeMap = {};
-    state.screenshots = [];
+    // Screenshot e note della descrizione attuale passano in quella nuova.
+    state.trackerDescription = parseDescription(attrs.description);
+    state.screenshots = state.trackerDescription.shots;
+    state.screenshotsMeta = null;
+    const imagesChecked = checkImages(state.screenshots);
     state.lastTorrentPath = '';
 
     setSelectedPath(link);
@@ -822,6 +827,10 @@ export function createTrackerAnalysis({
       }
     });
 
+    await imagesChecked;
+    if (state.trackerData !== payload) {
+      return;
+    }
     schedulePreview();
     // Se manca il MediaInfo prima si incolla il rapporto: la finestra lo coprirebbe.
     if (!state.trackerNeedsReport) {

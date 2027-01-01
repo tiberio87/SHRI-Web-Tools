@@ -839,6 +839,7 @@ export function createUploadKit(deps) {
       isTv,
       categoryKey,
       categoryId,
+      categoryIds: Object.values(categoryMap),
       typeKey,
       typeId,
       resolutionId,
@@ -918,7 +919,7 @@ export function createUploadKit(deps) {
   }
 
   function buildExtraTextSection() {
-    const text = uploadOptions.value('extraText');
+    const text = [state.kind === 'tracker' && state.trackerDescription?.extraText, uploadOptions.value('extraText')].filter(Boolean).join('\n\n');
     return text ? `\n\n[size=13][b][color=#e8024b]--- NOTE AGGIUNTIVE ---[/color][/b][/size]\n${text}` : '';
   }
 
@@ -1066,7 +1067,7 @@ export function createUploadKit(deps) {
     const tonemapNote = state.screenshotsMeta?.tonemapped
       ? 'Screenshot tonemappati (HDR -> SDR).'
       : '';
-    const manualNotes = ui.uploadReleaseNotesInput?.value.trim();
+    const manualNotes = state.kind === 'tracker' ? state.trackerDescription?.notes : ui.uploadReleaseNotesInput?.value.trim();
     const isIsland = tag.toLowerCase() === 'island';
     const isSeasonType = form.type === 'tv-season' || form.type === 'anime-season';
     const isSeasonDir = state.kind === 'dir' && isSeasonType;
@@ -1127,6 +1128,9 @@ export function createUploadKit(deps) {
   }
 
   function buildEncodeExtrasSection(form) {
+    if (state.kind === 'tracker') {
+      return (state.trackerDescription?.encodeExtras || []).map((block) => `\n\n${block}`).join('');
+    }
     if (!isEncodeRelease(form)) {
       return '';
     }
@@ -2968,6 +2972,9 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     buildUploadDescription,
     buildUploadWarnings,
     buildUploadTitle,
+    getUploadMapping,
+    getRuleNotes,
+    shouldUseBdInfo,
     generateScreenshots,
     autoGenerateScreens,
     resetScreensForSource,

@@ -2797,3 +2797,126 @@ body:has(#uploadWizardModal:not(.hidden)) .toast {
     width: 160px;
   }
 }
+
+/* Analisi: confronto con il tracker */
+.review-outcome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.review-icon {
+  flex: none;
+  width: 18px;
+  color: var(--plan-new);
+  font-weight: 600;
+  text-align: center;
+}
+
+:is(.review-outcome, .review-notes li):is(.wrong, .missing) .review-icon {
+  color: var(--toast-error);
+}
+
+:is(.review-outcome, .review-notes li).check .review-icon {
+  color: var(--toast-warning);
+}
+
+.review-rows {
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.review-row {
+  display: grid;
+  grid-template-columns: 22px 96px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.review-row.is-done {
+  opacity: 0.5;
+}
+
+.review-done {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+}
+
+.review-label {
+  color: var(--muted);
+}
+
+.review-values {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.review-current {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.review-row.check .review-current {
+  text-decoration: none;
+}
+
+.review-expected {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--plan-new);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: copy;
+}
+
+.review-row.check .review-expected {
+  color: var(--toast-warning);
+}
+
+.review-row.ok .review-expected {
+  color: inherit;
+  font-weight: 400;
+}
+
+.review-values small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.review-notes {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 0;
+  font-size: 14px;
+  list-style: none;
+}
+
+.review-notes li {
+  display: flex;
+  gap: 10px;
+  line-height: 1.45;
+}
+
+.review-fine summary {
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.review-kept {
+  font-size: 13px;
+  color: var(--muted);
+}

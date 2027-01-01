@@ -36,6 +36,7 @@ export const state = {
   trackerId: '',
   trackerName: '',
   trackerData: null,
+  trackerDescription: null,
   trackerMediaInfoText: '',
   trackerNeedsReport: false,
   trackerRelease: null,

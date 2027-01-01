@@ -49,6 +49,7 @@ import { createDupeCheckTools } from './renderer/dupe-check.js';
 import { createMkvTagger } from './renderer/mkv-tagger.js';
 import { initNavigation, showSettingsPage } from './renderer/navigation.js';
 import { createUploadOptions } from './renderer/upload-options.js';
+import { compareFields, createTrackerReview, describeKept, getReviewNotes } from './renderer/tracker-review.js';
 import { createIdLink } from './renderer/id-link.js';
 import { createReleaseCard } from './renderer/release-card.js';
 import { pickPath } from './renderer/file-picker.js';
@@ -1772,6 +1773,48 @@ const renameTools = createRenameTools({
   getServiceCodes: () => buildServiceOptions(getSettings()).map((item) => item.code)
 });
 
+const trackerReview = createTrackerReview({
+  container: ui.trackerResult,
+  copy: copyToClipboard,
+  showDescription: (text) => showBbcodeModal(text)
+});
+
+function renderTrackerReview({ form, title, ids }) {
+  const attrs = state.trackerData.attributes || {};
+  const mapping = uploadKit.getUploadMapping(form);
+  const video = getVideoTrack(state.mediaInfo);
+  const description = state.trackerDescription;
+  trackerReview.render({
+    torrentId: state.trackerId,
+    rows: compareFields({
+      attrs,
+      name: state.trackerName,
+      fileName: state.trackerFileName,
+      title,
+      form,
+      mapping,
+      ids,
+      mismatch: state.trackerIdMismatch,
+      verified: Boolean(state.metadata?.tmdbId && state.metadata.title),
+      video
+    }),
+    notes: getReviewNotes({
+      attrs,
+      description,
+      screenshots: state.screenshots,
+      needsMediaInfo: state.trackerNeedsReport,
+      form,
+      overview: state.metadata?.tmdbOverview,
+      hasBdInfo: uploadKit.shouldUseBdInfo(form),
+      video,
+      ruleNotes: uploadKit.getRuleNotes(form, mapping),
+      titleNotes: renameTools.getMissingRenameRequirements(form)
+    }),
+    kept: describeKept(description, state.screenshots),
+    currentDescription: attrs.description
+  });
+}
+
 const renameFlow = createRenameFlow({
   ui,
   state,
@@ -1800,8 +1843,8 @@ const renameFlow = createRenameFlow({
   },
   getMediaInfoText: (path) => window.api.getMediaInfoText(path),
   previewRename: (payload) => window.api.previewRename(payload),
-  copyToClipboard,
-  refreshMainUploadTitle: () => refreshMainUploadTitle()
+  refreshMainUploadTitle: () => refreshMainUploadTitle(),
+  renderTrackerReview
 });
 
 ({ refreshPreview, schedulePreview, showMediaInfoReport } = renameFlow);

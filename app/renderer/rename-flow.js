@@ -1,5 +1,4 @@
 // Rename flow: build rename plan, preview, and apply for file/folder or tracker analysis.
-import { createIdLink } from './id-link.js';
 import { cleanEpisodeName } from './name-tags.js';
 import { getBdInfoCandidates } from './parsing-tools.js';
 
@@ -27,8 +26,8 @@ export function createRenameFlow({
   updateFormatServiceSuggest,
   getMediaInfoText,
   previewRename,
-  copyToClipboard,
-  refreshMainUploadTitle
+  refreshMainUploadTitle,
+  renderTrackerReview
 }) {
   let previewTimer = null;
 
@@ -296,61 +295,6 @@ export function createRenameFlow({
       updateRenameBadge(null);
       clearWizardRulesCheck();
 
-      const trackerLabel = document.createElement('div');
-      trackerLabel.className = 'plan-label';
-      trackerLabel.textContent = 'Tracker';
-      ui.trackerResult.appendChild(trackerLabel);
-
-      const trackerInfo = document.createElement('div');
-      trackerInfo.className = 'plan-info';
-      const currentLine = document.createElement('div');
-      currentLine.className = 'plan-text old';
-      currentLine.textContent = state.trackerName || 'Titolo non disponibile';
-      trackerInfo.appendChild(currentLine);
-      ui.trackerResult.appendChild(trackerInfo);
-
-      const suggestedLabel = document.createElement('div');
-      suggestedLabel.className = 'plan-label';
-      suggestedLabel.textContent = 'Titolo suggerito';
-      ui.trackerResult.appendChild(suggestedLabel);
-
-      const suggestedInfo = document.createElement('div');
-      suggestedInfo.className = 'plan-info with-copy';
-      const suggestedLine = document.createElement('div');
-      suggestedLine.className = 'plan-text new';
-      suggestedLine.textContent = baseName || 'Compila i campi per generare il titolo.';
-      suggestedInfo.appendChild(suggestedLine);
-      logDebug?.('tracker title suggestion', {
-        tracker: state.trackerName || '',
-        suggested: baseName || ''
-      });
-      const copySuggestedBtn = document.createElement('button');
-      copySuggestedBtn.type = 'button';
-      copySuggestedBtn.className = 'icon-button';
-      copySuggestedBtn.title = 'Copia titolo suggerito';
-      copySuggestedBtn.setAttribute('aria-label', 'Copia titolo suggerito');
-      copySuggestedBtn.innerHTML = `
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="9" y="9" width="10" height="10" rx="2"></rect>
-          <rect x="5" y="5" width="10" height="10" rx="2"></rect>
-        </svg>
-      `;
-      copySuggestedBtn.addEventListener('click', () => {
-        const text = suggestedLine.textContent || '';
-        if (!text) {
-          showToast?.('Nessun titolo da copiare.', 'warning');
-          return;
-        }
-        if (copyToClipboard) {
-          copyToClipboard(text, 'Titolo suggerito copiato.');
-        } else {
-          navigator.clipboard?.writeText(text);
-          showToast?.('Titolo suggerito copiato.', 'success');
-        }
-      });
-      suggestedInfo.appendChild(copySuggestedBtn);
-      ui.trackerResult.appendChild(suggestedInfo);
-
       const normalizeImdbId = (value) => {
         if (!value) {
           return '';
@@ -376,138 +320,18 @@ export function createRenameFlow({
       const imdbId = normalizeImdbId(state.metadata?.imdbId || (allowTrackerIds ? attrs.imdb_id : '') || '');
       const tvdbId = String(state.metadata?.tvdbSeriesId || state.metadata?.tvdbId || (allowTrackerIds ? attrs.tvdb_id : '') || '').trim();
       const malId = String(state.metadata?.malId || (allowTrackerIds ? attrs.mal_id : '') || '').trim().replace(/[^\d]/g, '');
-      const ids = [];
       const isTvType = form.type.startsWith('tv') || form.type.startsWith('anime');
       const tmdbType = state.metadata?.tmdbType || (isTvType ? 'tv' : 'movie');
-      if (tmdbId) {
-        ids.push({
-          label: 'TMDB',
-          value: tmdbId,
-          link: `https://www.themoviedb.org/${tmdbType}/${tmdbId}`
-        });
-      }
-      if (imdbId) {
-        ids.push({
-          label: 'IMDb',
-          value: imdbId,
-          link: `https://www.imdb.com/title/tt${imdbId}/`
-        });
-      }
-      if (tvdbId) {
-        const slug = state.metadata?.tvdbSeriesSlug;
-        const link = slug
-          ? `https://thetvdb.com/series/${slug}`
-          : `https://thetvdb.com/?tab=series&id=${tvdbId}`;
-        ids.push({
-          label: 'TVDB',
-          value: tvdbId,
-          link
-        });
-      }
-      if (malId) {
-        ids.push({
-          label: 'MAL',
-          value: malId,
-          link: `https://myanimelist.net/anime/${malId}`
-        });
-      }
-      const mismatch = state.trackerIdMismatch;
-      const shouldShowMismatch = Boolean(mismatch?.active);
-      if (ids.length || shouldShowMismatch) {
-        const mismatchWrap = document.createElement('div');
-        mismatchWrap.className = 'upload-ids';
-        const idsWrap = document.createElement('div');
-        idsWrap.className = 'upload-ids';
-        if (shouldShowMismatch) {
-          const formatImdbDisplay = (value) => {
-            const raw = String(value || '').trim();
-            if (!raw) {
-              return '';
-            }
-            const stripped = raw.toLowerCase().startsWith('tt') ? raw.slice(2) : raw;
-            const digits = stripped.replace(/[^\d]/g, '');
-            if (!digits) {
-              return '';
-            }
-            const padded = digits.length < 7 ? digits.padStart(7, '0') : digits;
-            return `tt${padded}`;
-          };
-          const mismatchBadge = document.createElement('span');
-          mismatchBadge.className = 'upload-id-badge mismatch';
-
-          const mismatchLabel = document.createElement('span');
-          mismatchLabel.className = 'label';
-          mismatchLabel.textContent = 'ID MISMATCH RILEVATO (TRACKER):';
-
-          mismatchBadge.appendChild(mismatchLabel);
-
-          if (mismatch.provided?.imdb) {
-            const imdbId = formatImdbDisplay(mismatch.provided.imdb);
-            const imdbBtn = document.createElement('button');
-            imdbBtn.type = 'button';
-            imdbBtn.className = 'id-pill external';
-            imdbBtn.textContent = `IMDb ${imdbId}`;
-            imdbBtn.setAttribute('data-external', `https://www.imdb.com/title/${imdbId}/`);
-            mismatchBadge.appendChild(imdbBtn);
-          }
-          if (mismatch.provided?.tmdb) {
-            const tmdbBtn = document.createElement('button');
-            tmdbBtn.type = 'button';
-            tmdbBtn.className = 'id-pill external';
-            tmdbBtn.textContent = `TMDb ${mismatch.provided.tmdb}`;
-            tmdbBtn.setAttribute('data-external', `https://www.themoviedb.org/${tmdbType}/${mismatch.provided.tmdb}`);
-            mismatchBadge.appendChild(tmdbBtn);
-          }
-          if (mismatch.provided?.tvdb) {
-            const tvdbBtn = document.createElement('button');
-            tvdbBtn.type = 'button';
-            tvdbBtn.className = 'id-pill external';
-            tvdbBtn.textContent = `TVDB ${mismatch.provided.tvdb}`;
-            tvdbBtn.setAttribute('data-external', `https://thetvdb.com/?tab=series&id=${mismatch.provided.tvdb}`);
-            mismatchBadge.appendChild(tvdbBtn);
-          }
-          if (mismatch.provided?.mal) {
-            const malBtn = document.createElement('button');
-            malBtn.type = 'button';
-            malBtn.className = 'id-pill external';
-            malBtn.textContent = `MAL ${mismatch.provided.mal}`;
-            malBtn.setAttribute('data-external', `https://myanimelist.net/anime/${mismatch.provided.mal}`);
-            mismatchBadge.appendChild(malBtn);
-          }
-
-          const reasonText = Array.isArray(mismatch.reasons) && mismatch.reasons.length
-            ? mismatch.reasons.join(', ')
-            : 'titolo/anno';
-          const fallbackNote = mismatch.usedFallback
-            ? 'Usato fallback titolo/anno.'
-            : 'Fallback non applicato.';
-          mismatchBadge.setAttribute(
-            'data-tooltip',
-            mismatch.note || `ID non coerente con ${reasonText}. ${fallbackNote}`
-          );
-          mismatchWrap.appendChild(mismatchBadge);
-        }
-        if (mismatchWrap.children.length) {
-          ui.trackerResult.appendChild(mismatchWrap);
-        }
-        if (ids.length) {
-          const suggestedBadge = document.createElement('span');
-          suggestedBadge.className = 'upload-id-badge suggested';
-
-          const suggestedLabel = document.createElement('span');
-          suggestedLabel.className = 'label';
-          suggestedLabel.textContent = 'ID SUGGERITI:';
-          suggestedBadge.appendChild(suggestedLabel);
-
-          ids.forEach((item) => {
-            const pill = createIdLink({ ...item, className: 'id-pill suggested', content: [`${item.label} ${item.value}`] }, copyToClipboard);
-            suggestedBadge.appendChild(pill);
-          });
-
-          idsWrap.appendChild(suggestedBadge);
-          ui.trackerResult.appendChild(idsWrap);
-        }
-      }
+      const tvdbSlug = state.metadata?.tvdbSeriesSlug;
+      const idLinks = {
+        tmdb_id: (id) => `https://www.themoviedb.org/${tmdbType}/${id}`,
+        imdb_id: (id) => `https://www.imdb.com/title/tt${normalizeImdbId(id)}/`,
+        tvdb_id: (id) => (tvdbSlug && String(id) === tvdbId ? `https://thetvdb.com/series/${tvdbSlug}` : `https://thetvdb.com/?tab=series&id=${id}`),
+        mal_id: (id) => `https://myanimelist.net/anime/${id}`
+      };
+      const ids = [['TMDB', 'tmdb_id', tmdbId], ['IMDb', 'imdb_id', imdbId], ['TVDB', 'tvdb_id', tvdbId], ['MAL', 'mal_id', malId]]
+        .map(([label, key, value]) => ({ label, key, value, link: idLinks[key](value), currentLink: idLinks[key](attrs[key]) }));
+      renderTrackerReview({ form, title: baseName, ids });
 
       if (state.mediaInfo || state.trackerMediaInfoText) {
         const infoHeader = document.createElement('div');
