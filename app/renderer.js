@@ -26,6 +26,7 @@ import {
 import { createUploadKit } from './renderer/upload-kit.js';
 import { createArrTools } from './renderer/arr-tools.js';
 import { createUploadHistory } from './renderer/upload-history.js';
+import { createStats } from './renderer/stats.js';
 import { createMetadataTools, hasCjkChars } from './renderer/metadata.js';
 import { detectNameTags, detectService } from './renderer/name-tags.js';
 import { createRenameTools, isUhdRelease } from './renderer/rename.js';
@@ -2371,8 +2372,9 @@ const uploadHistory = createUploadHistory({
   logDebug
 });
 uploadHistory.init();
+const stats = createStats({ root: document.getElementById('statsView'), showToast, openConfirmModal });
 initNavigation({
-  onOpen: { storico: uploadHistory.open, impostazioni: showSettingsPage },
+  onOpen: { storico: uploadHistory.open, statistiche: stats.open, impostazioni: showSettingsPage },
   onLeave: {
     impostazioni: () => {
       if (settingsDirty) {

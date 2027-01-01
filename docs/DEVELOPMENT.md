@@ -53,8 +53,11 @@ app/renderer/*.js -> window.api (app/web-api.js) -> server/routes/api.js -> serv
 | Radarr e Sonarr | `arr-tools.js` | `arr.js`, `arr-corrections.js` |
 | Client torrent | `upload-kit.js` | `torrent-clients.js`, `qbittorrent-api.js` |
 | Storico | `upload-history.js` | `upload-history.js` |
+| Statistiche | `stats.js`, `stats-tools.js`, `charts.js` | `stats.js`, `upload-profile.js`, `outbound.js`, `../usage.js` |
 
-`app/renderer.js` collega i moduli. Costanti e ID del tracker sono in `app/renderer/constants.js` (`SHRI_TYPE_ID`), i servizi streaming in `app/services.json`, i valori predefiniti delle impostazioni in `server/settings.js`. Gli stili della versione web vanno in `app/web.css`.
+`app/renderer.js` collega i moduli. Costanti e ID del tracker sono in `app/renderer/constants.js` (`SHRI_TYPE_ID`), i servizi streaming in `app/services.json`, i valori predefiniti delle impostazioni in `server/settings.js`. Gli stili della versione web vanno in `app/web.css`, quelli di Statistiche in `app/stats.css`.
+
+I conteggi delle statistiche si fanno solo in `server/usage.js`, che avvolge i servizi: un servizio nuovo si aggiunge lì. In `stats.json` non devono finire titoli, percorsi o ID.
 
 I campi delle impostazioni con `data-setting="nome"` in `index.html` si leggono e si salvano da soli: per aggiungerne uno bastano il campo e il suo valore predefinito.
 

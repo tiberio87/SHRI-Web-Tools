@@ -1502,6 +1502,8 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       category: summary.category || '',
       type: summary.type || '',
       resolution: summary.resolution || '',
+      service: form.service || '',
+      personal: data.personal_release === '1',
       year: form.year || '',
       season: summary.isTv ? summary.season : '',
       episode: summary.isTv ? summary.episode : '',

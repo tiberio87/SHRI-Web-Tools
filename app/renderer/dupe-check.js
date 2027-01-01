@@ -686,6 +686,7 @@ export function createDupeCheckTools({
         filtered: filtered.length
       });
       setOk(filtered);
+      window.api.recordDuplicateCheck({ target: targetKey, found: filtered.length > 0 });
     } catch (error) {
       if (dupeState.key !== key) {
         return;

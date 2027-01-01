@@ -46,7 +46,7 @@ tests/
   `node:crypto`; test con `node --test`. Nessun framework né bundler nel frontend.
 - Disposizione voluta dal proprietario: sezioni a sinistra, accanto i file, al
   centro i controlli, a destra le opzioni di upload. Le viste sono nell'indirizzo
-  (`#upload`, `#mkv`, `#analisi`, `#storico`, `#impostazioni/<pagina>`); `data-in` nel markup dice in quali viste un
+  (`#upload`, `#mkv`, `#analisi`, `#storico`, `#statistiche`, `#impostazioni/<pagina>`); `data-in` nel markup dice in quali viste un
   blocco è visibile.
 - Le risposte mantengono la forma attuale (`{ ok, error, ... }`), così i moduli
   in `app/renderer/` cambiano il meno possibile.

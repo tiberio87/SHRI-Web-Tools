@@ -35,6 +35,7 @@
 }
 
 .app[data-view="storico"],
+.app[data-view="statistiche"],
 .app[data-view="analisi"] {
   grid-template-columns: var(--rail-width) minmax(0, 1fr);
 }
@@ -50,7 +51,8 @@
 .app[data-view="impostazioni"] [data-in]:not([data-in~="impostazioni"]),
 /* Senza un torrent analizzato i dati mostrati sarebbero quelli del file scelto in Upload. */
 .app[data-view="analisi"]:not([data-source="tracker"]) .workspace-body > :is([data-in~="upload"], .plan-section),
-.app[data-view="storico"] [data-in]:not([data-in~="storico"]) {
+.app[data-view="storico"] [data-in]:not([data-in~="storico"]),
+.app[data-view="statistiche"] [data-in]:not([data-in~="statistiche"]) {
   display: none;
 }
 
@@ -2009,15 +2011,15 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
   }
 
   .rail-link {
-    min-width: 44px;
-    padding: 6px;
-    font-size: 10px;
+    min-width: 40px;
+    padding: 6px 3px;
+    font-size: 9px;
   }
 
   .rail-bottom button.rail-link {
     align-self: stretch;
     justify-content: center;
-    min-width: 34px;
+    min-width: 32px;
     padding: 6px 4px;
   }
 

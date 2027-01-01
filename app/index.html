@@ -10,6 +10,7 @@
   <link rel="icon" href="icon.png" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="web.css" />
+  <link rel="stylesheet" href="stats.css" />
 </head>
 <body>
   <div class="app" data-view="upload">
@@ -34,6 +35,10 @@
         <a class="rail-link" href="#storico" data-view="storico" data-title="Storico upload" data-subtitle="I caricamenti fatti da questa app.">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
           <span>Storico</span>
+        </a>
+        <a class="rail-link" href="#statistiche" data-view="statistiche" data-title="Statistiche" data-subtitle="Caricamenti, tempi e servizi usati da questa app.">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
+          <span>Statistiche</span>
         </a>
       </div>
       <div class="rail-group rail-bottom">
@@ -601,6 +606,7 @@
           <ul id="historyList" class="history-list"></ul>
           <button id="historyMore" class="secondary" type="button" hidden>Mostra altri</button>
         </div>
+        <div class="stats-view" id="statsView" data-in="statistiche"></div>
         <div class="settings-page" id="settingsPage" data-in="impostazioni">
           <section class="settings-card" data-page="generale">
             <header>

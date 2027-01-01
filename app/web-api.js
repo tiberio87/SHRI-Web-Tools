@@ -163,5 +163,8 @@ window.api = {
   deleteUploadHistory: (id) => post('/uploads/delete', { id }),
   clearUploadHistory: () => post('/uploads/clear'),
   fillHistoryPosters: () => soft(post('/uploads/posters'), { entries: [] }),
+  getStats: () => soft(get('/stats'), { uploads: [], hours: {} }),
+  resetStats: () => post('/stats/reset'),
+  recordDuplicateCheck: (payload) => soft(post('/stats/duplicates', payload)),
   checkUpdate: () => soft(get('/update'))
 };

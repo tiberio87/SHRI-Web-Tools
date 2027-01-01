@@ -14,8 +14,9 @@ const streamingServices = JSON.parse(fs.readFileSync(path.join(__dirname, '../..
 function createApiRoutes(services) {
   const { guard, resolveVideo, settings, files, rename, mkv, events, runExclusive } = services;
   const { jobs, screenshots, bdinfo, arr, metadata, apiKeys, scene, tasks } = services;
-  const { torrents, tracker, torrentClients, uploadHistory, updates } = services;
+  const { torrents, tracker, torrentClients, uploadHistory, stats, timed, updates } = services;
   const readTextFile = createTextFile({ guard });
+  const scanMedia = timed('media', scanPath);
   const router = express.Router();
   const route = (method, url, handler) =>
     router[method](url, async (req, res) => {
@@ -36,7 +37,7 @@ function createApiRoutes(services) {
     const selected = await guard.resolveExisting(input);
     const real = findDiscFolder(selected, guard.isRoot) || selected;
     const isDir = fs.statSync(real).isDirectory();
-    return { ok: true, ...(await scanPath(isDir ? real : await resolveVideo(real))) };
+    return { ok: true, ...(await scanMedia(isDir ? real : await resolveVideo(real))) };
   });
   route('post', '/media/mediainfo', async ({ path: input }) => ({
     ok: true,
@@ -120,6 +121,9 @@ function createApiRoutes(services) {
   route('post', '/uploads/delete', (body) => uploadHistory.remove(body));
   route('post', '/uploads/posters', () => uploadHistory.fillPosters());
   route('post', '/uploads/clear', () => uploadHistory.clear());
+  route('get', '/stats', () => stats.list());
+  route('post', '/stats/duplicates', (body) => stats.checkDuplicates(body));
+  route('post', '/stats/reset', () => stats.reset());
   route('get', '/update', () => updates.check());
 
   router.get('/jobs/torrent', async (req, res) => {

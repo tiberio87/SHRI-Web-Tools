@@ -189,6 +189,7 @@ function createTorrents({ guard, jobs, tools, getPasskey, onProgress = () => {},
         ok: true,
         outputPath,
         generator,
+        size: totalBytes,
         warning: size > MAX_TORRENT_SIZE ? 'Il file .torrent supera 2 MB: il tracker potrebbe rifiutarlo.' : ''
       };
     } catch (error) {

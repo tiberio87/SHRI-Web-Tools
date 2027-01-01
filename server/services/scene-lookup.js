@@ -5,6 +5,7 @@
 const { createHash } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { publishCache, trackedFetch } = require('./outbound');
 
 const SRRDB_API = 'https://api.srrdb.com/v1';
 const SRRDB_FILES = 'https://www.srrdb.com/download/file';
@@ -24,7 +25,7 @@ function releaseNameOf(base, isDisc = false) {
 }
 
 async function request(url) {
-  const response = await fetch(url, {
+  const response = await trackedFetch(url, {
     headers: { 'User-Agent': 'SHRI-Web-Tools' },
     signal: AbortSignal.timeout(TIMEOUT_MS)
   });
@@ -82,11 +83,13 @@ async function cachedSearch(name, cacheDir) {
   try {
     const { time, result } = JSON.parse(await fs.readFile(file, 'utf8'));
     if (Date.now() - time < KEEP_MS[result.source]) {
+      publishCache(true);
       return result;
     }
   } catch {
     // Assente o illeggibile: si cerca di nuovo.
   }
+  publishCache(false);
   const result = await search(name);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, JSON.stringify({ time: Date.now(), result }));

@@ -46,6 +46,7 @@ SHRI-Web-Tools prepara e carica le release su **ShareIsland**. Rinomina file e c
 | **Tag MKV** | Titolo, ID e tracce di un file o di una stagione intera, con anteprima |
 | **Analisi** | Dal link di un torrent già caricato: titolo corretto, ID e nuova descrizione |
 | **Storico** | Gli upload fatti da questa app, anche falliti: ricerca, filtri, dettagli ed esportazione |
+| **Statistiche** | Caricamenti, esiti, profilo dei file, tempi e servizi, con periodo a scelta ed esportazione |
 
 Gestisce film, serie, anime, stagioni complete e Full Disc Blu-ray e DVD. FFmpeg, MKVToolNix, mkbrr e BDInfo sono già nell'immagine.
 

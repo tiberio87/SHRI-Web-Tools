@@ -4,7 +4,7 @@ Dettagli su ogni funzione di SHRI-Web-Tools. Per installarlo e fare il primo upl
 
 ## Interfaccia
 
-- **A sinistra** le sezioni: Upload, Tag MKV, Analisi, Storico; in basso Impostazioni, Tema, Esci.
+- **A sinistra** le sezioni: Upload, Tag MKV, Analisi, Storico, Statistiche; in basso Impostazioni, Tema, Esci.
 - **Accanto** i file del server, comuni a Upload e Tag MKV: il file scelto resta selezionato passando dall'una all'altra. Un clic sul nome di una cartella la apre; la casella accanto la sceglie come sorgente (stagione o disco). Il pulsante con le frecce **allarga** l'elenco in una finestra: lì scegli e confermi con **Usa**. La ricerca guarda in tutte le cartelle configurate, oppure solo in quella aperta, e l'elenco si ordina per nome, data o dimensione. Per un disco puoi scegliere anche `BDMV` o `VIDEO_TS`: si usa la cartella che li contiene.
 - **In alto** il nome del file scelto. **Chiudi file** lo toglie dall'app senza toccarlo.
 - **Al centro** i dati del file scelto: compaiono solo dopo la scelta.
@@ -69,6 +69,19 @@ Ogni upload resta qui, anche quando il tracker lo rifiuta: in quel caso vedi il 
 - **CSV** e **JSON** scaricano le voci mostrate in quel momento.
 - Le locandine arrivano da TMDB: serve la sua API key nelle Impostazioni.
 - **Elimina voce** e **Svuota storico** non toccano i torrent sul tracker.
+
+## Statistiche
+
+Numeri e grafici su ciò che fa l'app: caricamenti, esiti, dati, profilo dei file, tempo di ogni passaggio, host immagini e servizi esterni.
+
+- **Periodo**: da Oggi a Tutto, oppure date a scelta. Le frecce verdi e rosse confrontano il periodo precedente di uguale durata.
+- **Torta, barre o tabella**: le icone in alto a destra di ogni riquadro. Passando sopra un grafico, o toccandolo, vedi i valori; sotto le linee, un clic su un nome la nasconde.
+- **Mostra** sceglie i riquadri visibili. Queste scelte restano nel browser.
+- **Menu ⋯**: esporta in CSV o JSON, ripristina la vista, azzera le statistiche.
+
+Al primo avvio della 7.0 i caricamenti si ricavano dallo Storico. Tempi, chiamate ai servizi, torrent, screenshot e release personali si contano invece solo da quel momento. Un caricamento in moderazione conta come riuscito.
+
+Le statistiche sono separate dallo Storico: svuotarlo non le cambia, e azzerarle non tocca lo Storico. In `/data/stats.json` ci sono solo numeri e categorie, mai titoli, file o ID. La durata di una stagione è stimata dal peso, perché il MediaInfo riguarda un solo episodio.
 
 ## Funzioni principali
 

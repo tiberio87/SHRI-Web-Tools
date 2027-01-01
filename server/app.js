@@ -18,6 +18,7 @@ const { createJobs } = require('./services/jobs');
 const { createMetadata } = require('./services/metadata');
 const { createMkv } = require('./services/mkv');
 const { createRename } = require('./services/rename');
+const { uploadImage } = require('./services/image-hosts');
 const { createScene } = require('./services/scene');
 const { createScreenshots } = require('./services/screenshots');
 const { VIDEO_EXTS } = require('./services/media');
@@ -27,7 +28,9 @@ const { createTorrentClients } = require('./services/torrent-clients');
 const { createTorrents } = require('./services/torrents');
 const { createTracker } = require('./services/tracker');
 const { createUpdates } = require('./services/updates');
+const { createStats } = require('./services/stats');
 const { createUploadHistory } = require('./services/upload-history');
+const { createUsage } = require('./usage');
 const { version } = require('../package.json');
 
 const APP_DIR = path.join(__dirname, '../app');
@@ -85,6 +88,11 @@ function createApp(config, { log = console } = {}) {
     return real;
   }
 
+  const metadata = createMetadata({ getSecret });
+  const uploadHistory = createUploadHistory({ dataDir: config.dataDir, fetchPoster: metadata.fetchPoster });
+  const stats = createStats({ dataDir: config.dataDir, getHistory: () => uploadHistory.list().entries, log });
+  const usage = createUsage(stats);
+
   const jobs = createJobs({ outputDir: config.outputDir });
   const screenshots = createScreenshots({
     resolveVideo,
@@ -93,6 +101,7 @@ function createApp(config, { log = console } = {}) {
     tools,
     getSecret,
     getSettings: settings.getPublic,
+    upload: usage.watchImageUpload(uploadImage),
     onProgress: (data) => events.send('screens-progress', data)
   });
   const torrents = createTorrents({
@@ -136,10 +145,9 @@ function createApp(config, { log = console } = {}) {
     next();
   });
   app.use('/api', express.json({ limit: '2mb' }));
-  const metadata = createMetadata({ getSecret });
   app.use(
     '/api',
-    createApiRoutes({
+    createApiRoutes(usage.watch({
       guard,
       resolveVideo,
       settings,
@@ -157,11 +165,12 @@ function createApp(config, { log = console } = {}) {
       torrents,
       tracker: createTracker({ settings, jobs, torrents, scene, dataDir: config.dataDir }),
       torrentClients: createTorrentClients({ settings, jobs }),
-      uploadHistory: createUploadHistory({ dataDir: config.dataDir, fetchPoster: metadata.fetchPoster }),
+      uploadHistory,
+      stats,
       updates: createUpdates({ current: version }),
       tasks: createTasks(),
       runExclusive: busy.runExclusive
-    })
+    }))
   );
   app.get(['/', '/index.html'], assets.page('index.html'));
   app.use(assets.prefix, assets.versioned);
@@ -186,6 +195,8 @@ function createApp(config, { log = console } = {}) {
     bdinfo.cancelAll();
     torrents.cancelAll();
     await busy.idle();
+    usage.stop();
+    stats.flush();
   };
 
   return app;

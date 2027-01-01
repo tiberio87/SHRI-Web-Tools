@@ -3,11 +3,12 @@
 // Ricerca metadata su OMDb, TMDb, TVDb, AniList e IMDb. Le chiavi vengono dalle
 // impostazioni del server: quelle eventualmente presenti nel payload si ignorano.
 const { AppError } = require('../errors');
+const { trackedFetch } = require('./outbound');
 
 const TIMEOUT_MS = 20000;
 
 async function fetchJson(url, options = {}) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), ...options });
+  const response = await trackedFetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), ...options });
   if (!response.ok) {
     const text = await response.text();
     throw new Error(`HTTP ${response.status}: ${text.slice(0, 200)}`);
