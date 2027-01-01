@@ -697,7 +697,7 @@ function createMetadata({ getSecret }) {
           result.year = String(omdbData.Year || result.year).slice(0, 4);
           result.type = omdbData.Type || result.type;
           result.imdbId = omdbData.imdbID || result.imdbId;
-        } else if (titleGuess && omdbKey) {
+        } else if (titleGuess && omdbKey && !(tmdbKey && payload.forceTmdbId)) {
           const omdbData = await fetchOmdbByTitle(titleGuess, yearGuess, omdbKey);
           result.title = omdbData.Title || result.title;
           result.year = String(omdbData.Year || result.year).slice(0, 4);
@@ -800,7 +800,7 @@ function createMetadata({ getSecret }) {
             result.tmdbType = 'movie';
           }
         }
-      } else if (tmdbKey && titleGuess) {
+      } else if (tmdbKey && (titleGuess || payload.forceTmdbId)) {
         const type = isTvHint ? 'tv' : 'movie';
         const forceTmdbId = payload.forceTmdbId ? Number(payload.forceTmdbId) : 0;
         const resolvedType = forceTmdbId ? (payload.forceTmdbType || type) : type;

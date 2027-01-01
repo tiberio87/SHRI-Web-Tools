@@ -157,8 +157,8 @@ Le statistiche sono separate dallo Storico: svuotarlo non le cambia, e azzerarle
 - Inserisci un link Unit3D e ottieni:
   - titolo suggerito secondo le rules,
   - MediaInfo sintetico,
-  - badge ID meta copiabili,
-  - segnalazione mismatch ID,
+  - ID suggeriti: un tocco copia, la freccia ↗ apre la pagina,
+  - segnalazione degli ID sbagliati sul tracker: vale il TMDB, e da lì si ricava l'IMDb. Se il TMDB è di un altro titolo si usa l'IMDb,
   - **BBCode generato automaticamente** dai metadati del torrent analizzato.
 - Al termine dell'analisi si apre il **modal BBCode** con i tasti:
   - **Modifica** — abilita la modifica diretta del testo

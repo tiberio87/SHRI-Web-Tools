@@ -49,6 +49,7 @@ import { createDupeCheckTools } from './renderer/dupe-check.js';
 import { createMkvTagger } from './renderer/mkv-tagger.js';
 import { initNavigation, showSettingsPage } from './renderer/navigation.js';
 import { createUploadOptions } from './renderer/upload-options.js';
+import { createIdLink } from './renderer/id-link.js';
 import { createReleaseCard } from './renderer/release-card.js';
 import { pickPath } from './renderer/file-picker.js';
 import { getUploadChecks, summarizeUploadChecks } from './renderer/upload-checks.js';
@@ -531,15 +532,7 @@ function renderFetchStatus(payload, data) {
 
     let valueNode;
     if (part.link) {
-      const link = document.createElement('a');
-      link.href = '#';
-      link.className = 'fetch-link fetch-value';
-      link.textContent = part.value;
-      link.addEventListener('click', (event) => {
-        event.preventDefault();
-        window.api.openExternal(part.link);
-      });
-      valueNode = link;
+      valueNode = createIdLink({ ...part, className: 'id-copy fetch-value' }, copyToClipboard);
     } else {
       const value = document.createElement('span');
       value.textContent = part.value;
@@ -2302,6 +2295,7 @@ const uploadOptions = createUploadOptions({
   }
 });
 const releaseCard = createReleaseCard({
+  copyToClipboard,
   getData: () => ({
     metadata: state.metadata,
     form: getFormState(),

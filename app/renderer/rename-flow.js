@@ -1,4 +1,5 @@
 // Rename flow: build rename plan, preview, and apply for file/folder or tracker analysis.
+import { createIdLink } from './id-link.js';
 import { cleanEpisodeName } from './name-tags.js';
 import { getBdInfoCandidates } from './parsing-tools.js';
 
@@ -482,7 +483,7 @@ export function createRenameFlow({
             : 'Fallback non applicato.';
           mismatchBadge.setAttribute(
             'data-tooltip',
-            `ID non coerente con ${reasonText}. ${fallbackNote}`
+            mismatch.note || `ID non coerente con ${reasonText}. ${fallbackNote}`
           );
           mismatchWrap.appendChild(mismatchBadge);
         }
@@ -499,18 +500,7 @@ export function createRenameFlow({
           suggestedBadge.appendChild(suggestedLabel);
 
           ids.forEach((item) => {
-            const pill = document.createElement('button');
-            pill.type = 'button';
-            pill.className = 'id-pill suggested';
-            pill.textContent = `${item.label} ${item.value}`;
-            pill.addEventListener('click', () => {
-              if (copyToClipboard) {
-                copyToClipboard(item.value, `${item.label} copiato.`);
-              } else {
-                navigator.clipboard?.writeText(item.value);
-                showToast?.(`${item.label} copiato.`, 'success');
-              }
-            });
+            const pill = createIdLink({ ...item, className: 'id-pill suggested', content: [`${item.label} ${item.value}`] }, copyToClipboard);
             suggestedBadge.appendChild(pill);
           });
 

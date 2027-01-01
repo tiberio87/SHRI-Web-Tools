@@ -2598,6 +2598,35 @@ body:has(#uploadWizardModal:not(.hidden)) .toast {
   font-size: 12px;
 }
 
+.id-link {
+  display: inline-flex;
+  align-items: center;
+}
+
+.id-copy {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.id-link button {
+  cursor: copy;
+}
+
+.id-open {
+  padding: 4px 8px;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.id-open:hover {
+  color: var(--accent);
+}
+
 .card-ids,
 .card-genres {
   display: flex;

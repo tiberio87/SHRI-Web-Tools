@@ -103,3 +103,14 @@ test('metadata: un ID TMDB già scelto vale più della ricerca per IMDb e per ti
   assert.deepEqual([result.tmdbId, result.title, result.imdbId], ['7', 'Quello giusto', 'tt0000001']);
   assert.ok(calls.every(({ url }) => !/\/(find|search)\//.test(url)));
 });
+
+test('metadata: con un ID TMDB l’IMDb arriva da TMDB, non da una ricerca per titolo', async (t) => {
+  const calls = fakeNet(t, {
+    '/3/movie/613486': () => ({ id: 613486, title: 'Film', release_date: '2019-01-01', imdb_id: 'tt7654321' }),
+    omdbapi: () => ({ Title: 'Altro', imdbID: 'tt0000009' })
+  });
+  const { fetchMetadata } = createMetadata(secrets({ tmdbKey: 'k', omdbKey: 'o' }));
+  const result = await fetchMetadata({ title: 'Film', typeHint: 'movie', forceTmdbId: '613486', forceTmdbType: 'movie' });
+  assert.deepEqual([result.imdbId, result.title], ['tt7654321', 'Film']);
+  assert.ok(calls.every(({ url }) => !url.includes('omdbapi')));
+});

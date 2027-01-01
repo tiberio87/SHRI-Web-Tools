@@ -50,8 +50,8 @@ export function createAutoDetectFlow({
         imdbId: ui.imdbInput.value.trim() || known.imdb || '',
         tvdbId: isTvType ? ui.tvdbInput.value.trim() || known.tvdb || '' : '',
         malId: ui.malInput.value.trim() || known.mal || '',
-        forceTmdbId: known.tmdb || '',
-        forceTmdbType: known.type || '',
+        forceTmdbId: known.tmdb || guess.tmdbId || '',
+        forceTmdbType: known.type || (isTvType ? 'tv' : 'movie'),
         title: guess.title || ui.titleInput.value.trim(),
         year: guess.year || ui.yearInput.value.trim(),
         season: isTvType ? (guess.season || ui.seasonInput.value.trim()) : '',
@@ -181,7 +181,7 @@ export function createAutoDetectFlow({
       if (!finalHasMatch) {
         setFetchBadge('error', 'Auto matching fallito');
       } else {
-        const usedManualId = Boolean(payload.imdbId || payload.tvdbId || payload.malId);
+        const usedManualId = Boolean(guess.tmdbId || payload.imdbId || payload.tvdbId || payload.malId);
         const modeLabel = guess.known ? 'ID ricordati' : usedManualId ? 'Matching manuale' : 'Auto Matching';
         setFetchBadge(guess.known || usedManualId ? 'manual' : 'auto', modeLabel);
         if (confirmed) {

@@ -1,4 +1,5 @@
 // La scheda a destra durante l'upload: che cosa si sta caricando, secondo TMDB e il file.
+import { createIdLink } from './id-link.js';
 import { getFlagSvg } from './flags.js';
 import {
   formatBytes, formatLangName, getAudioTracks, getBdInfoAudioLang, getGeneralTrack, getTrackChannels, getTrackLang,
@@ -145,7 +146,7 @@ function createRows(rows) {
 }
 
 // Le linguette Opzioni e Scheda, e il contenuto della seconda.
-export function createReleaseCard({ getData }) {
+export function createReleaseCard({ getData, copyToClipboard }) {
   const panel = document.getElementById('uploadOptionsPanel');
   const card = document.getElementById('releaseCard');
   const tabs = [...panel.querySelectorAll('[data-side]')];
@@ -208,14 +209,13 @@ export function createReleaseCard({ getData }) {
       hero.append(element('div', 'card-episode', data.episode));
     }
     const ids = element('div', 'card-ids');
-    ids.append(...data.ids.map(({ label, value, link }) => {
-      const pill = element('a', `card-id card-id-${label.toLowerCase()}`);
-      pill.href = link;
-      pill.target = '_blank';
-      pill.rel = 'noopener noreferrer';
-      pill.append(element('small', '', label), label === 'IMDb' ? `tt${value}` : String(value));
-      return pill;
-    }));
+    ids.append(...data.ids.map(({ label, value, link }) => createIdLink({
+      label,
+      value,
+      link,
+      className: `card-id card-id-${label.toLowerCase()}`,
+      content: [element('small', '', label), label === 'IMDb' ? `tt${value}` : String(value)]
+    }, copyToClipboard)));
     const genres = element('div', 'card-genres');
     genres.append(...data.genres.map((genre) => element('span', '', genre)));
     hero.append(...[ids, genres].filter((node) => node.childNodes.length));
