@@ -54,7 +54,7 @@ test('senza login si vede solo la pagina di accesso', async (t) => {
     assert.equal(response.status, 302, url);
     assert.equal(response.headers.get('location'), '/login');
   }
-  for (const [method, url] of [['GET', '/api/settings'], ['GET', '/api/files'], ['GET', '/api/events'], ['POST', '/api/rename/apply'], ['POST', '/api/mkv/run'], ['POST', '/api/metadata'], ['POST', '/api/keys/verify'], ['POST', '/api/screens/generate'], ['POST', '/api/jobs/read'], ['GET', '/api/tasks/x'], ['POST', '/api/tracker/upload'], ['POST', '/api/torrents/create'], ['POST', '/api/client/add'], ['POST', '/api/arr/import'], ['GET', '/api/jobs/torrent?path=x'], ['GET', '/api/uploads'], ['GET', '/api/stats'], ['POST', '/api/stats/reset'], ['GET', '/api/inesistente']]) {
+  for (const [method, url] of [['GET', '/api/settings'], ['GET', '/api/files'], ['GET', '/api/events'], ['POST', '/api/rename/apply'], ['POST', '/api/mkv/run'], ['POST', '/api/metadata'], ['POST', '/api/keys/verify'], ['POST', '/api/screens/generate'], ['POST', '/api/jobs/read'], ['GET', '/api/tasks/x'], ['POST', '/api/tracker/upload'], ['POST', '/api/torrents/create'], ['POST', '/api/client/add'], ['POST', '/api/arr/import'], ['GET', '/api/jobs/torrent?path=x'], ['GET', '/api/uploads'], ['GET', '/api/stats'], ['POST', '/api/stats/reset'], ['POST', '/api/ids'], ['POST', '/api/ids/save'], ['POST', '/api/notifications/test'], ['GET', '/api/schedule'], ['POST', '/api/schedule'], ['POST', '/api/schedule/run'], ['GET', '/api/inesistente']]) {
     assert.equal((await request(method, url, method === 'POST' ? {} : undefined)).status, 401, url);
   }
   assert.equal((await request('GET', '/login')).status, 200);

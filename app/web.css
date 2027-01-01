@@ -981,6 +981,61 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
   outline: 2px solid var(--accent);
 }
 
+.settings-search {
+  flex: none;
+  margin-bottom: 14px;
+}
+
+.settings-nav:not(.searching) .settings-results,
+.settings-nav.searching :is(h2, a) {
+  display: none;
+}
+
+.settings-results {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-results button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  white-space: normal;
+}
+
+.settings-results button:hover,
+.settings-results button:focus-visible {
+  background: var(--surface-inline);
+}
+
+.settings-results small,
+.settings-results-empty {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.settings-results-empty {
+  padding: 9px 12px;
+}
+
+.setting.found {
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  outline-offset: 8px;
+}
+
 .settings-page {
   display: flex;
   flex-direction: column;
@@ -1437,6 +1492,47 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
 }
 
 /* ===== Storico ===== */
+.scheduled-uploads {
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.scheduled-uploads h2 {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 14px;
+}
+
+.scheduled-uploads ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scheduled-job {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.scheduled-body {
+  display: grid;
+  flex: 1 1 300px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.scheduled-message {
+  color: var(--toast-error);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .history-export {
   display: flex;
   gap: 8px;
@@ -1910,6 +2006,24 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
     white-space: nowrap;
   }
 
+  .settings-search {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 120px;
+    box-shadow: 0 0 0 8px var(--panel);
+    margin-bottom: 0;
+  }
+
+  .settings-nav.searching {
+    flex-direction: column;
+    max-height: 60vh;
+  }
+
+  .settings-nav.searching .settings-search {
+    width: 100%;
+  }
+
   .settings-nav a[aria-current] {
     box-shadow: inset 0 -3px 0 var(--accent);
   }
@@ -2338,7 +2452,7 @@ body:has(#uploadWizardModal:not(.hidden)) .toast {
   font-size: 13px;
 }
 
-.summary-client-row select {
+.summary-client-row :is(select, input) {
   width: auto;
   min-width: 150px;
   max-width: 70%;

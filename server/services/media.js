@@ -62,6 +62,22 @@ function analyzeWith(getInstance, filePath) {
 
 const analyzeMedia = (filePath) => analyzeWith(getMediaInfo, filePath);
 
+// Alcuni IFO dichiarano tutte le tracce possibili (8 audio e 32 sottotitoli): quelle
+// che nessun titolo riproduce sono senza ID, e sul disco non ci sono.
+function dropUnusedDvdTracks(mediaInfo, mainVideo) {
+  const tracks = mediaInfo?.media?.track;
+  if (!/\.IFO$/i.test(mainVideo) || !Array.isArray(tracks)) {
+    return;
+  }
+  const hasId = (track) => ['string', 'number'].includes(typeof track.ID) && track.ID !== '';
+  for (const type of ['Audio', 'Text']) {
+    // Se nessuna ha l'ID, l'ID non dice nulla: restano tutte.
+    if (tracks.some((track) => track['@type'] === type && hasId(track))) {
+      mediaInfo.media.track = mediaInfo.media.track.filter((track) => track['@type'] !== type || hasId(track));
+    }
+  }
+}
+
 // L'IFO dei DVD non dice se il video è interlacciato (576i o 576p) né i bitrate:
 // li dice il primo VOB dello stesso titolo.
 async function addDvdDetails(mediaInfo, mainVideo, videoFiles) {
@@ -413,6 +429,7 @@ async function scanPath(targetPath) {
     } catch (error) {
       mediaInfo = { error: String(error) };
     }
+    dropUnusedDvdTracks(mediaInfo, mainVideo);
     await addDvdDetails(mediaInfo, mainVideo, videoFiles);
   }
 
@@ -441,6 +458,7 @@ async function scanPath(targetPath) {
 }
 
 module.exports = {
+  dropUnusedDvdTracks,
   VIDEO_EXTS,
   analyzeMedia,
   analyzeMediaText,

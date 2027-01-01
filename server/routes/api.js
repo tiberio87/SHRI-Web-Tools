@@ -15,6 +15,15 @@ function createApiRoutes(services) {
   const { guard, resolveVideo, settings, files, rename, mkv, events, runExclusive } = services;
   const { jobs, screenshots, bdinfo, arr, metadata, apiKeys, scene, tasks } = services;
   const { torrents, tracker, torrentClients, uploadHistory, stats, timed, updates } = services;
+  const { notifications, rememberedIds, schedule } = services;
+  // Gli ID ricordati seguono i file che l'app rinomina.
+  const followMoves = async (work) => {
+    const result = await work;
+    if (result.ok) {
+      rememberedIds.follow(result.results);
+    }
+    return result;
+  };
   const readTextFile = createTextFile({ guard });
   const scanMedia = timed('media', scanPath);
   const router = express.Router();
@@ -45,9 +54,9 @@ function createApiRoutes(services) {
   }));
 
   route('post', '/rename/preview', (body) => rename.preview(body));
-  route('post', '/rename/apply', (body) => runExclusive('rinomina', () => rename.apply(body)));
+  route('post', '/rename/apply', (body) => followMoves(runExclusive('rinomina', () => rename.apply(body))));
   route('get', '/files/search', (_body, req) => files.search(req.query));
-  route('post', '/rename/undo', ({ id }) => runExclusive('annullamento rinomina', () => rename.undo(id)));
+  route('post', '/rename/undo', ({ id }) => followMoves(runExclusive('annullamento rinomina', () => rename.undo(id))));
   route('get', '/rename/history', () => rename.history());
 
   route('post', '/mkv/inspect', ({ path: input }) => mkv.inspect(input));
@@ -60,6 +69,9 @@ function createApiRoutes(services) {
   route('post', '/mkv/cancel', () => mkv.cancel());
 
   route('post', '/metadata', (body) => metadata.fetchMetadata(body));
+  route('post', '/ids', (body) => rememberedIds.get(body));
+  route('post', '/ids/save', (body) => rememberedIds.save(body));
+  route('post', '/notifications/test', (body) => notifications.test(body));
   route('post', '/keys/verify', (body) => apiKeys.verify(body));
   route('post', '/scene/detect', (body) => scene.detect(body));
   route('post', '/scene/nfo', (body) => scene.readNfo(body));
@@ -121,6 +133,10 @@ function createApiRoutes(services) {
   route('post', '/uploads/delete', (body) => uploadHistory.remove(body));
   route('post', '/uploads/posters', () => uploadHistory.fillPosters());
   route('post', '/uploads/clear', () => uploadHistory.clear());
+  route('get', '/schedule', () => schedule.list());
+  route('post', '/schedule', (body) => schedule.add(body));
+  route('post', '/schedule/cancel', (body) => schedule.cancel(body));
+  route('post', '/schedule/run', (body) => schedule.runNow(body));
   route('get', '/stats', () => stats.list());
   route('post', '/stats/duplicates', (body) => stats.checkDuplicates(body));
   route('post', '/stats/reset', () => stats.reset());

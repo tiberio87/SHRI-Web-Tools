@@ -115,6 +115,14 @@ window.api = {
 
 
   fetchMetadata: (payload) => post('/metadata', withoutKeys(payload)),
+  getRememberedIds: (path) => soft(post('/ids', { path }), { ids: null }),
+  saveRememberedIds: (path, ids) => soft(post('/ids/save', { path, ids })),
+  testNotification: (payload) => soft(post('/notifications/test', payload)),
+  getSchedule: () => soft(get('/schedule'), { jobs: [] }),
+  scheduleUpload: (payload) => soft(post('/schedule', payload)),
+  cancelScheduledUpload: (id) => soft(post('/schedule/cancel', { id })),
+  runScheduledUpload: (id) => soft(post('/schedule/run', { id })),
+  onScheduleChange: (handler) => subscribe('schedule', handler),
   verifyApiKey: ({ service, apiKey }) => soft(post('/keys/verify', { service, apiKey })),
   detectScene: (payload) => soft(post('/scene/detect', payload)),
   // Nel browser "aprire" un file del server significa scaricarlo. Oggi serve solo agli NFO.

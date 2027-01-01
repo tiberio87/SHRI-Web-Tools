@@ -169,7 +169,8 @@ async function fetchImdbAkas(imdbId) {
 
   const response = await fetchJson('https://api.graphql.imdb.com/', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    // Senza il nome del client IMDb risponde 403.
+    headers: { 'Content-Type': 'application/json', 'x-imdb-client-name': 'imdb-web-next' },
     body: JSON.stringify(query)
   });
   const edges = response?.data?.title?.akas?.edges || [];
@@ -709,7 +710,8 @@ function createMetadata({ getSecret }) {
     }
 
     try {
-      if (tmdbKey && imdbId) {
+      // Un ID TMDB già scelto vale più della ricerca per IMDb.
+      if (tmdbKey && imdbId && !payload.forceTmdbId) {
         const tmdbFind = await fetchTmdbByImdb(imdbId, tmdbKey);
         const movie = tmdbFind?.movie_results?.[0];
         const tv = tmdbFind?.tv_results?.[0];

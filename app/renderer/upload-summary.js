@@ -1,6 +1,16 @@
 // Finestra finale dell'upload: riepilogo, avanzamento ed esito, senza aprirne altre.
 const ICONS = { ok: '✓', warn: '!', missing: '✕', loading: '…' };
 const CATEGORIES = { TV: 'Serie TV', MOVIE: 'Film', FOREIGN: 'Foreign Movie' };
+// La colonna del tracker tiene 65.535 byte; una lettera accentata ne usa 2.
+const MAX_DESCRIPTION_BYTES = 65535;
+
+export function checkDescriptionSize(text) {
+  const size = new TextEncoder().encode(text).length;
+  return size > MAX_DESCRIPTION_BYTES
+    ? [{ status: 'warn', text: `Descrizione troppo lunga: ${size.toLocaleString('it-IT')} byte su ${MAX_DESCRIPTION_BYTES.toLocaleString('it-IT')}`, detail: 'Il tracker potrebbe rifiutarla o tagliarla: accorciala prima di caricare.' }]
+    : [];
+}
+
 const trimZeros = (value) => String(value).replace(/^0+(?=\d)/, '');
 
 export function describeUploadFacts({ category, format, resolution, season, episode, isSeasonPack, fullDisc, region }) {
@@ -17,14 +27,24 @@ export function describeUploadFacts({ category, format, resolution, season, epis
 }
 
 // Pulsanti e passaggi dopo la conferma, in base a com'è andata.
-export function getUploadOutcome({ upload, error = '', details = '', torrent = '', canDownload = false, client = null, sending = '', message = '' }) {
+export function getUploadOutcome({ upload, error = '', details = '', torrent = '', canDownload = false, client = null, sending = '', message = '', when = '' }) {
+  if (upload === 'scheduled') {
+    return {
+      title: 'Upload programmato',
+      steps: [
+        { status: 'ok', text: `Parte ${when}`, detail: 'Puoi chiudere il browser: ci pensa il server. Prima di caricare ricontrolla i duplicati.' },
+        { status: 'warn', text: 'Fino ad allora non spostare e non rinominare i file', detail: 'Altrimenti l’upload non parte. Per annullarlo vai nello Storico.' }
+      ],
+      busy: false, main: '', close: 'Chiudi', canSave: false, showClient: false
+    };
+  }
   if (upload !== 'ok') {
     const rejected = upload === 'failed';
     return {
-      title: rejected ? 'Upload non riuscito' : 'Upload in corso',
+      title: rejected ? (when ? 'Upload non programmato' : 'Upload non riuscito') : 'Upload in corso',
       steps: [rejected
         ? { status: 'missing', text: error || 'Errore upload.', detail: details }
-        : { status: 'loading', text: 'Carico su ShareIsland' }],
+        : { status: 'loading', text: when ? 'Programmo l’upload' : 'Carico su ShareIsland' }],
       busy: !rejected, main: '', close: 'Torna all’upload', canSave: false, showClient: false
     };
   }
@@ -71,6 +91,9 @@ export function createUploadSummary({ onEditOptions, onSend, onSave, onClose, on
   const clientBox = find('summaryClient');
   const toggle = find('summaryClientToggle');
   const optionsRow = find('summaryOptions');
+  const scheduleBox = find('summarySchedule');
+  const scheduleToggle = find('summaryScheduleToggle');
+  const scheduleTime = find('summaryScheduleTime');
   let resolveReview = null;
   let busy = false;
 
@@ -104,9 +127,30 @@ export function createUploadSummary({ onEditOptions, onSend, onSave, onClose, on
 
   function updateMainLabel() {
     if (resolveReview) {
-      mainBtn.textContent = !clientBox.classList.contains('hidden') && toggle.checked ? 'Carica e invia al client' : 'Carica sul tracker';
+      mainBtn.textContent = scheduleToggle.checked
+        ? 'Programma l’upload'
+        : !clientBox.classList.contains('hidden') && toggle.checked ? 'Carica e invia al client' : 'Carica sul tracker';
     }
+    scheduleBox.classList.toggle('on', scheduleToggle.checked);
+    find('summaryScheduleRow').classList.toggle('hidden', !scheduleToggle.checked);
     clientBox.classList.toggle('on', toggle.checked);
+  }
+
+  // L'orario è quello del dispositivo da cui si programma.
+  const toLocalInput = (time) => new Date(time - new Date(time).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+  function setScheduleNote(text, isWarning = false) {
+    find('summaryScheduleNote').textContent = text;
+    find('summaryScheduleNote').classList.toggle('warning', isWarning);
+  }
+
+  function resetSchedule() {
+    scheduleToggle.checked = false;
+    setScheduleNote('');
+    const nextHour = Math.ceil((Date.now() + 60000) / 3600000) * 3600000;
+    scheduleTime.min = toLocalInput(Date.now());
+    scheduleTime.value = toLocalInput(nextHour);
+    scheduleBox.classList.remove('hidden');
   }
 
   function review({ title, facts, ids, checks, options, client }) {
@@ -137,6 +181,7 @@ export function createUploadSummary({ onEditOptions, onSend, onSave, onClose, on
       toggle.checked = false;
     }
 
+    resetSchedule();
     busy = false;
     saveBtn.classList.add('hidden');
     closeBtn.textContent = 'Annulla';
@@ -159,6 +204,7 @@ export function createUploadSummary({ onEditOptions, onSend, onSave, onClose, on
     find('summaryTitle').textContent = title;
     find('summaryDetails').classList.add('hidden');
     optionsRow.classList.add('hidden');
+    scheduleBox.classList.add('hidden');
     renderSteps(steps);
     clientBox.classList.toggle('hidden', !showClient);
     clientBox.classList.remove('on');
@@ -173,13 +219,23 @@ export function createUploadSummary({ onEditOptions, onSend, onSave, onClose, on
     closeBtn.disabled = busy;
   }
 
-  function finishReview(confirmed) {
+  function confirm() {
+    const time = new Date(scheduleTime.value).getTime();
+    if (scheduleToggle.checked && !(time > Date.now())) {
+      setScheduleNote('Scegli un giorno e un’ora futuri.', true);
+      scheduleTime.focus();
+      return;
+    }
+    finishReview(true, scheduleToggle.checked ? time : 0);
+  }
+
+  function finishReview(confirmed, at = 0) {
     const resolve = resolveReview;
     resolveReview = null;
     if (!confirmed) {
       modal.classList.add('hidden');
     }
-    resolve({ confirmed, sendToClient: confirmed && toggle.checked });
+    resolve({ confirmed, sendToClient: confirmed && toggle.checked, at });
   }
 
   function close() {
@@ -194,10 +250,15 @@ export function createUploadSummary({ onEditOptions, onSend, onSave, onClose, on
     }
   }
 
-  mainBtn.addEventListener('click', () => (resolveReview ? finishReview(true) : onSend()));
+  mainBtn.addEventListener('click', () => (resolveReview ? confirm() : onSend()));
   closeBtn.addEventListener('click', close);
   saveBtn.addEventListener('click', onSave);
   toggle.addEventListener('change', updateMainLabel);
+  scheduleToggle.addEventListener('change', () => {
+    setScheduleNote('');
+    updateMainLabel();
+  });
+  scheduleTime.addEventListener('input', () => setScheduleNote(''));
   find('summaryEditBtn').addEventListener('click', () => {
     finishReview(false);
     onEditOptions();

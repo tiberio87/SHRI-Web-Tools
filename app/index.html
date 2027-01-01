@@ -102,6 +102,8 @@
     </nav>
 
     <nav class="settings-nav" data-in="impostazioni" aria-label="Categorie delle impostazioni">
+      <input id="settingsSearch" class="settings-search" type="search" placeholder="Cerca" aria-label="Cerca nelle impostazioni" autocomplete="off" />
+      <ul id="settingsResults" class="settings-results" aria-label="Impostazioni trovate"></ul>
       <h2>Impostazioni</h2>
       <a href="#impostazioni/generale" data-page-link="generale" data-title="Generale" data-subtitle="Lingua e strumenti.">Generale</a>
       <a href="#impostazioni/rinomina" data-page-link="rinomina" data-title="Rinomina" data-subtitle="Come si compongono i nomi di file e cartelle.">Rinomina</a>
@@ -111,6 +113,7 @@
       <a href="#impostazioni/torrent" data-page-link="torrent" data-title="Creazione torrent" data-subtitle="Come si genera il .torrent.">Creazione torrent</a>
       <a href="#impostazioni/client" data-page-link="client" data-title="Client torrent" data-subtitle="Dove inviare il .torrent dopo l’upload.">Client torrent</a>
       <a href="#impostazioni/arr" data-page-link="arr" data-title="Radarr e Sonarr" data-subtitle="Dove importare film e serie.">Radarr e Sonarr</a>
+      <a href="#impostazioni/notifiche" data-page-link="notifiche" data-title="Notifiche" data-subtitle="Dove avvisarti quando un upload finisce.">Notifiche</a>
       <h2>Tracker</h2>
       <a href="#impostazioni/shareisland" data-page-link="shareisland" data-title="ShareIsland" data-subtitle="Credenziali del tracker.">ShareIsland</a>
       <a href="#impostazioni/id" data-page-link="id" data-title="ID personalizzati" data-subtitle="Correzioni agli ID di categorie, tipi e risoluzioni.">ID personalizzati</a>
@@ -245,6 +248,7 @@
           <div class="fetch-line">
             <div id="fetchBadge" class="badge hidden"></div>
             <div id="fetchStatus" class="hint"></div>
+            <button id="forgetIdsBtn" class="summary-link hidden" type="button" title="Dimentica gli ID di questo file e ripete la ricerca automatica">Cerca di nuovo</button>
           </div>
           <div class="row title-row">
             <div class="field">
@@ -583,6 +587,10 @@
         </section>
 
         <div class="history-view" id="historyView" data-in="storico">
+          <section id="scheduledUploads" class="scheduled-uploads" aria-labelledby="scheduledTitle" hidden>
+            <h2 id="scheduledTitle">Upload programmati</h2>
+            <ul></ul>
+          </section>
           <section class="history-filters" aria-label="Filtri">
             <div class="history-fields">
               <input id="historySearch" class="history-search" type="search" placeholder="Cerca per titolo, file, gruppo o ID" aria-label="Cerca nello storico" autocomplete="off" />
@@ -1487,6 +1495,163 @@
               </div>
             </div>
           </section>
+          <section class="settings-card" data-page="notifiche">
+            <header>
+              <div>
+                <h2>Quando avvisare</h2>
+                <p>Vale per tutti i servizi compilati qui sotto.</p>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="notifySuccessInput">Upload riuscito</label>
+                  <button class="info-tip" type="button" aria-label="Con il collegamento alla pagina del torrent." data-tip="Con il collegamento alla pagina del torrent.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="notifySuccessInput" data-setting="notifySuccess" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="notifyFailureInput">Upload non riuscito</label>
+                  <button class="info-tip" type="button" aria-label="Anche quando un upload programmato non parte o il torrent non arriva al client." data-tip="Anche quando un upload programmato non parte o il torrent non arriva al client.">i</button>
+                </div>
+                <span class="switch">
+                  <input id="notifyFailureInput" data-setting="notifyFailure" type="checkbox" role="switch" />
+                  <span class="switch-state" aria-hidden="true"></span>
+                </span>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="notifiche">
+            <header>
+              <div>
+                <h2>Telegram</h2>
+                <p>Un tuo bot ti scrive in chat.</p>
+              </div>
+              <div class="settings-card-actions">
+                <div class="hint" role="status"></div>
+                <button class="secondary small" type="button" data-notify-test="telegram">Invia prova</button>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="telegramTokenInput">Token del bot</label>
+                  <button class="info-tip" type="button" aria-label="Lo dà @BotFather quando crei il bot." data-tip="Lo dà @BotFather quando crei il bot.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="telegramTokenInput" data-setting="telegramToken" type="password" placeholder="123456:ABC…" autocomplete="new-password" />
+                  <button class="icon-button" type="button" data-target="telegramTokenInput" aria-label="Mostra: Token del bot"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="telegramChatIdInput">ID della chat</label>
+                  <button class="info-tip" type="button" aria-label="Il numero della tua chat. Scrivi prima un messaggio al bot, altrimenti non può risponderti." data-tip="Il numero della tua chat. Scrivi prima un messaggio al bot, altrimenti non può risponderti.">i</button>
+                </div>
+                <input id="telegramChatIdInput" data-setting="telegramChatId" type="text" placeholder="123456789" autocomplete="off" spellcheck="false" />
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="notifiche">
+            <header>
+              <div>
+                <h2>Discord</h2>
+                <p>Un messaggio nel canale che scegli.</p>
+              </div>
+              <div class="settings-card-actions">
+                <div class="hint" role="status"></div>
+                <button class="secondary small" type="button" data-notify-test="discord">Invia prova</button>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="discordWebhookInput">Indirizzo del webhook</label>
+                  <button class="info-tip" type="button" aria-label="Nel canale: Modifica canale, Integrazioni, Webhook, Copia URL." data-tip="Nel canale: Modifica canale, Integrazioni, Webhook, Copia URL.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="discordWebhookInput" data-setting="discordWebhook" type="password" placeholder="https://discord.com/api/webhooks/…" autocomplete="new-password" />
+                  <button class="icon-button" type="button" data-target="discordWebhookInput" aria-label="Mostra: Indirizzo del webhook"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="notifiche">
+            <header>
+              <div>
+                <h2>ntfy</h2>
+                <p>Notifica sul telefono con l’app ntfy.</p>
+              </div>
+              <div class="settings-card-actions">
+                <div class="hint" role="status"></div>
+                <button class="secondary small" type="button" data-notify-test="ntfy">Invia prova</button>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="ntfyServerInput">Server</label>
+                  <button class="info-tip" type="button" aria-label="Cambialo solo se ne usi uno tuo." data-tip="Cambialo solo se ne usi uno tuo.">i</button>
+                </div>
+                <input id="ntfyServerInput" data-setting="ntfyServer" type="text" placeholder="https://ntfy.sh" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="ntfyTopicInput">Argomento</label>
+                  <button class="info-tip" type="button" aria-label="Lo stesso a cui sei iscritto nell’app. Su ntfy.sh chi conosce il nome può leggere gli avvisi." data-tip="Lo stesso a cui sei iscritto nell’app. Su ntfy.sh chi conosce il nome può leggere gli avvisi.">i</button>
+                </div>
+                <input id="ntfyTopicInput" data-setting="ntfyTopic" type="text" placeholder="nome-difficile-da-indovinare" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="ntfyTokenInput">Token</label>
+                  <button class="info-tip" type="button" aria-label="Solo se il server richiede l’accesso." data-tip="Solo se il server richiede l’accesso.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="ntfyTokenInput" data-setting="ntfyToken" type="password" placeholder="Facoltativo" autocomplete="new-password" />
+                  <button class="icon-button" type="button" data-target="ntfyTokenInput" aria-label="Mostra: Token"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="settings-card" data-page="notifiche">
+            <header>
+              <div>
+                <h2>Pushover</h2>
+                <p>Notifica sul telefono con l’app Pushover.</p>
+              </div>
+              <div class="settings-card-actions">
+                <div class="hint" role="status"></div>
+                <button class="secondary small" type="button" data-notify-test="pushover">Invia prova</button>
+              </div>
+            </header>
+            <div class="settings-card-body">
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="pushoverUserInput">Chiave utente</label>
+                  <button class="info-tip" type="button" aria-label="È nella pagina iniziale di pushover.net." data-tip="È nella pagina iniziale di pushover.net.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="pushoverUserInput" data-setting="pushoverUser" type="password" placeholder="User Key" autocomplete="new-password" />
+                  <button class="icon-button" type="button" data-target="pushoverUserInput" aria-label="Mostra: Chiave utente"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="setting-head">
+                  <label for="pushoverTokenInput">Token dell’applicazione</label>
+                  <button class="info-tip" type="button" aria-label="Crea un’applicazione su pushover.net per averlo." data-tip="Crea un’applicazione su pushover.net per averlo.">i</button>
+                </div>
+                <div class="input-with-icon">
+                  <input id="pushoverTokenInput" data-setting="pushoverToken" type="password" placeholder="API Token" autocomplete="new-password" />
+                  <button class="icon-button" type="button" data-target="pushoverTokenInput" aria-label="Mostra: Token dell’applicazione"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="3.5"></circle></svg></button>
+                </div>
+              </div>
+            </div>
+          </section>
           <section class="settings-card" data-page="shareisland">
             <header>
               <div>
@@ -1782,6 +1947,17 @@
           <span>Cartella</span>
           <span id="summaryClientPath"></span>
         </div>
+      </div>
+      <div id="summarySchedule" class="summary-client">
+        <div class="switch">
+          <label for="summaryScheduleToggle">Carica a un orario</label>
+          <input id="summaryScheduleToggle" type="checkbox" role="switch" aria-describedby="summaryScheduleNote" />
+        </div>
+        <div id="summaryScheduleRow" class="summary-client-row hidden">
+          <label for="summaryScheduleTime">Quando</label>
+          <input id="summaryScheduleTime" type="datetime-local" />
+        </div>
+        <div id="summaryScheduleNote" class="summary-muted" role="status"></div>
       </div>
       <div class="summary-actions">
         <button id="saveTrackerTorrentBtn" class="secondary" type="button">Salva .torrent</button>

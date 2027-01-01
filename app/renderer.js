@@ -25,6 +25,9 @@ import {
 } from './renderer/parsing-tools.js';
 import { createUploadKit } from './renderer/upload-kit.js';
 import { createArrTools } from './renderer/arr-tools.js';
+import { createScheduledUploads } from './renderer/scheduled-uploads.js';
+import { createSettingsSearch } from './renderer/settings-search.js';
+import { initNotificationTools } from './renderer/notification-tools.js';
 import { createUploadHistory } from './renderer/upload-history.js';
 import { createStats } from './renderer/stats.js';
 import { createMetadataTools, hasCjkChars } from './renderer/metadata.js';
@@ -2324,6 +2327,8 @@ const uploadKit = createUploadKit({
   metadataTools,
   logDebug,
   getDupeResult: () => dupeCheck.getResult(),
+  getDuplicateQuery: () => dupeCheck.getQuery(),
+  rememberIds: () => autoDetectFlow.rememberIds(),
   onChecksChange: refreshUploadChecks,
   getChecks: readUploadChecks,
   saveSettings,
@@ -2372,9 +2377,19 @@ const uploadHistory = createUploadHistory({
   logDebug
 });
 uploadHistory.init();
+const scheduledUploads = createScheduledUploads({ showToast, openConfirmModal, onDone: uploadHistory.open });
+createSettingsSearch();
+initNotificationTools({ getSettings, setHint });
 const stats = createStats({ root: document.getElementById('statsView'), showToast, openConfirmModal });
 initNavigation({
-  onOpen: { storico: uploadHistory.open, statistiche: stats.open, impostazioni: showSettingsPage },
+  onOpen: {
+    storico: () => {
+      scheduledUploads.load();
+      uploadHistory.open();
+    },
+    statistiche: stats.open,
+    impostazioni: showSettingsPage
+  },
   onLeave: {
     impostazioni: () => {
       if (settingsDirty) {

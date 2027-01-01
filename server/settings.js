@@ -22,7 +22,12 @@ const SECRET_SETTING_KEYS = [
   'transmissionPassword',
   'radarrApiKey',
   'sonarrApiKey',
-  'torrentPasskey'
+  'torrentPasskey',
+  'telegramToken',
+  'discordWebhook',
+  'ntfyToken',
+  'pushoverUser',
+  'pushoverToken'
 ];
 
 const DEFAULT_SETTINGS = {
@@ -104,6 +109,11 @@ const DEFAULT_SETTINGS = {
   sonarrCategory: 'tv-sonarr',
   arrAfterUpload: false,
   clientAfterUpload: false,
+  notifySuccess: true,
+  notifyFailure: true,
+  telegramChatId: '',
+  ntfyServer: 'https://ntfy.sh',
+  ntfyTopic: '',
   mkvTaggerEncoder: 'SHRI'
 };
 

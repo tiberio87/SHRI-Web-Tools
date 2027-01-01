@@ -82,3 +82,24 @@ test('metadata: l\'anno nel titolo di una serie si legge da TVDB', async (t) => 
   name = '1923';
   assert.equal((await fetchMetadata(query)).tvdbTitleHasYear, false);
 });
+
+test('metadata: il titolo italiano mancante arriva da IMDb, con il nome del client', async (t) => {
+  const calls = fakeNet(t, {
+    '/3/find/tt0000001': () => ({ movie_results: [{ id: 42 }], tv_results: [] }),
+    '/3/movie/42': () => ({ id: 42, title: 'Test Movie', original_title: 'Test Movie', original_language: 'en', release_date: '2020-01-02' }),
+    'graphql.imdb.com': (_url, { headers }) => (headers['x-imdb-client-name']
+      ? { data: { title: { akas: { edges: [{ node: { text: 'Film di prova', country: { text: 'Italy' } } }] } } } }
+      : new Response('', { status: 403 }))
+  });
+  const { fetchMetadata } = createMetadata(secrets({ tmdbKey: 'k' }));
+  assert.equal((await fetchMetadata({ imdbId: 'tt0000001', typeHint: 'movie', preferredLanguage: 'it-IT' })).title, 'Film di prova');
+  assert.ok(calls.some(({ url }) => url.includes('graphql.imdb.com')));
+});
+
+test('metadata: un ID TMDB già scelto vale più della ricerca per IMDb e per titolo', async (t) => {
+  const calls = fakeNet(t, { '/3/movie/7': () => ({ id: 7, title: 'Quello giusto', release_date: '1999-01-01' }) });
+  const { fetchMetadata } = createMetadata(secrets({ tmdbKey: 'k' }));
+  const result = await fetchMetadata({ title: 'Omonimo', imdbId: 'tt0000001', typeHint: 'movie', forceTmdbId: '7', forceTmdbType: 'movie' });
+  assert.deepEqual([result.tmdbId, result.title, result.imdbId], ['7', 'Quello giusto', 'tt0000001']);
+  assert.ok(calls.every(({ url }) => !/\/(find|search)\//.test(url)));
+});

@@ -38,13 +38,13 @@ app/renderer/*.js -> window.api (app/web-api.js) -> server/routes/api.js -> serv
 
 | Funzione | Interfaccia (`app/renderer/`) | Server (`server/services/`) |
 |---|---|---|
-| Sezioni e pagina Impostazioni | `navigation.js`, `settings-tools.js` | `../settings.js` |
+| Sezioni e pagina Impostazioni | `navigation.js`, `settings-tools.js`, `settings-search.js` | `../settings.js` |
 | Esploratore | `file-browser.js` | `files.js` |
 | Lettura di nomi e MediaInfo | `parsing-tools.js`, `media-utils.js`, `auto-detect.js` | `media.js`, `bdinfo.js` |
 | Titoli e regole | `rename.js`, `rules-check.js` | |
 | Rinomina | `rename-flow.js` | `rename.js` |
 | Tag MKV | `mkv-tagger.js`, `mkv-titles.js` | `mkv.js` |
-| Metadata | `metadata.js` | `metadata.js`, `api-keys.js` |
+| Metadata | `metadata.js` | `metadata.js`, `api-keys.js`, `remembered-ids.js` |
 | Release Scene | `scene-manager.js` | `scene.js`, `scene-lookup.js` |
 | Screenshot | `upload-kit.js`, `image-hosts.js` | `screenshots.js`, `frame.js`, `overlays.js`, `dvd-menus.js`, `image-hosts.js` |
 | Descrizione BBCode | `bbcode.js` | |
@@ -53,6 +53,8 @@ app/renderer/*.js -> window.api (app/web-api.js) -> server/routes/api.js -> serv
 | Radarr e Sonarr | `arr-tools.js` | `arr.js`, `arr-corrections.js` |
 | Client torrent | `upload-kit.js` | `torrent-clients.js`, `qbittorrent-api.js` |
 | Storico | `upload-history.js` | `upload-history.js` |
+| Upload programmati | `scheduled-uploads.js` | `schedule.js` |
+| Notifiche | `notification-tools.js` | `notifications.js` |
 | Statistiche | `stats.js`, `stats-tools.js`, `charts.js` | `stats.js`, `upload-profile.js`, `outbound.js`, `../usage.js` |
 
 `app/renderer.js` collega i moduli. Costanti e ID del tracker sono in `app/renderer/constants.js` (`SHRI_TYPE_ID`), i servizi streaming in `app/services.json`, i valori predefiniti delle impostazioni in `server/settings.js`. Gli stili della versione web vanno in `app/web.css`, quelli di Statistiche in `app/stats.css`.

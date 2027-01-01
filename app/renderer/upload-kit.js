@@ -12,7 +12,8 @@ import { cleanEpisodeName } from './name-tags.js';
 import { applyPathMappings } from './path-utils.js';
 import { getParentPath } from './path-utils.js';
 import { getBdInfoBlocker, isDiscStructure } from './parsing-tools.js';
-import { createUploadSummary, describeUploadFacts, getUploadOutcome } from './upload-summary.js';
+import { formatWhen } from './scheduled-uploads.js';
+import { checkDescriptionSize, createUploadSummary, describeUploadFacts, getUploadOutcome } from './upload-summary.js';
 import { MIN_SCREENSHOTS, findStreamFile, getDescriptionBlocker, getScreenshotsBlocker, pickDvdVob } from './screens-source.js';
 import {
   formatLangName,
@@ -44,6 +45,8 @@ export function createUploadKit(deps) {
     metadataTools,
     logDebug,
     getDupeResult,
+    getDuplicateQuery,
+    rememberIds,
     onChecksChange,
     getChecks,
     saveSettings,
@@ -696,7 +699,7 @@ export function createUploadKit(deps) {
   // Finito l'upload si torna alla schermata iniziale: altrimenti il vecchio
   // file resterebbe scelto. Se è stato rifiutato si resta sul file.
   function leaveUploadSummary() {
-    if (outcome.upload === 'ok') {
+    if (outcome.upload === 'ok' || outcome.upload === 'scheduled') {
       closeUploadWizard?.();
       resetSource?.();
     }
@@ -1370,6 +1373,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       }),
       checks: [
         ...getChecks().map(({ status, label, text }) => ({ status, text: `${label}: ${text}` })),
+        ...checkDescriptionSize(manualDescription || buildUploadDescription(form)),
         ...[getRuleNotes(form, mapping)].filter(Boolean).map((text) => ({ status: 'warn', text }))
       ]
     };
@@ -1478,27 +1482,20 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     return result?.details || (fields && typeof fields === 'object' ? Object.values(fields).flat().join('\n') : '');
   }
 
-  // Anche gli upload falliti restano nello storico, con la risposta del tracker.
-  function saveHistoryEntry({ result, data, summary, settings, flagOverrides, form }) {
-    const ok = Boolean(result?.ok);
+  // La voce dello storico senza l'esito, che arriva dopo l'upload.
+  function buildHistoryEntry({ data, summary, settings, flagOverrides, form }) {
     let tracker = settings.unit3dBaseUrl || '';
     try {
       tracker = new URL(tracker).host;
     } catch {
       // Resta l'indirizzo com'è.
     }
-    window.api.addUploadHistory({
+    return {
       title: data.name || summary.title || '',
       sourceName: getPathBaseName(state.targetPath || ''),
       trackerBaseUrl: settings.unit3dBaseUrl || '',
       tracker,
-      status: ok ? 'success' : 'error',
-      statusText: ok
-        ? result.message || 'Upload completato.'
-        : [result?.error || result?.message || 'Errore upload.', getUploadErrorDetails(result)].filter(Boolean).join('\n').slice(0, 2000),
       moderation: Boolean(flagOverrides.modQueue),
-      torrentPageUrl: ok ? extractTorrentPageUrl(result, settings.unit3dBaseUrl || '') : '',
-      downloadUrl: ok ? extractDownloadUrl(result) : '',
       category: summary.category || '',
       type: summary.type || '',
       resolution: summary.resolution || '',
@@ -1507,7 +1504,6 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       year: form.year || '',
       season: summary.isTv ? summary.season : '',
       episode: summary.isTv ? summary.episode : '',
-      size: result?.size || 0,
       ids: { tmdb: data.tmdb, imdb: data.imdb, tvdb: data.tvdb, mal: data.mal },
       bbcode: data.description || '',
       mediainfo: data.mediainfo || data.bdinfo || '',
@@ -1515,11 +1511,48 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       screenshots: (state.screenshots || [])
         .filter((shot) => shot.ok && shot.displayUrl)
         .map((shot) => ({ displayUrl: shot.displayUrl, viewerUrl: shot.viewerUrl || '', host: shot.host || '' }))
+    };
+  }
+
+  // Anche gli upload falliti restano nello storico, con la risposta del tracker.
+  function saveHistoryEntry(result, entry, settings) {
+    const ok = Boolean(result?.ok);
+    window.api.addUploadHistory({
+      ...entry,
+      status: ok ? 'success' : 'error',
+      statusText: ok
+        ? result.message || 'Upload completato.'
+        : [result?.error || result?.message || 'Errore upload.', getUploadErrorDetails(result)].filter(Boolean).join('\n').slice(0, 2000),
+      torrentPageUrl: ok ? extractTorrentPageUrl(result, settings.unit3dBaseUrl || '') : '',
+      downloadUrl: ok ? extractDownloadUrl(result) : '',
+      size: result?.size || 0
     }).then((saved) => {
       if (saved?.ok === false) {
         showToast(`Storico non aggiornato: ${saved.error}`, 'warning');
       }
     });
+  }
+
+  // Il server tiene tutto quello che serve: all'ora scelta il browser può essere chiuso.
+  async function scheduleUpload({ at, upload, entry, settings, client }) {
+    const when = formatWhen(at);
+    updateOutcome({ upload: 'loading', when });
+    const { category = '' } = client && !client.isTransmission ? await chooseClientCategory(settings) : {};
+    const result = await window.api.scheduleUpload({
+      at,
+      upload,
+      entry,
+      duplicates: getDuplicateQuery(),
+      client: client && {
+        savePath: client.savePath,
+        category,
+        tag: client.isTransmission ? '' : uploadOptions.value('qbitTag'),
+        outputDir: buildTrackerOutputDir(settings, getJobFileTitle()),
+        fileName: buildTrackerTorrentFilename()
+      }
+    });
+    setHint(ui.uploadTitleHint, result?.ok ? 'Upload programmato.' : result?.error || 'Errore.');
+    updateOutcome(result?.ok ? { upload: 'scheduled' } : { upload: 'failed', error: result?.error || 'Non è stato possibile programmarlo.' });
   }
 
   async function submitUnit3dUpload() {
@@ -1568,7 +1601,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
     const summary = buildUploadSummaryData(form, settings);
     const client = describeClient(settings);
     populateQbitCategorySelect(settings, summary.category);
-    const { confirmed, sendToClient } = await uploadSummary.review({ ...summary, options: uploadOptions.describeActive(), client });
+    const { confirmed, sendToClient, at } = await uploadSummary.review({ ...summary, options: uploadOptions.describeActive(), client });
     if (!confirmed) {
       return;
     }
@@ -1585,8 +1618,9 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       free: normalizeFreePercent(chosen.unit3dFree),
       doubleup: chosen.unit3dDoubleup
     };
+    rememberIds();
     outcome = {};
-    updateOutcome({ upload: 'loading' });
+    updateOutcome({ upload: 'loading', when: at ? formatWhen(at) : '' });
     if (ui.uploadToUnit3dBtn) {
       ui.uploadToUnit3dBtn.disabled = true;
     }
@@ -1617,13 +1651,19 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         bdinfo_len: (data.bdinfo || '').length,
         torrent_path: state.lastTorrentPath || '(vuoto)'
       });
-      setHint(ui.uploadTitleHint, 'Upload in corso...');
-      const result = await window.api.unit3dUpload({
+      const upload = {
         targetPath: state.targetPath,
         torrentPath: state.lastTorrentPath,
         nfoPath: state.sceneInfo?.nfoJobPath || state.sceneInfo?.nfoPath || '',
         data
-      });
+      };
+      const entry = buildHistoryEntry({ data, summary, settings, flagOverrides, form });
+      if (at) {
+        await scheduleUpload({ at, upload, entry, settings, client: sendToClient ? client : null });
+        return;
+      }
+      setHint(ui.uploadTitleHint, 'Upload in corso...');
+      const result = await window.api.unit3dUpload(upload);
       logDebug?.('unit3d upload response', {
         ok: result?.ok,
         error: result?.error || '',
@@ -1634,7 +1674,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       });
       if (result?.ok) {
         setHint(ui.uploadTitleHint, 'Upload completato.');
-        saveHistoryEntry({ result, data, summary, settings, flagOverrides, form });
+        saveHistoryEntry(result, entry, settings);
         recordUploadResult(result, settings);
         if (sendToClient && outcome.canDownload) {
           await sendToTorrentClient();
@@ -1646,7 +1686,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
         const followup = reasons || result?.raw ? '' : '\nApri il log per dettagli.';
         setHint(ui.uploadTitleHint, `${error}${details}${followup}`);
         updateOutcome({ upload: 'failed', error, details: reasons || followup.trim() });
-        saveHistoryEntry({ result, data, summary, settings, flagOverrides, form });
+        saveHistoryEntry(result, entry, settings);
       }
     } catch (error) {
       logDebug?.('unit3d upload error', { error: error.message });

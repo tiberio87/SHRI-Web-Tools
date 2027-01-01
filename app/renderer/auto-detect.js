@@ -45,10 +45,13 @@ export function createAutoDetectFlow({
       const filenameHint = state.mainVideo
         ? getPathBaseName(state.mainVideo)
         : getPathBaseName(state.targetPath || '');
+      const known = guess.known || {};
       const payload = {
-        imdbId: ui.imdbInput.value.trim(),
-        tvdbId: isTvType ? ui.tvdbInput.value.trim() : '',
-        malId: ui.malInput.value.trim(),
+        imdbId: ui.imdbInput.value.trim() || known.imdb || '',
+        tvdbId: isTvType ? ui.tvdbInput.value.trim() || known.tvdb || '' : '',
+        malId: ui.malInput.value.trim() || known.mal || '',
+        forceTmdbId: known.tmdb || '',
+        forceTmdbType: known.type || '',
         title: guess.title || ui.titleInput.value.trim(),
         year: guess.year || ui.yearInput.value.trim(),
         season: isTvType ? (guess.season || ui.seasonInput.value.trim()) : '',
@@ -67,6 +70,8 @@ export function createAutoDetectFlow({
       logDebug('fetchMetadata payload', payload);
       logDebug('fetchMetadata result', data);
       let finalData = data;
+      // Scelti a mano: la prossima volta che si apre il file si riparte da qui.
+      let confirmed = [ui.imdbInput, ui.tvdbInput, ui.malInput].some((input) => input.dataset.manual === 'true' && input.value.trim());
 
       // Disambiguazione: se ci sono più candidati con anni diversi, chiedi all'utente
       if (data?.candidates?.length > 1 && typeof onAmbiguity === 'function') {
@@ -78,6 +83,7 @@ export function createAutoDetectFlow({
           const disambData = await fetchMetadata(disambPayload);
           logDebug('fetchMetadata: risultato disambiguato', disambData);
           finalData = disambData;
+          confirmed = true;
         }
       }
 
@@ -176,9 +182,13 @@ export function createAutoDetectFlow({
         setFetchBadge('error', 'Auto matching fallito');
       } else {
         const usedManualId = Boolean(payload.imdbId || payload.tvdbId || payload.malId);
-        const modeLabel = usedManualId ? 'Matching manuale' : 'Auto Matching';
-        setFetchBadge(usedManualId ? 'manual' : 'auto', modeLabel);
+        const modeLabel = guess.known ? 'ID ricordati' : usedManualId ? 'Matching manuale' : 'Auto Matching';
+        setFetchBadge(guess.known || usedManualId ? 'manual' : 'auto', modeLabel);
+        if (confirmed) {
+          rememberIds();
+        }
       }
+      ui.forgetIdsBtn.classList.toggle('hidden', !guess.known);
       renderFetchStatus(payload, finalData);
       return { hasMatch: finalHasMatch, data: finalData };
     } catch (error) {
@@ -189,6 +199,24 @@ export function createAutoDetectFlow({
       state.autoDetectRunning = false;
       schedulePreview();
     }
+  }
+
+  // Gli ID di questo file, per quando verrà riaperto.
+  function rememberIds() {
+    const { tmdbId, tmdbType, imdbId, tvdbSeriesId, malId } = state.metadata || {};
+    if (state.targetPath && state.kind !== 'tracker') {
+      window.api.saveRememberedIds(state.targetPath, { tmdb: tmdbId, type: tmdbType, imdb: imdbId, tvdb: tvdbSeriesId, mal: malId });
+    }
+  }
+
+  async function forgetIds() {
+    await window.api.saveRememberedIds(state.targetPath, {});
+    for (const input of [ui.imdbInput, ui.tvdbInput, ui.malInput]) {
+      input.value = '';
+      input.dataset.manual = 'false';
+      input.dataset.auto = 'false';
+    }
+    await autoDetectFromPath();
   }
 
   async function autoDetectFromPath() {
@@ -267,6 +295,15 @@ export function createAutoDetectFlow({
       }
     }
 
+    const openedPath = state.targetPath;
+    const { ids } = await window.api.getRememberedIds(openedPath);
+    if (state.targetPath !== openedPath) {
+      return;
+    }
+    if (ids) {
+      guess.known = ids;
+    }
+
     const result = await fetchMetadataAuto(guess);
     if (!result?.hasMatch && state.kind !== 'dir' && state.mainVideo) {
       const parentPath = getParentPath(state.mainVideo);
@@ -308,7 +345,10 @@ export function createAutoDetectFlow({
     await fetchMetadataAuto(guess);
   }
 
+  ui.forgetIdsBtn.addEventListener('click', forgetIds);
+
   return {
+    rememberIds,
     fetchMetadataAuto,
     autoDetectFromPath,
     updateAutoDetectControls,

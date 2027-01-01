@@ -79,6 +79,11 @@ tests/
   file del torrent: se il disco cambia l'upload è rifiutato (409).
 - Un upload parte solo dopo la conferma nell'interfaccia, mai due insieme, e
   non si ritenta mai da solo.
+- Gli upload programmati (`schedule.js`) partono dal server: ricontrollano file e
+  duplicati (con `findDuplicates` di `app/renderer/dupe-check.js`) e nel dubbio non
+  caricano. Interrotti da un riavvio diventano `uncertain`, mai ripetuti.
+- Le notifiche (`notifications.js`) non fermano mai un upload; nel log mai l'indirizzo,
+  che per Telegram e Discord contiene la chiave.
 - I link di download di ShareIsland contengono la chiave RSS: `tracker.js` la
   toglie da ogni risposta e la conserva cifrata in `tracker-downloads.json`.
 - I client torrent ricevono host e credenziali solo dalle impostazioni salvate;

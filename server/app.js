@@ -14,6 +14,9 @@ const { createArr } = require('./services/arr');
 const { createApiKeys } = require('./services/api-keys');
 const { createBdInfo } = require('./services/bdinfo');
 const { createFiles } = require('./services/files');
+const { createNotifications } = require('./services/notifications');
+const { createRememberedIds } = require('./services/remembered-ids');
+const { createSchedule } = require('./services/schedule');
 const { createJobs } = require('./services/jobs');
 const { createMetadata } = require('./services/metadata');
 const { createMkv } = require('./services/mkv');
@@ -145,33 +148,51 @@ function createApp(config, { log = console } = {}) {
     next();
   });
   app.use('/api', express.json({ limit: '2mb' }));
-  app.use(
-    '/api',
-    createApiRoutes(usage.watch({
-      guard,
-      resolveVideo,
-      settings,
-      files,
-      rename,
-      mkv,
-      events,
-      jobs,
-      screenshots,
-      bdinfo,
-      arr,
-      metadata,
-      apiKeys: createApiKeys({ getSecret }),
-      scene,
-      torrents,
-      tracker: createTracker({ settings, jobs, torrents, scene, dataDir: config.dataDir }),
-      torrentClients: createTorrentClients({ settings, jobs }),
-      uploadHistory,
-      stats,
-      updates: createUpdates({ current: version }),
-      tasks: createTasks(),
-      runExclusive: busy.runExclusive
-    }))
-  );
+  const notifications = createNotifications({ settings, log });
+  const tracker = createTracker({ settings, jobs, torrents, scene, dataDir: config.dataDir });
+  const services = usage.watch({
+    guard,
+    resolveVideo,
+    settings,
+    files,
+    rename,
+    mkv,
+    events,
+    jobs,
+    screenshots,
+    bdinfo,
+    arr,
+    metadata,
+    apiKeys: createApiKeys({ getSecret }),
+    scene,
+    torrents,
+    tracker: {
+      ...tracker,
+      async upload(job) {
+        const result = await tracker.upload(job);
+        notifications.uploadDone(job.form.get('name'), result).catch((error) => log.error('[notifiche]', error));
+        return result;
+      }
+    },
+    notifications,
+    rememberedIds: createRememberedIds({ dataDir: config.dataDir, log }),
+    torrentClients: createTorrentClients({ settings, jobs }),
+    uploadHistory,
+    stats,
+    updates: createUpdates({ current: version }),
+    tasks: createTasks(),
+    runExclusive: busy.runExclusive
+  });
+  const schedule = createSchedule({
+    dataDir: config.dataDir,
+    tracker: services.tracker,
+    torrentClients: services.torrentClients,
+    uploadHistory: services.uploadHistory,
+    notify: (message) => notifications.send(message).catch((error) => log.error('[notifiche]', error)),
+    onChange: () => events.send('schedule', {}),
+    log
+  });
+  app.use('/api', createApiRoutes({ ...services, schedule }));
   app.get(['/', '/index.html'], assets.page('index.html'));
   app.use(assets.prefix, assets.versioned);
   app.use(assets.plain);
@@ -194,7 +215,7 @@ function createApp(config, { log = console } = {}) {
     mkv.cancel();
     bdinfo.cancelAll();
     torrents.cancelAll();
-    await busy.idle();
+    await Promise.all([busy.idle(), schedule.close()]);
     usage.stop();
     stats.flush();
   };

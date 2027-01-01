@@ -192,7 +192,8 @@ function createTracker({ settings, jobs, torrents, scene, dataDir }) {
       if (result.ok) {
         rememberDownload(secret);
       }
-      return { ...result, size, message: result.data?.message || (result.ok ? 'Upload completato.' : '') };
+      const torrentId = JSON.stringify(result.data ?? '').match(/\/torrents?\/download\/(\d+)/)?.[1] || '';
+      return { ...result, size, ...(result.ok && { torrentId }), message: result.data?.message || (result.ok ? 'Upload completato.' : '') };
     } catch (error) {
       return {
         ok: false,
@@ -236,7 +237,10 @@ function createTracker({ settings, jobs, torrents, scene, dataDir }) {
     return { ok: true, outputPath: target };
   }
 
-  return { fetchTorrent, searchDuplicates, parseUpload, upload, downloadTorrent };
+  // Per chi ha chiamato parseUpload solo per verificare i dati.
+  const release = ({ torrent }) => uploading.delete(torrent);
+
+  return { fetchTorrent, searchDuplicates, parseUpload, release, upload, downloadTorrent };
 }
 
 module.exports = { createTracker, redact };

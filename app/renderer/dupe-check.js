@@ -428,6 +428,12 @@ export function filterUaDupes(items, meta) {
   });
 }
 
+// Possibili duplicati fra i risultati del tracker. Lo usa anche il server quando
+// fa partire un upload programmato.
+export function findDuplicates(rawItems, { baseUrl, ids, meta }) {
+  return filterUaDupes(filterByIds(buildDupeItems(rawItems, baseUrl), ids).items, meta);
+}
+
 export function createDupeCheckTools({
   ui,
   state,
@@ -695,6 +701,21 @@ export function createDupeCheckTools({
     }
   }
 
+  // Quello che serve al server per rifare la stessa ricerca senza la pagina.
+  function getQuery() {
+    const form = getFormState();
+    const { categoryId, typeId, resolutionId, season } = getSearchMapping(form, loadSettings(), state.audioLangs);
+    const { tmdbId, imdbId, tvdbSeriesId, tvdbId } = state.metadata || {};
+    const tmdb = normalizeNumericId(tmdbId);
+    return tmdb && categoryId && resolutionId
+      ? {
+          search: { tmdbId: tmdb, categoryId, typeId, resolutionId, season },
+          ids: { tmdbId: tmdb, imdbId, tvdbId: tvdbSeriesId || tvdbId },
+          meta: buildDupeMeta({ form, state })
+        }
+      : null;
+  }
+
   function getResult() {
     return { status: dupeState.status, count: dupeState.items.length };
   }
@@ -722,6 +743,7 @@ export function createDupeCheckTools({
     runWizardDupeCheck,
     schedule,
     reset,
+    getQuery,
     getResult
   };
 }

@@ -17,6 +17,7 @@ export const ui = {
   settingsPage: document.getElementById('settingsPage'),
   themeToggle: document.getElementById('themeToggle'),
   clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+  forgetIdsBtn: document.getElementById('forgetIdsBtn'),
   historyList: document.getElementById('historyList'),
   historySearch: document.getElementById('historySearch'),
   historyCategory: document.getElementById('historyCategory'),

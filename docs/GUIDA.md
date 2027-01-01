@@ -60,6 +60,27 @@ Scegli un file `.mkv` o la cartella di una stagione (**Usa**), poi **Carica trac
 - I tag esistenti vengono sostituiti, comprese le statistiche delle tracce scritte da mkvmerge.
 - **I tag cambiano il contenuto del file:** se è in seed, il torrent non è più valido. Né i tag né le rinomine si possono annullare dall'interfaccia: controlla l'anteprima.
 
+## Upload a un orario
+
+Nel riepilogo finale attiva **Carica a un orario**, scegli giorno e ora e premi **Programma l’upload**. L'ora è quella del dispositivo che stai usando. Da lì in poi ci pensa il server: il browser può restare chiuso.
+
+- All'ora scelta il server verifica che i file siano gli stessi e ripete la ricerca dei duplicati. Se ne è comparso uno nuovo, o il tracker non risponde, **non carica** e ti avvisa.
+- Se era attivo l'invio al client, scarica anche il `.torrent` e lo manda a qBittorrent o Transmission.
+- Gli upload in attesa sono in cima allo **Storico**, con **Carica ora** e **Annulla**. **Carica ora** e **Riprova ora** non ripetono la ricerca dei duplicati.
+- Se all'ora scelta il server era spento, parte entro un'ora di ritardo; oltre, aspetta una tua decisione. Se si spegne a metà di un upload non riprova: controlla prima sul sito.
+- Si può programmare fino a 60 giorni prima.
+
+## Notifiche
+
+In **Impostazioni → Notifiche** compila uno o più servizi e premi **Invia prova**, poi salva. Ogni upload, anche programmato, manda un messaggio quando riesce o fallisce.
+
+- **Telegram**: crea un bot con @BotFather, copia il token e scrivigli un messaggio. L'ID della chat te lo dice per esempio @userinfobot.
+- **Discord**: nel canale, Modifica canale → Integrazioni → Webhook → Copia URL.
+- **ntfy**: scegli un argomento difficile da indovinare e iscriviti nell'app. Il token serve solo se il server richiede l'accesso.
+- **Pushover**: chiave utente e token di una tua applicazione.
+
+Nel messaggio ci sono il titolo del torrent e l'esito. Se un avviso non parte, l'upload non ne risente e il motivo è nel log del container.
+
 ## Storico
 
 Ogni upload resta qui, anche quando il tracker lo rifiuta: in quel caso vedi il motivo.
@@ -123,7 +144,7 @@ Le statistiche sono separate dallo Storico: svuotarlo non le cambia, e azzerarle
 - **Mapping percorsi multipli** locale/remoto quando il client gira su un'altra macchina.
 - **BBCode con link tracker**: la sezione LINKS include IMDb, TMDb e — per le serie TV — TheTVDB.
 - **Sezioni Extra Encode**: per le release **Encode** (x264/x265) la finestra chiede se inserire nel BBCode la **sorgente** (`--- SORGENTE ---`), la **comparazione screen** (`--- COMPARAZIONE ---`, es. link slow.pics) e il **log dell'encode** (`--- ENCODE NOTES ---`). Le sezioni compaiono tra RELEASE NOTES e SHOUTOUTS solo quando compilate.
-- **Descrizione modificabile**: il testo cambiato a mano va sul tracker così com'è; svuotandolo torna quello automatico. Deve contenere almeno 3 screenshot.
+- **Descrizione modificabile**: il testo cambiato a mano va sul tracker così com'è; svuotandolo torna quello automatico. Deve contenere almeno 3 screenshot. Il riepilogo avvisa se supera 65.535 byte, lo spazio previsto dal tracker.
 - **Cartella job**: al termine del flusso viene creata automaticamente una cartella `<OutputDir>/<Titolo>/` con file a nome fisso:
   - `BASE.torrent` — torrent generato localmente, con `BASE.json` per accorgersi se i file cambiano
   - `MEDIAINFO.txt` — output MediaInfo completo
@@ -158,6 +179,8 @@ Le statistiche sono separate dallo Storico: svuotarlo non le cambia, e azzerarle
 
 ## Impostazioni (panoramica)
 
+**Cerca**, in cima al menu, trova una voce per nome o spiegazione e ti porta lì.
+
 ### Generale
 - **Lingua preferita**: influenza titoli/descrizioni recuperate (es. `it-IT`).
 
@@ -170,6 +193,7 @@ Le statistiche sono separate dallo Storico: svuotarlo non le cambia, e azzerarle
 - **TMDb key**: auto-matching e metadata film/serie.
 - **TVDb key**: auto-matching per serie/episodi.
 - **OMDb key**: fallback metadata via IMDb.
+- **ID ricordati**: gli ID corretti a mano, scelti fra titoli omonimi o usati per un upload restano legati al file o alla cartella, anche se li rinomini da qui. Alla riapertura compare **ID ricordati**; **Cerca di nuovo** li dimentica e ripete la ricerca automatica.
 
 ### Impostazioni di rinomina
 - **Lingua nei nomi cartella / file**: include o omette il tag lingua.
