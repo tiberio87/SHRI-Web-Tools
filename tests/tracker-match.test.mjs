@@ -24,6 +24,24 @@ test('disco senza MediaInfo: la sorgente si ricava dalla risoluzione', () => {
   assert.equal(inferRelease({ type: 'Encode', resolution: '1080p', names: ['Film 2021'] }).source, '');
 });
 
+test('BD Untouched e VU sono Remux anche se sul tracker il tipo è Full Disc', async () => {
+  const { detectFormatFromName } = await import('../app/renderer/parsing-tools.js');
+  const infer = (name, values = {}) => inferRelease({ type: 'Full Disc', resolution: '1080p', names: [name], ...values });
+  for (const name of ['Film 2010 BD Untouched 1080p AVC DTS-HD-GRP', 'Film.2010.BluRay.1080p.VU.AVC-GRP', 'Film.2010.VU1080.mkv', 'Film_2010_BD_UNTOUCHED.m2ts']) {
+    assert.deepEqual(infer(name), { format: 'Remux', source: 'BluRay' }, name);
+    assert.equal(detectFormatFromName(name), 'Remux', name);
+  }
+  assert.equal(infer('Film BD Untouched', { type: 'Encode' }).format, 'Remux');
+  // Un disco vero si vede dai file.
+  assert.equal(infer('Film BD Untouched', { files: ['Film/BDMV/STREAM/00001.m2ts'] }).format, 'Full Disc');
+  assert.equal(infer('Film BD Untouched', { files: ['Film.iso'] }).format, 'Full Disc');
+  assert.equal(infer('Film Untouched FULL DISC').format, 'Full Disc');
+  // Non tutti i VU sono Video Untouched.
+  assert.equal(infer('Deja Vu 2006 1080p Blu-ray AVC').format, 'Full Disc');
+  assert.equal(infer('DEJA VU 2006 1080p Blu-ray AVC').format, 'Full Disc');
+  assert.equal(infer('Serie S01 1080p WEB-DL Untouched', { type: 'WEB-DL' }).format, 'WEB-DL');
+});
+
 test('Netflix: riconosce i parametri x264 delle tracce originali', async () => {
   const { hasNetflixEncode } = await import('../app/renderer/media-utils.js');
   const settings = 'cabac=1 / ref=4 / deblock=1:0:0 / analyse=0x3:0x111 / me=umh / subme=10 / psy=1 / psy_rd=1.00:0.00 / mixed_ref=1 / me_range=120 / chroma_me=1 / trellis=2 / 8x8dct=1 / cqm=0 / deadzone=21,11 / fast_pskip=1 / chroma_qp_offset=-2 / threads=12 / lookahead_threads=3 / sliced_threads=0 / nr=0 / decimate=1 / interlaced=0 / bluray_compat=0 / stitchable=1 / constrained_intra=0 / bframes=16 / b_pyramid=2 / b_adapt=2 / b_bias=0 / direct=3 / weightb=1 / open_gop=0 / weightp=2 / keyint=250 / keyint_min=126 / scenecut=0 / intra_refresh=0 / rc_lookahead=250 / rc=crf / mbtree=1 / crf=16.0 / qcomp=0.50 / qpmin=6 / qpmax=51 / qpstep=4 / vbv_maxrate=20000 / vbv_bufsize=25000 / crf_max=0.0 / nal_hrd=vbr / filler=0 / ip_ratio=1.40 / aq=1:0.80';

@@ -3,7 +3,7 @@ import { getVideoTrack, normalizeLangTag, getTrackChannels, getTrackLang, mapAud
 import { convertAvinapticReport, isAvinapticReport } from './avinaptic.js';
 import { toEnglishMediaInfo } from './mediainfo-english.js';
 import { checkImages, parseDescription } from './tracker-review.js';
-import { extractRegionFromName, inferRelease } from './parsing-tools.js';
+import { extractRegionFromName, inferRelease, isUntouchedName } from './parsing-tools.js';
 import { areTitlesSimilar } from './title-match.js';
 
 // Tracker analysis (Unit3D): fetch payload, parse MediaInfo, and build title suggestion.
@@ -345,11 +345,14 @@ export function createTrackerAnalysis({
 
   // Il MediaInfo può precisare la sorgente, per esempio da DVD a PAL DVD.
   function applyRelease(names, preferNames = false) {
-    const release = inferRelease({ type: state.trackerData?.attributes?.type, resolution: state.trackerData?.attributes?.resolution, names, video: getVideoTrack(state.mediaInfo), preferNames });
+    const { type, resolution, files } = state.trackerData?.attributes || {};
+    const fileNames = Array.isArray(files) ? files.map((file) => String(file?.name || '')) : [];
+    const release = inferRelease({ type, resolution, names, files: fileNames, video: getVideoTrack(state.mediaInfo), preferNames });
     // Una sorgente già scelta nella finestra resta, se nessun nome la dice.
     release.source ||= preferNames ? ui.sourceInput.value : '';
     const isOldEncode = /xvid|divx/i.test([mapVideoCodec(getVideoTrack(state.mediaInfo)), ...names].join(' '));
-    state.trackerRelease = isOldEncode || state.trackerNeedsReport || release.format === 'Full Disc' ? release : null;
+    const isUntouched = release.format === 'Remux' && names.some(isUntouchedName);
+    state.trackerRelease = isOldEncode || isUntouched || state.trackerNeedsReport || release.format === 'Full Disc' ? release : null;
     setInputAuto(ui.formatSelect, release.format);
     setInputAuto(ui.sourceInput, release.source);
     return release;

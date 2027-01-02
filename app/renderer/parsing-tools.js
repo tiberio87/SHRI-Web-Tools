@@ -102,6 +102,14 @@ function getDiscSourceHint(width, height, videoTrack) {
   return { source: '', sourceReason: '' };
 }
 
+// "BD Untouched" e "VU" sono Remux, non dischi (regolamento, definizione di REMUX).
+// VU solo maiuscolo: "Déjà Vu" è un titolo.
+function isUntouchedName(name) {
+  const text = String(name || '').replace(/_/g, ' ');
+  return (/\b(?:UNTOUCHED|VU1080|VU720)\b/i.test(text) || /(?<!D[EÉ]J[AÀ]\W?)\bVU\b/.test(text))
+    && !/\b(?:WEB|HDTV|DVD[59]?)\b/i.test(text);
+}
+
 // Token priority matters: earlier matches win (e.g., WEB-DL vs WEBRip).
 function detectFormatFromName(name) {
   const upper = String(name || '').toUpperCase();
@@ -122,6 +130,9 @@ function detectFormatFromName(name) {
   }
   if (/\bFULL\s*DISC\b/.test(upper) || /\bBDMV\b/.test(upper) || /\bBDISO\b/.test(upper)) {
     return 'Full Disc';
+  }
+  if (isUntouchedName(name)) {
+    return 'Remux';
   }
   if (/\bBLU[-.\s]?RAY\b/.test(upper) || /\bBLURAY\b/.test(upper) || /\bUHD\b/.test(upper)) {
     return 'Encode';
@@ -171,7 +182,7 @@ const RELEASE_FORMATS = ['WEB-DL', 'WEBRip', 'Encode', 'Remux', 'Full Disc', 'HD
 // Formato e sorgente di un torrent già caricato: dal tipo scelto sul tracker, dai nomi
 // (il primo che lo dice) e dal MediaInfo.
 // Con `preferNames` il tipo del tracker vale solo se i nomi non dicono nulla.
-function inferRelease({ type = '', resolution = '', names = [], video = null, preferNames = false }) {
+function inferRelease({ type = '', resolution = '', names = [], files = [], video = null, preferNames = false }) {
   const first = (detect) => names.map(detect).find(Boolean) || '';
   // XviD e DivX sono sempre ricodifiche: mai un WEB-DL o un Remux.
   const isOldEncode = /xvid|divx|dx50/i.test([video?.CodecID, video?.Encoded_Library, ...names].join(' '));
@@ -183,8 +194,10 @@ function inferRelease({ type = '', resolution = '', names = [], video = null, pr
   if (/^DVD/.test(source)) {
     source = getDvdSource(source, video);
   }
-  const isValidType = RELEASE_FORMATS.includes(type) && !(isFile && type === 'Full Disc');
-  const nameFormat = first(detectFormatFromName) || (source && isOldEncode ? 'Encode' : '');
+  const isUntouched = names.some(isUntouchedName) && !isOldEncode && !names.some((name) => /\bx26[45]\b|\bFULL[-.\s]*DISC\b/i.test(name))
+    && !files.some((file) => /\bBDMV\b|\.(?:iso|ifo|vob)$|(?:^|\/)\d{5}\.m2ts$/i.test(file));
+  const isValidType = !(isUntouched && !/^(?:WEB|HDTV)/.test(type)) && RELEASE_FORMATS.includes(type) && !(isFile && type === 'Full Disc');
+  const nameFormat = (isUntouched && 'Remux') || first(detectFormatFromName) || (source && isOldEncode ? 'Encode' : '');
   let format = isValidType && !(preferNames && nameFormat) ? type : nameFormat;
   if (isFile && format === 'Full Disc') {
     format = 'Encode';
@@ -199,7 +212,7 @@ function inferRelease({ type = '', resolution = '', names = [], video = null, pr
     format = format === 'WEB-DL' ? 'WEBRip' : 'Encode';
   }
   // Un disco in alta definizione è un Blu-ray anche se il nome non lo dice.
-  if (format === 'Full Disc' && !source) {
+  if ((format === 'Full Disc' || (isUntouched && format === 'Remux')) && !source) {
     source = /^2160/.test(resolution) ? 'UHD BluRay' : /^(?:1080|720)/.test(resolution) ? 'BluRay' : '';
   }
   return { format: format || (source ? 'Encode' : type), source };
@@ -347,7 +360,7 @@ function detectFormatFromMediaInfo(mediaInfo, baseName, { service, source } = {}
     });
   }
 
-  if (/\b(UNTOUCHED|VU1080|VU720|VU)\b/i.test(String(baseName || ''))) {
+  if (isUntouchedName(baseName)) {
     return withDebug({
       value: 'Remux',
       reason: 'Rilevato da parsing del nome file: marker UNTOUCHED/VU',
@@ -656,6 +669,7 @@ export {
   detectFormatFromName,
   detectSourceFromName,
   inferRelease,
+  isUntouchedName,
   detectFormatFromMediaInfo,
   extractRegionFromName,
   extractTokensPresent,

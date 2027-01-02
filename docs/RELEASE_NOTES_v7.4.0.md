@@ -9,6 +9,8 @@ Analisi e modifica è più ordinata.
 - I pulsanti BBCode compaiono solo con un torrent aperto.
 - **Tolto "Converti un MediaInfo"** senza torrent: la traduzione in inglese avviene da sola nell'analisi.
 
+**Corretto**: i torrent con `BD Untouched` o `VU` nel nome del file o del torrent tornano `Remux` anche se sul tracker il tipo è Full Disc (errore introdotto con la 7.3.1). Restano Full Disc quelli che contengono davvero un disco. "Déjà Vu" non viene più scambiato per un `VU`.
+
 ## Aggiornare
 
 Scarica la nuova immagine e riavvia il contenitore. Impostazioni e cronologia restano. Chi arriva dalla 6.4.0 o precedente deve riattivare Radarr e Sonarr nelle Impostazioni.
