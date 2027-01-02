@@ -162,3 +162,14 @@ test('richieste non valide rifiutate prima di toccare i file', async (t) => {
     await assert.rejects(mkv.parseJob(payload), (error) => error.status >= 400 && error.status < 500, JSON.stringify(payload));
   }
 });
+
+test('indicatori predefinita e forzata: letti, scritti, valori non validi rifiutati', { skip }, async (t) => {
+  const { files: [file], run, mkv } = setup(t, { 'a.mkv': 2 });
+  const edit = (tracks) => run({ action: 'apply', files: [{ path: file, tracks }], tags: TAGS });
+  assert.equal((await edit([{ number: 2, default: false }, { number: 3, default: true, forced: true }])).results[0].error, '');
+  const flags = async () => (await mkv.inspect(file)).files[0].tracks.slice(1).map((track) => [track.default, track.forced]);
+  assert.deepEqual(await flags(), [[false, false], [true, true]]);
+  await edit([{ number: 3, forced: false }]);
+  assert.deepEqual(await flags(), [[false, false], [true, false]], 'gli altri indicatori restano');
+  await assert.rejects(edit([{ number: 2, default: 'sì' }]), /non valido/);
+});

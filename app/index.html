@@ -532,7 +532,7 @@
             <h2>Tag MKV</h2>
             <div class="section-actions">
               <button id="clearMkvTagsBtn" class="secondary small" type="button">Pulisci Tag</button>
-              <button id="loadMkvTracksBtn" class="secondary small" type="button">Carica tracce</button>
+              <button id="loadMkvTracksBtn" class="secondary small" type="button">Ricarica tracce</button>
               <button id="cancelMkvTagsBtn" class="secondary small hidden" type="button">Interrompi</button>
               <button id="applyMkvTagsBtn" class="primary small" type="button">Applica Tag MKV</button>
             </div>
@@ -569,14 +569,21 @@
                   <th>Codec</th>
                   <th>Lingua</th>
                   <th>Titolo traccia</th>
+                  <th>Predefinita</th>
+                  <th>Forzata</th>
                   <th>Source</th>
                 </tr>
               </thead>
               <tbody id="mkvTagsTracksBody">
-                <tr><td colspan="6" class="mkv-tracks-empty">Carica le tracce per iniziare.</td></tr>
+                <tr><td colspan="8" class="mkv-tracks-empty">Nessuna traccia caricata.</td></tr>
               </tbody>
             </table>
           </div>
+          <div class="action-row">
+            <button id="suggestMkvTracksBtn" class="secondary small" type="button" disabled>Proponi correzioni</button>
+            <button id="undoMkvTracksBtn" class="secondary small" type="button" disabled>Annulla modifiche</button>
+          </div>
+          <ul id="mkvTrackNotes" class="mkv-track-notes" aria-live="polite"></ul>
           <div id="mkvFilesWrapper" class="mkv-tracks-wrapper mkv-files-wrapper hidden">
             <table class="mkv-tracks-table">
               <thead>

@@ -45,8 +45,33 @@ export function collectTrackEdits(original, edited) {
       if (track.name.trim() !== original[index].name) {
         edit.name = track.name.trim();
       }
+      for (const flag of ['default', 'forced']) {
+        if (track[flag] !== original[index][flag]) {
+          edit[flag] = track[flag];
+        }
+      }
       if (track.source.trim()) {
         edit.source = track.source.trim();
+      }
+      return edit;
+    })
+    .filter((edit) => Object.keys(edit).length > 1);
+}
+
+// Gli indicatori già giusti nel file di riferimento possono essere sbagliati negli altri:
+// toccato uno, ogni file riceve quelli che gli mancano.
+export function collectFileEdits(fileTracks, original, edited, { alignFlags = false } = {}) {
+  const edits = collectTrackEdits(original, edited);
+  if (!alignFlags && !edits.some((edit) => 'default' in edit || 'forced' in edit)) {
+    return edits;
+  }
+  return edited
+    .map((track, index) => {
+      const { default: _default, forced: _forced, ...edit } = edits.find((item) => item.number === track.number) || { number: track.number };
+      for (const flag of ['default', 'forced']) {
+        if (track[flag] !== fileTracks[index][flag]) {
+          edit[flag] = track[flag];
+        }
       }
       return edit;
     })

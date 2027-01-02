@@ -2376,6 +2376,7 @@ async function loadPath(targetPath) {
   metadataTools.fillFromMediaInfo();
   // Gli archivi Scene possono metterci secondi: la risposta aggiorna il titolo quando arriva.
   sceneManager.runSceneDetection().then(schedulePreview);
+  mkvTagger.openView();
   await autoDetectFromPath();
   sceneManager.applySceneImdb();
   mkvTagger?.syncMetadata();
@@ -2505,6 +2506,7 @@ initNavigation({
       uploadHistory.open();
     },
     statistiche: stats.open,
+    mkv: () => mkvTagger.openView(),
     impostazioni: showSettingsPage
   },
   onLeave: {

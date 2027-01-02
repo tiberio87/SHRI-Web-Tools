@@ -349,6 +349,9 @@ export const ui = {
   closeHealthCheckBtn: document.getElementById('closeHealthCheckBtn'),
   // MKV Tagger — main section
   mkvTagsSection: document.getElementById('mkvTagsSection'),
+  suggestMkvTracksBtn: document.getElementById('suggestMkvTracksBtn'),
+  undoMkvTracksBtn: document.getElementById('undoMkvTracksBtn'),
+  mkvTrackNotes: document.getElementById('mkvTrackNotes'),
   mkvTagsTracksBody: document.getElementById('mkvTagsTracksBody'),
   mkvTagsMkvTitle: document.getElementById('mkvTagsMkvTitle'),
   mkvTagsImdb: document.getElementById('mkvTagsImdb'),

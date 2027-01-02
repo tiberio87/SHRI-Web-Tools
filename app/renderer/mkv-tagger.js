@@ -1,7 +1,8 @@
 // Tag MKV per un file o per un'intera stagione, con anteprima per ogni file.
 import { state } from './state.js';
 import { getPathBaseName } from './path-utils.js';
-import { buildMkvTitle, collectTrackEdits, pickReferenceLayout } from './mkv-titles.js';
+import { buildMkvTitle, collectFileEdits, collectTrackEdits, pickReferenceLayout } from './mkv-titles.js';
+import { getSubtitleKinds, getTrackWarnings, suggestTracks } from './mkv-tracks.js';
 
 export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmModal, showToast, guessEpisode }) {
   let files = []; // risposta di mkvInspect, più selected/outcome
@@ -9,9 +10,16 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
   let originalTracks = [];
   let tracks = [];
   let runningJobId = '';
+  let loadedPath = '';
+  let isSuggested = false; // correzioni proposte: valgono anche per gli altri episodi
 
   const isMulti = () => files.length > 1;
   const sameLayout = (file) => file.layout === referenceLayout;
+  // Stesse tracce ma forced e completi scambiati: le modifiche finirebbero su quelle sbagliate.
+  const kindsOf = (items) => getSubtitleKinds(items).join('|');
+  const canEditTracks = (file) => sameLayout(file) && kindsOf(file.tracks) === kindsOf(originalTracks);
+  const editsFor = (file) => (canEditTracks(file) ? collectFileEdits(file.tracks, originalTracks, tracks, { alignFlags: isSuggested }) : []);
+  const hasTrackEdits = () => isSuggested || collectTrackEdits(originalTracks, tracks).length > 0;
   const selectedFiles = () => files.filter((file) => file.selected && !file.error);
 
   function setLog(message, isError = false) {
@@ -61,6 +69,7 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
     setAuto(ui.mkvTagsImdb, meta.imdbId || '');
     setAuto(ui.mkvTagsTmdb, meta.tmdbId ? `${meta.tmdbType || 'movie'}/${meta.tmdbId}` : '');
     setAuto(ui.mkvTagsTvdb, meta.tvdbSeriesId ? String(meta.tvdbSeriesId) : '');
+    renderTrackNotes(); // ora si conosce la lingua originale
   }
 
   const titleFor = (file) => buildMkvTitle(ui.mkvTagsMkvTitle.value, file.path, guessEpisode(file.path));
@@ -69,7 +78,8 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
 
   function renderTracks() {
     if (!tracks.length) {
-      emptyRow(ui.mkvTagsTracksBody, 6, 'Carica le tracce per iniziare.');
+      emptyRow(ui.mkvTagsTracksBody, 8, 'Nessuna traccia caricata.');
+      renderTrackNotes();
       return;
     }
     ui.mkvTagsTracksBody.replaceChildren(
@@ -84,6 +94,19 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
           node.setAttribute('aria-label', `${label}, traccia ${track.number}`);
           node.addEventListener('input', () => {
             track[field] = node.value;
+            renderTrackNotes();
+            renderFiles();
+          });
+          return node;
+        };
+        const flag = (field, label) => {
+          const node = document.createElement('input');
+          node.type = 'checkbox';
+          node.checked = track[field];
+          node.setAttribute('aria-label', `${label}, traccia ${track.number}`);
+          node.addEventListener('change', () => {
+            track[field] = node.checked;
+            renderTrackNotes();
             renderFiles();
           });
           return node;
@@ -94,11 +117,36 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
           cell(track.codec),
           cell(input('language', 'Lingua', 'ita')),
           cell(input('name', 'Titolo', 'Titolo traccia')),
+          cell(flag('default', 'Predefinita'), 'mkv-flag'),
+          cell(track.type === 'subtitles' || track.forced ? flag('forced', 'Forzata') : '', 'mkv-flag'),
           cell(input('source', 'Source', 'BluRay / WEB-DL…'))
         );
         return row;
       })
     );
+    renderTrackNotes();
+  }
+
+  const LABELS = { language: 'lingua', name: 'titolo', default: 'predefinita', forced: 'forzata', source: 'source' };
+  const show = (value) => (typeof value === 'boolean' ? (value ? 'sì' : 'no') : value || 'vuoto');
+
+  // Avvisi e modifiche in attesa: si vede cosa cambia prima di applicare.
+  function renderTrackNotes() {
+    const edits = collectTrackEdits(originalTracks, tracks);
+    const item = (text, className) => {
+      const node = document.createElement('li');
+      node.className = className;
+      node.textContent = text;
+      return node;
+    };
+    const warnings = getTrackWarnings(tracks, { originalLanguage: ui.originalLanguageInput.value, isRemux: ui.formatSelect.value === 'Remux' });
+    const changes = edits.map(({ number, ...fields }) => {
+      const before = originalTracks[tracks.findIndex((track) => track.number === number)];
+      return `Traccia ${number}: ${Object.entries(fields).map(([field, value]) => `${LABELS[field]} ${show(before[field])} → ${show(value)}`).join(', ')}`;
+    });
+    ui.mkvTrackNotes.replaceChildren(...warnings.map((text) => item(text, 'is-warning')), ...changes.map((text) => item(text, 'is-change')));
+    ui.suggestMkvTracksBtn.disabled = !tracks.length || Boolean(runningJobId);
+    ui.undoMkvTracksBtn.disabled = !hasTrackEdits() || Boolean(runningJobId);
   }
 
   function describeStatus(file, titleInfo) {
@@ -111,16 +159,22 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
       return { text: file.error, type: 'error' };
     }
     const notes = [];
+    const info = [];
     if (titleInfo.missingEpisode) {
       notes.push('episodio non riconosciuto');
     }
-    if (!sameLayout(file) && collectTrackEdits(originalTracks, tracks).length) {
-      notes.push('tracce diverse: riceve solo titolo e ID');
+    if (hasTrackEdits()) {
+      const count = editsFor(file).length;
+      if (!canEditTracks(file)) {
+        notes.push('tracce diverse: riceve solo titolo e ID');
+      } else if (count && isMulti()) {
+        info.push(count === 1 ? '1 traccia da modificare' : `${count} tracce da modificare`);
+      }
     }
     if (file.hardlinks > 1) {
       notes.push('ha altri hardlink');
     }
-    return { text: notes.join(' · '), type: notes.length ? 'warning' : '' };
+    return { text: [...notes, ...info].join(' · '), type: notes.length ? 'warning' : '' };
   }
 
   function renderFiles() {
@@ -152,12 +206,13 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
 
   // ── Lettura ───────────────────────────────────────────────────────────────
 
-  async function loadTracks({ quiet = false } = {}) {
+  async function loadTracks({ quiet = false, keepOutcomes = false } = {}) {
     const target = state.targetPath;
     if (!target || state.kind === 'tracker') {
       setLog('Seleziona prima un file .mkv o la cartella di una stagione.', true);
       return;
     }
+    loadedPath = target;
     syncTitle();
     syncMetadata();
     ui.loadMkvTracksBtn.disabled = true;
@@ -166,7 +221,12 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
       if (state.targetPath !== target) {
         return; // nel frattempo è cambiata la sorgente
       }
-      files = result.files.map((file) => ({ ...file, selected: true, outcome: null }));
+      const previous = new Map(files.map((file) => [file.path, file]));
+      files = result.files.map((file) => {
+        const old = keepOutcomes ? previous.get(file.path) : null;
+        return { ...file, selected: old?.selected ?? true, outcome: old?.outcome || null };
+      });
+      isSuggested = false;
       referenceLayout = pickReferenceLayout(files);
       const reference = files.find((file) => !file.error && sameLayout(file));
       originalTracks = reference?.tracks || [];
@@ -174,10 +234,10 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
       renderTracks();
       renderFiles();
       if (!quiet) {
-        const different = files.filter((file) => !file.error && !sameLayout(file)).length;
+        const different = files.filter((file) => !file.error && !canEditTracks(file)).length;
         setLog(
           `${files.length} file, ${tracks.length} tracce.${
-            different ? ` ${different} hanno tracce diverse: per modificarne le tracce aprili uno alla volta.` : ''
+            different ? ` In ${different} le tracce sono diverse: per modificarle apri quei file uno alla volta.` : ''
           }`
         );
       }
@@ -202,7 +262,7 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
       return;
     }
 
-    const edits = collectTrackEdits(originalTracks, tracks);
+    const edited = chosen.filter((file) => editsFor(file).length).length;
     const linked = chosen.filter((file) => file.hardlinks > 1).length;
     const unknown = action === 'apply' ? chosen.filter((file) => titleFor(file).missingEpisode).length : 0;
     const lines = [
@@ -211,6 +271,9 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
         : `Scrivere i tag in ${chosen.length} file?`,
       'I tag precedenti vengono sostituiti e l’operazione non è annullabile.'
     ];
+    if (action === 'apply' && edited) {
+      lines.push(`Tracce modificate in ${edited} file.`);
+    }
     if (unknown) {
       lines.push(`In ${unknown} file l’episodio non è riconosciuto: il titolo sarà senza numero.`);
     }
@@ -231,7 +294,7 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
       files: chosen.map((file) => ({
         path: file.path,
         title: action === 'apply' ? titleFor(file).title : '',
-        tracks: action === 'apply' && sameLayout(file) ? edits : []
+        tracks: action === 'apply' ? editsFor(file) : []
       })),
       tags: {
         imdb: ui.mkvTagsImdb.value,
@@ -260,6 +323,7 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
     ui.loadMkvTracksBtn.disabled = active;
     ui.cancelMkvTagsBtn.classList.toggle('hidden', !active);
     ui.cancelMkvTagsBtn.disabled = false;
+    renderTrackNotes();
     renderFiles();
   }
 
@@ -289,6 +353,10 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
     const summary = `${done} di ${job.total} file completati.${failed ? ` ${failed} con errori.` : ''}${stopped}`;
     const firstError = job.results.find((item) => !item.ok);
     setLog(firstError && !isMulti() ? firstError.error : summary, failed > 0);
+    // Le tracce appena scritte diventano il nuovo punto di partenza.
+    if (done) {
+      loadTracks({ quiet: true, keepOutcomes: true });
+    }
     showToast(summary, failed ? 'error' : stopped ? 'warning' : 'success');
   }
 
@@ -305,6 +373,20 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
     ui.applyMkvTagsBtn.addEventListener('click', () => start('apply'));
     ui.loadMkvTracksBtn.addEventListener('click', () => loadTracks());
     ui.cancelMkvTagsBtn.addEventListener('click', cancel);
+    ui.suggestMkvTracksBtn.addEventListener('click', () => {
+      tracks = suggestTracks(tracks);
+      isSuggested = files.some((file) => !file.error && canEditTracks(file) && collectFileEdits(file.tracks, originalTracks, tracks, { alignFlags: true }).length);
+      renderTracks();
+      renderFiles();
+      setLog(isSuggested ? 'Controlla le modifiche proposte, poi premi Applica Tag MKV.' : 'Le tracce sono già a posto.');
+    });
+    ui.undoMkvTracksBtn.addEventListener('click', () => {
+      tracks = originalTracks.map((track) => ({ ...track, source: '' }));
+      isSuggested = false;
+      renderTracks();
+      renderFiles();
+      setLog('');
+    });
     window.api.onMkvProgress(onProgress);
 
     [ui.mkvTagsMkvTitle, ui.mkvTagsImdb, ui.mkvTagsTmdb, ui.mkvTagsTvdb].forEach((input) => {
@@ -335,6 +417,8 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
     referenceLayout = null;
     originalTracks = [];
     tracks = [];
+    loadedPath = '';
+    isSuggested = false;
     [ui.mkvTagsMkvTitle, ui.mkvTagsImdb, ui.mkvTagsTmdb, ui.mkvTagsTvdb].forEach((input) => {
       input.value = '';
       input.dataset.manual = 'false';
@@ -352,5 +436,13 @@ export function createMkvTagger({ ui, loadSettings, saveSettings, openConfirmMod
     }
   }
 
-  return { bind, syncTitle, syncMetadata, loadTracks, refreshPaths, reset };
+  // Aprendo la scheda, o un file mentre è aperta, le tracce si leggono da sole.
+  function openView() {
+    const isOpen = document.querySelector('.app').dataset.view === 'mkv';
+    if (isOpen && state.targetPath && ['file', 'dir'].includes(state.kind) && loadedPath !== state.targetPath && !runningJobId) {
+      loadTracks();
+    }
+  }
+
+  return { openView, bind, syncTitle, syncMetadata, loadTracks, refreshPaths, reset };
 }

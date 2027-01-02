@@ -128,7 +128,10 @@ tests/
 - Stagioni: anteprima per file, elaborazione in sequenza, avanzamento via SSE,
   interruzione tra un file e l'altro, esito per ogni file.
 - Le modifiche alle tracce si applicano in blocco solo ai file con la stessa
-  struttura di tracce; gli altri vengono segnalati.
+  struttura di tracce; gli altri vengono segnalati. Vale anche per chi ha forced
+  e completi in posizioni diverse.
+- Le correzioni proposte (`mkv-tracks.js`) riempiono solo la tabella: a scrivere
+  è sempre l'utente.
 - I tag cambiano il contenuto del file: avvisare se ha più hardlink (potrebbe
   essere in seed). L'annullamento copre le rinomine, non i tag.
 

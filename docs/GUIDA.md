@@ -53,10 +53,14 @@ L'invio è spento finché non lo attivi. Si configurano in **Impostazioni → Ra
 
 ## Tag MKV
 
-Scegli un file `.mkv` o la cartella di una stagione (**Usa**), poi **Carica tracce**. Per ogni file vedi il titolo attuale, quello nuovo e l'esito.
+Scegli un file `.mkv` o la cartella di una stagione (**Usa**): le tracce si leggono da sole. Per ogni file vedi il titolo attuale, quello nuovo e l'esito.
 
 - Il titolo accetta `{episodio}` (`S01E02`) e `{nome}` (nome del file).
 - Le modifiche alle tracce valgono per i file con la stessa struttura; gli altri ricevono solo titolo e ID e vengono segnalati.
+- **Predefinita** e **Forzata** dicono al lettore quali tracce far partire.
+- **Proponi correzioni** compila la tabella senza toccare il file: audio italiano predefinito, una sola traccia predefinita per tipo, sottotitoli forced riconosciuti e segnati, nomi `Regolari`, `SDH` e `Forced` al posto di quelli generici. I forced si riconoscono dal nome o dal numero di battute, molto più basso delle altre tracce nella stessa lingua. Sotto la tabella leggi che cosa cambia, traccia per traccia; **Annulla modifiche** torna ai valori del file.
+- **Avvisi**: lingua mancante, tracce indistinguibili, DTS doppione di un DTS-HD MA, audio oltre a italiano e originale (2.3), più predefinite, audio predefinito non italiano.
+- In una stagione, un episodio con i sottotitoli in un altro ordine non riceve le modifiche alle tracce.
 - I tag esistenti vengono sostituiti, comprese le statistiche delle tracce scritte da mkvmerge.
 - **I tag cambiano il contenuto del file:** se è in seed, il torrent non è più valido. Né i tag né le rinomine si possono annullare dall'interfaccia: controlla l'anteprima.
 

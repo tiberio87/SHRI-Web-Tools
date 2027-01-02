@@ -75,6 +75,14 @@ function parseTracks(tracks) {
     if (track.name !== undefined) {
       edit.name = checkText(track.name, 'Titolo della traccia');
     }
+    for (const flag of ['default', 'forced']) {
+      if (track[flag] !== undefined) {
+        if (typeof track[flag] !== 'boolean') {
+          throw new AppError(400, `Valore non valido per la traccia ${track.number}.`);
+        }
+        edit[flag] = track[flag];
+      }
+    }
     if (track.source) {
       edit.source = checkText(track.source, 'Source');
     }
@@ -107,7 +115,14 @@ function createMkv({ guard, tools, onProgress = () => {}, run = runTool }) {
         type: track.type,
         codec: track.codec || '',
         language: track.properties?.language || '',
-        name: track.properties?.track_name || ''
+        name: track.properties?.track_name || '',
+        default: Boolean(track.properties?.default_track),
+        forced: Boolean(track.properties?.forced_track),
+        hearingImpaired: Boolean(track.properties?.flag_hearing_impaired),
+        commentary: Boolean(track.properties?.flag_commentary),
+        channels: track.properties?.audio_channels || 0,
+        // Battute di un sottotitolo: distingue i forced da quelli completi.
+        entries: Number(track.properties?.tag_number_of_frames) || track.properties?.num_index_entries || 0
       };
     });
     return {
@@ -168,6 +183,11 @@ function createMkv({ guard, tools, onProgress = () => {}, run = runTool }) {
           changes.push('--set', `name=${edit.name}`);
         } else if (edit.name === '') {
           changes.push('--delete', 'name');
+        }
+        for (const flag of ['default', 'forced']) {
+          if (edit[flag] !== undefined) {
+            changes.push('--set', `flag-${flag}=${edit[flag] ? 1 : 0}`);
+          }
         }
         if (changes.length && track.selector) {
           args.push('--edit', track.selector, ...changes);

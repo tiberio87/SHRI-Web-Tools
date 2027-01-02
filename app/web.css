@@ -1869,6 +1869,26 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
   color: var(--toast-error);
 }
 
+.mkv-tracks-table td.mkv-flag {
+  text-align: center;
+}
+
+.mkv-track-notes {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.mkv-track-notes .is-warning {
+  color: var(--toast-warning);
+}
+
+.mkv-track-notes .is-change {
+  color: var(--plan-new);
+}
+
 /* ===== Schermi stretti: una colonna e scorrimento della pagina ===== */
 @media (max-width: 1200px) {
   body {
