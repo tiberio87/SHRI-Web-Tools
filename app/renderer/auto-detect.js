@@ -1,5 +1,39 @@
 // Auto-detect flow: parse names, set inputs, and fetch metadata when possible.
 import { extractRegionFromName } from './parsing-tools.js';
+import { areTitlesSimilar } from './title-match.js';
+
+const getGeneral = (mediaInfo) => mediaInfo?.media?.track?.find?.((track) => track['@type'] === 'General') || {};
+
+// Gli ID scritti nei tag del file, per esempio da questa stessa app.
+// Di una serie non si usa l'IMDb: può essere quello del singolo episodio.
+export function readTagIds(mediaInfo, isTv) {
+  const tags = Object.fromEntries(Object.entries(getGeneral(mediaInfo).extra || {}).map(([name, value]) => [name.toUpperCase(), String(value)]));
+  const [, tmdbType = '', tmdb = ''] = (tags.TMDB || '').trim().match(/^(?:(movie|tv)\/)?(\d{1,10})$/i) || [];
+  const type = isTv ? 'tv' : 'movie';
+  const isOtherType = tmdbType && tmdbType.toLowerCase() !== type;
+  const ids = {
+    tmdb: isOtherType ? '' : tmdb,
+    imdb: isTv ? '' : tags.IMDB?.match(/tt\d{7,10}/)?.[0] || '',
+    tvdb: isTv ? (tags.TVDB2 || tags.TVDB)?.match(/^(?:series\/)?(\d{1,10})$/)?.[1] || '' : ''
+  };
+  return ids.tmdb || ids.imdb || ids.tvdb ? { ...ids, type, from: 'tag MKV' } : null;
+}
+
+// Minuti, da secondi ("5640.12") o da testo ("1 h 34 min").
+export function getRuntimeMinutes(mediaInfo) {
+  const text = String(getGeneral(mediaInfo).Duration || '');
+  const [hours, minutes] = [/(\d+)\s*h/, /(\d+)\s*min/].map((pattern) => Number(text.match(pattern)?.[1] || 0));
+  return Math.round(Number(text) / 60 || hours * 60 + minutes) || 0;
+}
+
+// Anno e titolo entrambi diversi dal nome: quegli ID sono di un'altra opera.
+export function isSameWork(guess, data) {
+  if (!data?.tmdbId && !data?.title) {
+    return false;
+  }
+  const isNear = !guess.year || !data.year || Math.abs(guess.year - data.year) <= 1;
+  return isNear || !guess.title || [data.title, data.originalTitle].some((name) => name && areTitlesSimilar(guess.title, name));
+}
 export function createAutoDetectFlow({
   ui,
   state,
@@ -45,8 +79,7 @@ export function createAutoDetectFlow({
       const filenameHint = state.mainVideo
         ? getPathBaseName(state.mainVideo)
         : getPathBaseName(state.targetPath || '');
-      const known = guess.known || {};
-      const payload = {
+      const buildPayload = (known) => ({
         imdbId: ui.imdbInput.value.trim() || known.imdb || '',
         tvdbId: isTvType ? ui.tvdbInput.value.trim() || known.tvdb || '' : '',
         malId: ui.malInput.value.trim() || known.mal || '',
@@ -58,15 +91,23 @@ export function createAutoDetectFlow({
         episode: isTvType ? (guess.episode || ui.episodeInput.value.trim()) : '',
         typeHint,
         filename: filenameHint,
+        runtime: isTvType ? '' : String(getRuntimeMinutes(state.mediaInfo) || ''),
         omdbKey: settings.omdbKey,
         tmdbKey: settings.tmdbKey,
         tvdbKey: settings.tvdbKey,
         preferredLanguage: Object.prototype.hasOwnProperty.call(settings, 'preferredLanguage')
           ? settings.preferredLanguage
           : 'it-IT'
-      };
+      });
+      let payload = buildPayload(guess.known || guess.found || {});
 
-      const data = await fetchMetadata(payload);
+      let data = await fetchMetadata(payload);
+      if (guess.found && !isSameWork(guess, data)) {
+        logDebug('fetchMetadata: ID scartati, sono di un altro titolo', { found: guess.found, title: data?.title, year: data?.year });
+        guess = { ...guess, found: null };
+        payload = buildPayload({});
+        data = await fetchMetadata(payload);
+      }
       logDebug('fetchMetadata payload', payload);
       logDebug('fetchMetadata result', data);
       let finalData = data;
@@ -131,9 +172,6 @@ export function createAutoDetectFlow({
       if (finalData.year) {
         setIfAuto(ui.yearInput, finalData.year);
       }
-      // Regola 9.5.3: nelle serie l'anno va messo solo se fa parte del titolo su TVDB.
-      const isSeries = /^(tv|anime)/.test(ui.typeSelect.value);
-      setIfAuto(ui.includeYear, !isSeries || Boolean(finalData.tvdbTitleHasYear));
       if (finalData.imdbId) {
         setIfAuto(ui.imdbInput, finalData.imdbId);
       }
@@ -188,8 +226,8 @@ export function createAutoDetectFlow({
         setFetchBadge('error', 'Auto matching fallito');
       } else {
         const usedManualId = Boolean(guess.tmdbId || payload.imdbId || payload.tvdbId || payload.malId);
-        const modeLabel = guess.known ? 'ID ricordati' : usedManualId ? 'Matching manuale' : 'Auto Matching';
-        setFetchBadge(guess.known || usedManualId ? 'manual' : 'auto', modeLabel);
+        const modeLabel = guess.known ? 'ID ricordati' : guess.found ? `ID da ${guess.found.from}` : usedManualId ? 'Matching manuale' : 'Auto Matching';
+        setFetchBadge(guess.known || (usedManualId && !guess.found) ? 'manual' : 'auto', modeLabel);
         if (confirmed) {
           rememberIds();
         }
@@ -304,12 +342,20 @@ export function createAutoDetectFlow({
     // Il titolo ricavato dal file si vede subito, prima dei dati dalla rete.
     schedulePreview();
     const openedPath = state.targetPath;
-    const { ids } = await window.api.getRememberedIds(openedPath);
+    const isTv = /^(tv|anime)/.test(guess.typeHint);
+    const isTyped = [ui.imdbInput, ui.tvdbInput, ui.malInput].some((input) => input.dataset.manual === 'true' && input.value.trim());
+    const tagIds = isTyped ? null : readTagIds(state.mediaInfo, isTv);
+    const [{ ids }, arr] = await Promise.all([
+      window.api.getRememberedIds(openedPath),
+      tagIds || isTyped ? { ids: null } : window.api.findArrIds({ service: isTv ? 'sonarr' : 'radarr', name: getPathBaseName(openedPath) })
+    ]);
     if (state.targetPath !== openedPath) {
       return;
     }
     if (ids) {
       guess.known = ids;
+    } else {
+      guess.found = tagIds || arr.ids;
     }
 
     const result = await fetchMetadataAuto(guess);

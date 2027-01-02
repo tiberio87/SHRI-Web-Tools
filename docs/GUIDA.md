@@ -108,6 +108,8 @@ Le statistiche sono separate dallo Storico: svuotarlo non le cambia, e azzerarle
 
 ### 1. Rinomina file/cartelle
 - Auto-detect di titolo, anno, stagione, episodio dal nome file e dai metadata.
+- Il titolo si riconosce, in quest'ordine, da: ID scritti da te, ID ricordati, tag del file MKV, Radarr o Sonarr (se attivi), ricerca su TMDB. Titolo, anno e IMDb vengono sempre da TMDB; OMDb si usa solo se TMDB non trova nulla.
+- Fra film con lo stesso titolo decide la durata; se resta un dubbio si apre la finestra di scelta. ID che portano a un titolo e a un anno diversi da quelli del file vengono ignorati.
 - Parsing MediaInfo/BDInfo per codec, audio, HDR e sorgente.
 - Rilevamento automatico del tag servizio streaming dal nome originale (NF, AMZN, HMAX, ATVP, DSNP, Paramount+, TIMvision, Rakuten TV, Pluto TV, MUBI, ecc.) — il tag viene sempre preservato nel nome rinominato anche se non selezionato manualmente.
 - **Popup disambiguazione formato**: quando il formato non è rilevabile dal nome file o da MediaInfo, compare un popup che chiede di selezionare il formato corretto (WEB-DL, WEBRip, Encode, Remux, Full Disc). Se si seleziona Encode viene chiesta anche la sorgente (BluRay, UHD BluRay, WEBRip, DVD, HDTV). Il popup compare anche per contenuti rilevati come Encode che potrebbero essere WEB-DL (es. NF/HMAX).
@@ -116,7 +118,7 @@ Le statistiche sono separate dallo Storico: svuotarlo non le cambia, e azzerarle
 - **Titolo sul tracker secondo le regole di ShareIsland** (`docs/RULES.txt`, punto 9):
   - lingua `ITA`, `ITA - ENG`, `ENG - ITA` o `ITA - MULTI`: con due lingue va prima quella con l'audio migliore, a parità l'italiano;
   - i due punti del titolo diventano un trattino: `El Camino - A Breaking Bad Movie`;
-  - nelle serie l'anno solo se fa parte del titolo su TVDB (serve la chiave TVDB; altrimenti spunta **Includi anno**);
+  - l'anno sempre, anche nelle serie: è quello della prima stagione (si toglie con **Includi anno**);
   - titolo dell'episodio dopo `S01E01`;
   - edizione, distributore (Criterion, Masters of Cinema, Warner Archive), `HYBRID`, `3D` e `REPACK` letti dal nome del file o della cartella. `PROPER` e `RERIP` restano nel file ma non vanno nel titolo;
   - `1080i`, `576i` e `480i` per i video interlacciati, `HDR` anche per HLG, `10-bit` per i video a 10 bit senza HDR;

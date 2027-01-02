@@ -162,6 +162,7 @@ window.api = {
   clientAddTorrent: (payload) => soft(post('/client/add', payload)),
   qbitTest: (payload) => soft(post('/client/test', { ...payload, client: 'qbit' })),
   transmissionTest: (payload) => soft(post('/client/test', { ...payload, client: 'transmission' })),
+  findArrIds: (payload) => soft(post('/arr/ids', payload), { ids: null }),
   arrTest: (payload) => soft(post('/arr/test', payload)),
   arrPreview: (payload) => soft(task('/arr/preview', payload)),
   arrImport: (payload) => soft(task('/arr/import', payload)),

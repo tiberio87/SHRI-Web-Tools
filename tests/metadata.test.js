@@ -69,18 +69,15 @@ test('verifica chiavi: il segnaposto usa quella salvata, senza rivelarla', async
 });
 
 test('metadata: l\'anno nel titolo di una serie si legge da TVDB', async (t) => {
-  let name = 'Serie di prova (2021)';
   fakeNet(t, {
     '/v4/login': () => ({ data: { token: 't' } }),
     '/v4/series/9/episodes': () => ({ data: { episodes: [] } }),
-    '/v4/series/9': () => ({ data: { id: 9, name, slug: 'serie-di-prova' } })
+    '/v4/series/9': () => ({ data: { id: 9, name: 'Serie di prova (2021)', slug: 'serie-di-prova' } })
   });
   const { fetchMetadata } = createMetadata(secrets({ tvdbKey: 'k' }));
   const query = { title: 'Serie di prova', tvdbId: '9', typeHint: 'tv-season' };
   const result = await fetchMetadata(query);
-  assert.deepEqual([result.tvdbTitleHasYear, result.title, result.year], [true, 'Serie di prova', '2021']);
-  name = '1923';
-  assert.equal((await fetchMetadata(query)).tvdbTitleHasYear, false);
+  assert.deepEqual([result.title, result.year], ['Serie di prova', '2021']);
 });
 
 test('metadata: il titolo italiano mancante arriva da IMDb, con il nome del client', async (t) => {
@@ -201,4 +198,50 @@ test('metadata: fra i titoli dello stesso anno sceglie quello simile, altrimenti
   assert.deepEqual(await search('Tutt altro'), ['1', [1, 2]]);
   assert.deepEqual(await search('Mai visto 2'), ['3', undefined], 'un seguito con il sottotitolo');
   assert.deepEqual(await search('Ignoto 2'), ['', [4]], 'un film di un altro anno si propone soltanto');
+});
+
+test('metadata: titolo, anno e IMDb vengono da TMDB, non da un omonimo su OMDb', async (t) => {
+  const film = { id: 5, title: 'Il gruppo e il destino', original_title: 'The Group in the Pick', original_language: 'en', release_date: '2006-11-22', imdb_id: 'tt0000005' };
+  const calls = fakeNet(t, {
+    omdbapi: () => ({ Title: 'The Group', Year: '1998', Type: 'series', imdbID: 'tt0000009' }),
+    '/3/search/movie': () => ({ results: [film] }),
+    '/3/movie/5?': () => film
+  });
+  const { fetchMetadata } = createMetadata(secrets({ tmdbKey: 'k', omdbKey: 'o' }));
+  const result = await fetchMetadata({ title: 'The Group in the Pick', typeHint: 'movie', preferredLanguage: 'it-IT' });
+  assert.deepEqual([result.title, result.year, result.imdbId, result.type], ['Il gruppo e il destino', '2006', 'tt0000005', '']);
+  assert.ok(calls.every(({ url }) => !url.includes('omdbapi')));
+});
+
+test('metadata: OMDb vale solo se TMDB non trova nulla e l\'opera corrisponde', async (t) => {
+  let found = { Title: 'My Movie', Year: '2010', Type: 'movie', imdbID: 'tt0000001' };
+  const film = { id: 8, title: 'Il mio film', original_title: 'My Movie', release_date: '2010-01-01' };
+  fakeNet(t, {
+    omdbapi: () => found,
+    '/3/search/movie': () => ({ results: [] }),
+    '/3/find/tt0000001': () => ({ movie_results: [film] }),
+    '/3/movie/8?': () => film
+  });
+  const { fetchMetadata } = createMetadata(secrets({ tmdbKey: 'k', omdbKey: 'o' }));
+  const query = { title: 'My Movie', year: '2010', typeHint: 'movie', preferredLanguage: 'it-IT' };
+  const right = await fetchMetadata(query);
+  assert.deepEqual([right.tmdbId, right.title, right.imdbId], ['8', 'Il mio film', 'tt0000001']);
+  const right2 = found;
+  for (const wrong of [{ Year: '1998' }, { Type: 'series' }, { Title: 'Altro' }]) {
+    found = { ...right2, ...wrong };
+    const result = await fetchMetadata(query);
+    assert.deepEqual([result.tmdbId, result.imdbId, result.title], ['', '', ''], JSON.stringify(wrong));
+  }
+});
+
+test('metadata: di una serie con ID TVDB trova la scheda TMDB giusta', async (t) => {
+  const calls = fakeNet(t, {
+    '/3/find/77?external_source=tvdb_id': () => ({ tv_results: [{ id: 9 }] }),
+    '/3/tv/9/external_ids': () => ({ imdb_id: 'tt0000003', tvdb_id: 77 }),
+    '/3/tv/9?': () => ({ id: 9, name: 'Serie', original_name: 'Serie', first_air_date: '2022-08-21' })
+  });
+  const { fetchMetadata } = createMetadata(secrets({ tmdbKey: 'k' }));
+  const result = await fetchMetadata({ title: 'Omonima', tvdbId: '77', typeHint: 'tv-season' });
+  assert.deepEqual([result.tmdbId, result.year, result.imdbId], ['9', '2022', 'tt0000003']);
+  assert.ok(calls.every(({ url }) => !url.includes('/search/')));
 });

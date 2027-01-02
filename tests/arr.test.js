@@ -38,7 +38,7 @@ async function setup(t, answers, { appName = 'Radarr', mappings } = {}) {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
   const url = `http://127.0.0.1:${server.address().port}`;
-  const values = { radarrUrl: url, sonarrUrl: url, radarrPathMappings: mappings?.(root) || [], sonarrPathMappings: [] };
+  const values = { radarrEnabled: true, sonarrEnabled: false, radarrUrl: url, sonarrUrl: url, radarrPathMappings: mappings?.(root) || [], sonarrPathMappings: [] };
   const arr = createArr({ guard: createPathGuard([root]), settings: { getPublic: () => values, getSecret: () => KEY }, pollMs: 5 });
   return { arr, root, calls, url };
 }
@@ -217,4 +217,17 @@ test('qualità, nome della release e valori non validi', () => {
   assert.deepEqual(correct({ quality: HDTV, releaseGroup: 'A' }, parseFix({}), { qualities: [], languages: [] }).changes, []);
   const { values } = correct({ quality: HDTV, edition: '' }, parseFix({ repack: 'REPACK', edition: 'IMAX' }), { qualities: [], languages: [], withEdition: true });
   assert.deepEqual([values.quality.revision.version, values.quality.revision.isRepack, values.edition], [2, true, 'IMAX']);
+});
+
+test('ID da Radarr: solo se attivo, e un errore non blocca la ricerca', async (t) => {
+  let movie = { tmdbId: 42, imdbId: 'tt0000042' };
+  const { arr, calls } = await setup(t, { parse: () => ({ movie }) });
+  assert.deepEqual((await arr.findIds({ service: 'radarr', name: 'Il.Film.2020.mkv' })).ids, { tmdb: '42', imdb: 'tt0000042', tvdb: '', type: 'movie', from: 'Radarr' });
+  assert.equal(calls[0].query.get('title'), 'Il.Film.2020.mkv');
+  movie = null;
+  assert.equal((await arr.findIds({ service: 'radarr', name: 'Ignoto' })).ids, null);
+  assert.equal((await arr.findIds({ service: 'sonarr', name: 'Serie.S01' })).ids, null);
+  assert.equal(calls.length, 2, 'Sonarr è spento: nessuna richiesta');
+  const broken = await setup(t, {});
+  assert.equal((await broken.arr.findIds({ service: 'radarr', name: 'Il.Film' })).ids, null);
 });

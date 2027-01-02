@@ -119,6 +119,7 @@ function createApiRoutes(services) {
   route('post', '/client/add', (body) => torrentClients.add(body));
 
   route('post', '/arr/test', (body) => arr.test(body));
+  route('post', '/arr/ids', (body) => arr.findIds(body));
   route('post', '/arr/preview', (body) => {
     const job = arr.parse(body);
     return tasks.start(() => arr.preview(job));

@@ -16,6 +16,7 @@ const APPS = {
   radarr: { name: 'Radarr', url: 'radarrUrl', key: 'radarrApiKey', mappings: 'radarrPathMappings' },
   sonarr: { name: 'Sonarr', url: 'sonarrUrl', key: 'sonarrApiKey', mappings: 'sonarrPathMappings' }
 };
+const IDS_TIMEOUT_MS = 3000;
 const MAX_IMPORT_MS = 60 * 60 * 1000;
 
 const REASONS = [
@@ -68,7 +69,7 @@ function createArr({ guard, settings, pollMs = 1500 }) {
     return app;
   }
 
-  function connect(app, url, apiKey) {
+  function connect(app, url, apiKey, timeout = 5 * 60 * 1000) {
     if (!String(url || '').trim() || !apiKey) {
       throw new AppError(400, `${app.name} non configurato: aggiungi indirizzo e API key nelle Impostazioni.`);
     }
@@ -79,7 +80,7 @@ function createArr({ guard, settings, pollMs = 1500 }) {
         headers: { 'x-api-key': apiKey, accept: 'application/json', ...(body && { 'content-type': 'application/json' }) },
         body: body && JSON.stringify(body),
         name: app.name,
-        timeout: 5 * 60 * 1000
+        timeout
       });
       if (response.status === 401) {
         throw new Error(`${app.name}: API key errata.`);
@@ -112,6 +113,27 @@ function createArr({ guard, settings, pollMs = 1500 }) {
       return { ok: true, version: String(status.version || '') };
     } catch (error) {
       return { ok: false, error: error.message };
+    }
+  }
+
+  // Gli ID del film o della serie in libreria che corrisponde a questo nome, se c'è.
+  // Serve solo ad aiutare il riconoscimento: se il programma non risponde si va avanti.
+  async function findIds({ service, name }) {
+    const app = getApp(service);
+    const title = typeof name === 'string' ? name.trim().slice(0, 300) : '';
+    const saved = settings.getPublic();
+    if (!title || !saved[`${service}Enabled`]) {
+      return { ok: true, ids: null };
+    }
+    try {
+      const call = connect(app, saved[app.url], settings.getSecret(app.key), IDS_TIMEOUT_MS);
+      const { movie, series } = await call(`parse?title=${encodeURIComponent(title)}`);
+      const found = (service === 'radarr' ? movie : series) || {};
+      const [tmdb, tvdb] = [found.tmdbId, found.tvdbId].map((value) => (Number(value) > 0 ? String(value) : ''));
+      const imdb = /^tt\d+$/.test(found.imdbId) ? found.imdbId : '';
+      return { ok: true, ids: tmdb || imdb || tvdb ? { tmdb, imdb, tvdb, type: service === 'radarr' ? 'movie' : 'tv', from: app.name } : null };
+    } catch {
+      return { ok: true, ids: null };
     }
   }
 
@@ -371,7 +393,7 @@ function createArr({ guard, settings, pollMs = 1500 }) {
     return { ok: true, ...result };
   }
 
-  return { test, parse, preview, run };
+  return { test, findIds, parse, preview, run };
 }
 
 module.exports = { createArr, parseEpisodes };

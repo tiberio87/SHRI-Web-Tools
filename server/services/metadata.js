@@ -4,6 +4,7 @@
 // impostazioni del server: quelle eventualmente presenti nel payload si ignorano.
 const { AppError } = require('../errors');
 const { trackedFetch } = require('./outbound');
+const { findTitle } = require('./title-search');
 
 const TIMEOUT_MS = 20000;
 
@@ -26,7 +27,7 @@ async function fetchOmdbByImdb(imdbId, apiKey) {
 }
 
 async function fetchOmdbByTitle(title, year, apiKey) {
-  const params = new URLSearchParams({ apikey: apiKey, plot: 'short', t: title });
+  const params = new URLSearchParams({ apikey: apiKey, plot: 'short', type: 'movie', t: title });
   if (year) {
     params.set('y', String(year));
   }
@@ -37,8 +38,8 @@ async function fetchOmdbByTitle(title, year, apiKey) {
   return data;
 }
 
-async function fetchTmdbByImdb(imdbId, apiKey) {
-  const url = `https://api.themoviedb.org/3/find/${encodeURIComponent(imdbId)}?external_source=imdb_id&api_key=${encodeURIComponent(apiKey)}`;
+async function fetchTmdbByExternalId(id, source, apiKey) {
+  const url = `https://api.themoviedb.org/3/find/${encodeURIComponent(id)}?external_source=${source}&api_key=${encodeURIComponent(apiKey)}`;
   return fetchJson(url);
 }
 
@@ -56,23 +57,6 @@ async function fetchTmdbSearch(query, type, apiKey, language, year) {
   }
   const url = `https://api.themoviedb.org/3/search/${type}?${params.toString()}`;
   return fetchJson(url);
-}
-
-// L'anno nel nome può non essere quello di TMDB: un film presentato a fine anno
-// esce spesso l'anno dopo, e per le serie può essere quello della stagione.
-async function searchTmdbByTitle(query, type, apiKey, language, year) {
-  const search = async (searchYear) => {
-    const data = await fetchTmdbSearch(query, type, apiKey, language, searchYear);
-    return Array.isArray(data?.results) ? data.results : [];
-  };
-  const results = await search(year);
-  if (results.length || !year) {
-    return results;
-  }
-  return (await search('')).filter((item) => {
-    const diff = Number(year) - Number(extractYear(item?.first_air_date || item?.release_date) || NaN);
-    return type === 'tv' ? diff >= 0 : Math.abs(diff) <= 1;
-  });
 }
 
 async function fetchTmdbDetails(type, id, apiKey, language, append = '') {
@@ -472,6 +456,7 @@ function cleanPayload(payload = {}) {
     title: text('title'),
     year: digits('year').slice(0, 4),
     season: digits('season').slice(0, 4),
+    runtime: Number(digits('runtime').slice(0, 4)),
     typeHint: text('typeHint', 20),
     filename: text('filename'),
     preferredLanguage: /^[a-z]{2}(-[A-Z]{2})?$/.test(text('preferredLanguage')) ? text('preferredLanguage') : '',
@@ -649,6 +634,7 @@ function createMetadata({ getSecret }) {
     const payload = cleanPayload(rawPayload);
     const result = {
       title: '',
+      originalTitle: '',
       year: '',
       type: '',
       originalLanguage: '',
@@ -710,10 +696,23 @@ function createMetadata({ getSecret }) {
     // OMDb, TMDB e accesso a TVDB non dipendono uno dall'altro: partono insieme.
     const loadTmdb = createTmdbLoader(tmdbKey, preferredLanguage);
     const searchesTmdb = tmdbKey && !payload.forceTmdbId;
-    const tmdbFound = searchesTmdb && imdbId ? startEarly(fetchTmdbByImdb(imdbId, tmdbKey)) : null;
-    const tmdbResults = searchesTmdb && !imdbId && titleGuess
-      ? startEarly(searchTmdbByTitle(titleGuess, isTvHint ? 'tv' : 'movie', tmdbKey, preferredLanguage, yearGuess))
+    const tmdbFound = searchesTmdb && (imdbId || (isTvHint && tvdbId))
+      ? startEarly(imdbId ? fetchTmdbByExternalId(imdbId, 'imdb_id', tmdbKey) : fetchTmdbByExternalId(tvdbId, 'tvdb_id', tmdbKey))
       : null;
+    const searchByTitle = () => {
+      const type = isTvHint ? 'tv' : 'movie';
+      return findTitle({
+        title: titleGuess,
+        year: yearGuess,
+        type,
+        runtime: payload.runtime,
+        isEpisode: typeHint.endsWith('episode'),
+        search: async (query, year) => (await fetchTmdbSearch(query, type, tmdbKey, preferredLanguage, year))?.results || [],
+        searchSimilar: () => searchRaw(payload, tmdbKey),
+        getRuntime: async (id) => Number((await loadTmdb(type, id).details)?.runtime) || 0
+      });
+    };
+    const tmdbSearch = searchesTmdb && !tmdbFound && titleGuess ? startEarly(searchByTitle()) : null;
     if (tvdbKey && (isTvHint || seasonHint || tvdbId)) {
       getTvdbToken(tvdbKey);
     }
@@ -749,228 +748,104 @@ function createMetadata({ getSecret }) {
       }
     }
 
+    // Titolo, anno e IMDb vengono tutti dalla stessa scheda TMDB.
+    async function applyTmdb(type, id) {
+      const loaded = loadTmdb(type, id);
+      const details = await loaded.details;
+      if (type === 'tv') {
+        tmdbTvId = String(id);
+      }
+      result.tmdbId = String(id);
+      result.tmdbType = type;
+      result.originalLanguage = details?.original_language || result.originalLanguage;
+      const tmdbTitle = details?.title || details?.name || '';
+      result.originalTitle = details?.original_title || details?.original_name || '';
+      if (tmdbTitle && (wantsItalianTitle || !result.title)) {
+        result.title = tmdbTitle;
+      }
+      result.year ||= extractYear(details?.release_date || details?.first_air_date);
+      result.imdbId ||= details?.imdb_id || '';
+      if (type === 'tv' || !result.imdbId) {
+        const external = await loaded.external.then((ids) => ids || fetchTmdbExternalIds(type, id, tmdbKey)).catch(() => null);
+        result.imdbId ||= external?.imdb_id || '';
+        if (type === 'tv') {
+          result.tvdbSeriesId ||= normalizeTvdbSeriesId(external?.tvdb_id || external?.tvdbId);
+        }
+      }
+      if (type === 'movie' && !result.imdbId && omdbKey) {
+        await findMissingImdb();
+      }
+      if (wantsItalianTitle && !tmdbTitle) {
+        result.warnings.push('TMDB: titolo localizzato non disponibile.');
+      }
+      const isNotLocalized = tmdbTitle && tmdbTitle === result.originalTitle && result.originalLanguage && result.originalLanguage !== preferredLangCode;
+      if (wantsItalianTitle && result.imdbId && (isNotLocalized || !result.title)) {
+        result.title = pickItalianImdbTitle(await fetchImdbAkas(result.imdbId)) || result.title;
+      }
+    }
+
+    // Cerca un film su OMDb. Vale solo se è un film, con quel titolo e un anno vicino:
+    // meglio nessun ID che quello di un'altra opera.
+    async function searchOmdb(title, year) {
+      const found = await fetchOmdbByTitle(title, year, omdbKey);
+      const { areTitlesSimilar, normalizeTitle } = await import('../../app/renderer/title-match.js');
+      const foundYear = Number(String(found.Year || '').slice(0, 4));
+      const isRight = found.Type === 'movie' && normalizeTitle(found.Title) && areTitlesSimilar(title, found.Title) &&
+        (!year || Math.abs(Number(year) - foundYear) <= 1);
+      return isRight ? found : null;
+    }
+
+    async function findMissingImdb() {
+      const found = await searchOmdb(result.originalTitle || result.title, result.year).catch(() => null);
+      result.imdbId = found?.imdbID || '';
+    }
+
+    function applyOmdb(found) {
+      result.title = found?.Title || result.title;
+      result.year = String(found?.Year || result.year).slice(0, 4);
+      result.type = found?.Type || result.type;
+      result.imdbId = found?.imdbID || result.imdbId;
+    }
+
     try {
-      if (!isTvHint) {
-        if (imdbId && omdbKey) {
-          const omdbData = await fetchOmdbByImdb(imdbId, omdbKey);
-          result.title = omdbData.Title || result.title;
-          result.year = String(omdbData.Year || result.year).slice(0, 4);
-          result.type = omdbData.Type || result.type;
-          result.imdbId = omdbData.imdbID || result.imdbId;
-        } else if (titleGuess && omdbKey && !(tmdbKey && payload.forceTmdbId)) {
-          const omdbData = await fetchOmdbByTitle(titleGuess, yearGuess, omdbKey);
-          result.title = omdbData.Title || result.title;
-          result.year = String(omdbData.Year || result.year).slice(0, 4);
-          result.type = omdbData.Type || result.type;
-          result.imdbId = omdbData.imdbID || result.imdbId;
+      if (tmdbKey && payload.forceTmdbId) {
+        // Un ID TMDB già scelto vale più di ogni ricerca.
+        await applyTmdb(payload.forceTmdbType || (isTvHint ? 'tv' : 'movie'), Number(payload.forceTmdbId));
+      } else if (tmdbKey) {
+        const { movie_results: [movie] = [], tv_results: [tv] = [] } = (await tmdbFound) || {};
+        if (movie?.id || tv?.id) {
+          const type = tv?.id && (!movie?.id || isTvHint) ? 'tv' : 'movie';
+          await applyTmdb(type, type === 'tv' ? tv.id : movie.id);
+        } else if (titleGuess && !imdbId) {
+          const { first, candidates = [] } = await (tmdbSearch || searchByTitle());
+          if (candidates.length) {
+            result.candidates = candidates.slice(0, 8).map((item) => toCandidate(item, isTvHint ? 'tv' : 'movie'));
+          }
+          if (first) {
+            await applyTmdb(isTvHint ? 'tv' : 'movie', first.id);
+          }
         }
       }
     } catch (error) {
       result.warnings.push(String(error));
     }
 
-    try {
-      // Un ID TMDB già scelto vale più della ricerca per IMDb.
-      if (tmdbKey && imdbId && !payload.forceTmdbId) {
-        const tmdbFind = await tmdbFound;
-        const movie = tmdbFind?.movie_results?.[0];
-        const tv = tmdbFind?.tv_results?.[0];
-        if (tv?.id) {
-          tmdbTvId = String(tv.id);
-        }
-        const hasTv = Boolean(tv?.id);
-        const hasMovie = Boolean(movie?.id);
-        const type = hasTv && (!hasMovie || isTvHint) ? 'tv' : 'movie';
-        const tmdbId = type === 'tv' ? tv?.id : movie?.id;
-        if (tmdbId) {
-          const details = await loadTmdb(type, tmdbId).details;
-          if (details?.original_language) {
-            result.originalLanguage = details.original_language;
-          }
-          const tmdbTitle = details?.title || details?.name || '';
-          const tmdbOriginalTitle = details?.original_title || details?.original_name || '';
-          const preferTmdbTitle = wantsItalianTitle && tmdbTitle;
-          if (preferTmdbTitle) {
-            result.title = tmdbTitle;
-          } else if (!result.title) {
-            result.title = tmdbTitle || result.title;
-          }
-          if (!result.year) {
-            result.year = extractYear(details.release_date || details.first_air_date);
-          }
-          result.tmdbId = String(tmdbId);
-          result.tmdbType = type;
-          if (details?.imdb_id && !result.imdbId) {
-            result.imdbId = details.imdb_id;
-          }
-          let external = null;
-          if (type === 'tv' || !result.imdbId) {
-            external = await (loadTmdb(type, tmdbId).external.then((ids) => ids || fetchTmdbExternalIds(type, tmdbId, tmdbKey)));
-          }
-          if (!result.imdbId && external?.imdb_id) {
-            result.imdbId = external.imdb_id;
-          }
-          if (type === 'tv' && !result.tvdbSeriesId) {
-            const tmdbTvdbId = normalizeTvdbSeriesId(external?.tvdb_id || external?.tvdbId);
-            if (tmdbTvdbId) {
-              result.tvdbSeriesId = tmdbTvdbId;
-            }
-          }
-          const originalLang = String(details?.original_language || '');
-          const tmdbMissingLocalizedTitle =
-            wantsItalianTitle &&
-            tmdbTitle &&
-            tmdbOriginalTitle &&
-            tmdbTitle === tmdbOriginalTitle &&
-            originalLang &&
-            originalLang !== preferredLangCode;
-          if (wantsItalianTitle && !tmdbTitle) {
-            result.warnings.push('TMDB: titolo localizzato non disponibile.');
-          }
-          if (tmdbMissingLocalizedTitle || (wantsItalianTitle && !result.title)) {
-            const imdbLookup = result.imdbId || '';
-            if (imdbLookup) {
-              const akas = await fetchImdbAkas(imdbLookup);
-              const italianTitle = pickItalianImdbTitle(akas);
-              if (italianTitle) {
-                result.title = italianTitle;
-              }
-            }
-          }
+    // OMDb serve solo se TMDB non ha trovato nulla o manca la sua chiave.
+    if (!isTvHint && omdbKey && !result.tmdbId && !result.candidates && !(tmdbKey && payload.forceTmdbId)) {
+      try {
+        const found = imdbId ? await fetchOmdbByImdb(imdbId, omdbKey) : titleGuess ? await searchOmdb(titleGuess, yearGuess) : null;
+        const movie = found?.imdbID && !imdbId && tmdbKey
+          ? (await fetchTmdbByExternalId(found.imdbID, 'imdb_id', tmdbKey).catch(() => null))?.movie_results?.[0]
+          : null;
+        if (movie?.id) {
+          await applyTmdb('movie', movie.id);
+          result.imdbId ||= found.imdbID;
         } else {
-          if (movie?.original_language) {
-            result.originalLanguage = movie.original_language;
-          } else if (tv?.original_language) {
-            result.originalLanguage = tv.original_language;
-          }
-          if (!result.title) {
-            result.title = movie?.title || tv?.name || result.title;
-          }
-          if (!result.year) {
-            result.year = extractYear(movie?.release_date || tv?.first_air_date);
-          }
-          if (movie?.id && !isTvHint) {
-            result.tmdbId = String(movie.id);
-            result.tmdbType = 'movie';
-          } else if (tv?.id) {
-            result.tmdbId = String(tv.id);
-            result.tmdbType = 'tv';
-          } else if (movie?.id) {
-            result.tmdbId = String(movie.id);
-            result.tmdbType = 'movie';
-          }
+          applyOmdb(found);
         }
-      } else if (tmdbKey && (titleGuess || payload.forceTmdbId)) {
-        const type = isTvHint ? 'tv' : 'movie';
-        const forceTmdbId = payload.forceTmdbId ? Number(payload.forceTmdbId) : 0;
-        const resolvedType = forceTmdbId ? (payload.forceTmdbType || type) : type;
-
-        let first;
-        if (forceTmdbId) {
-          // L'utente ha già selezionato un risultato dalla disambiguazione
-          first = { id: forceTmdbId };
-        } else {
-          const results = await tmdbResults;
-          first = results[0];
-          const { areTitlesSimilar } = await import('../../app/renderer/title-match.js');
-          const isSimilar = (item) => [item.title || item.name, item.original_title || item.original_name].some((name) => name && areTitlesSimilar(titleGuess, name));
-          if (yearGuess && results.length) {
-            const targetYear = String(yearGuess);
-            const sameYear = results.filter((item) => (item?.first_air_date || item?.release_date || '').startsWith(targetYear));
-            first = sameYear.find(isSimilar) || sameYear[0] || first;
-            // Più titoli di quell'anno e nessuno somiglia al nome: si sceglie.
-            if (sameYear.length > 1 && !sameYear.some(isSimilar)) {
-              result.candidates = sameYear.slice(0, 6).map((item) => toCandidate(item, type));
-            }
-          }
-          // Nessun risultato: un seguito numerato può avere un sottotitolo al posto del numero.
-          // Di un episodio si riprova prima con il nome della cartella.
-          if (!results.length) {
-            const { candidates } = await searchTitles(rawPayload);
-            const matching = candidates.filter((item) => yearGuess && Math.abs(yearGuess - item.year) <= 1 && areTitlesSimilar(titleGuess, item.title));
-            if (matching.length === 1) {
-              [first] = matching;
-            } else if (!typeHint.endsWith('episode')) {
-              result.candidates = candidates;
-            }
-          }
-          // Rileva ambiguità: più risultati con anni diversi e nessun anno fornito
-          if (!yearGuess && results.length > 1) {
-            const topResults = results.slice(0, 8);
-            const uniqueYears = new Set(
-              topResults.map((r) => extractYear(r.release_date || r.first_air_date || '')).filter(Boolean)
-            );
-            if (uniqueYears.size > 1) {
-              result.candidates = topResults
-                .map((item) => toCandidate(item, type))
-                .filter((c) => c.year)
-                .slice(0, 6);
-            }
-          }
-        }
-
-        if (first?.id) {
-          if (resolvedType === 'tv') {
-            tmdbTvId = String(first.id);
-          }
-          const details = await loadTmdb(resolvedType, first.id).details;
-          if (details?.original_language) {
-            result.originalLanguage = details.original_language;
-          }
-          const tmdbTitle = details?.title || details?.name || '';
-          const tmdbOriginalTitle = details?.original_title || details?.original_name || '';
-          const preferTmdbTitle = wantsItalianTitle && tmdbTitle;
-          if (preferTmdbTitle) {
-            result.title = tmdbTitle;
-          } else if (!result.title) {
-            result.title = tmdbTitle || result.title;
-          }
-          if (!result.year) {
-            result.year = extractYear(details.release_date || details.first_air_date);
-          }
-          result.tmdbId = String(first.id);
-          result.tmdbType = resolvedType;
-          if (details?.imdb_id && !result.imdbId) {
-            result.imdbId = details.imdb_id;
-          }
-          let external = null;
-          if (resolvedType === 'tv' || !result.imdbId) {
-            external = await (loadTmdb(resolvedType, first.id).external.then((ids) => ids || fetchTmdbExternalIds(resolvedType, first.id, tmdbKey)));
-          }
-          if (!result.imdbId && external?.imdb_id) {
-            result.imdbId = external.imdb_id;
-          }
-          if (resolvedType === 'tv' && !result.tvdbSeriesId) {
-            const tmdbTvdbId = normalizeTvdbSeriesId(external?.tvdb_id || external?.tvdbId);
-            if (tmdbTvdbId) {
-              result.tvdbSeriesId = tmdbTvdbId;
-            }
-          }
-          const originalLang = String(details?.original_language || '');
-          const tmdbMissingLocalizedTitle =
-            wantsItalianTitle &&
-            tmdbTitle &&
-            tmdbOriginalTitle &&
-            tmdbTitle === tmdbOriginalTitle &&
-            originalLang &&
-            originalLang !== preferredLangCode;
-          if (wantsItalianTitle && !tmdbTitle) {
-            result.warnings.push('TMDB: titolo localizzato non disponibile.');
-          }
-          if (tmdbMissingLocalizedTitle || (wantsItalianTitle && !result.title)) {
-            const imdbLookup = result.imdbId || '';
-            if (imdbLookup) {
-              const akas = await fetchImdbAkas(imdbLookup);
-              const italianTitle = pickItalianImdbTitle(akas);
-              if (italianTitle) {
-                result.title = italianTitle;
-              }
-            }
-          }
-        }
+      } catch (error) {
+        result.warnings.push(String(error));
       }
-    } catch (error) {
-      result.warnings.push(String(error));
     }
 
     try {
@@ -1014,7 +889,6 @@ function createMetadata({ getSecret }) {
         if (seriesId) {
           result.tvdbSeriesId = seriesId;
         }
-        result.tvdbTitleHasYear = /\S \((19|20)\d{2}\)$/.test(seriesName.trim());
         if (seriesSlug) {
           result.tvdbSeriesSlug = seriesSlug;
         }
@@ -1131,23 +1005,27 @@ function createMetadata({ getSecret }) {
     return result;
   }
 
-  // Titoli fra cui scegliere. Di un seguito si cerca anche senza il numero:
-  // "Film 2" su TMDB può chiamarsi "Film - Il ritorno".
-  async function searchTitles(rawPayload) {
-    const { title, year, typeHint, preferredLanguage } = cleanPayload(rawPayload);
-    const apiKey = getSecret('tmdbKey');
-    if (!apiKey || !title) {
-      return { ok: true, candidates: [] };
-    }
+  // I titoli simili su TMDB, prima quelli dell'anno giusto. Di un seguito si cerca anche
+  // senza il numero: "Film 2" su TMDB può chiamarsi "Film - Il ritorno".
+  async function searchRaw({ title, year, typeHint, preferredLanguage }, apiKey) {
     const type = /^(?:tv|anime)/.test(typeHint) ? 'tv' : 'movie';
     const base = title.replace(/\s+(?:\d|[IVX]+)$/, '');
     const found = await Promise.all([...new Set([title, base])].flatMap((query) =>
       [...new Set([year, ''])].map((searchYear) =>
         fetchTmdbSearch(query, type, apiKey, preferredLanguage, searchYear).then((data) => data?.results || [], () => []))));
-    const byId = new Map(found.flat().map((item) => [item.id, toCandidate(item, type)]));
-    const distance = (candidate) => (year && candidate.year ? Math.min(Math.abs(year - candidate.year), 2) : 2);
-    const candidates = [...byId.values()].filter((item) => item.title).sort((a, b) => distance(a) - distance(b)).slice(0, 8);
-    return { ok: true, candidates };
+    const byId = new Map(found.flat().filter((item) => item.title || item.name).map((item) => [item.id, item]));
+    const distance = (item) => Math.min(Math.abs(year - extractYear(item.release_date || item.first_air_date)) || (year ? 0 : 2), 2);
+    return [...byId.values()].sort((a, b) => distance(a) - distance(b)).slice(0, 8);
+  }
+
+  async function searchTitles(rawPayload) {
+    const payload = cleanPayload(rawPayload);
+    const apiKey = getSecret('tmdbKey');
+    if (!apiKey || !payload.title) {
+      return { ok: true, candidates: [] };
+    }
+    const type = /^(?:tv|anime)/.test(payload.typeHint) ? 'tv' : 'movie';
+    return { ok: true, candidates: (await searchRaw(payload, apiKey)).map((item) => toCandidate(item, type)) };
   }
 
   // null = da ritentare (manca la chiave o TMDB non risponde), url '' = nessuna locandina.

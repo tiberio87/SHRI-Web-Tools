@@ -75,6 +75,11 @@ tests/
 
 ## Torrent e upload
 
+- Riconoscimento: ID scritti dall'utente, ID ricordati, tag del MKV, Radarr/Sonarr (se
+  attivi), ricerca su TMDB (`server/services/title-search.js`). Titolo, anno e IMDb vengono
+  dalla stessa scheda TMDB; OMDb solo se TMDB non trova nulla, e solo se l'opera corrisponde.
+- Nel titolo l'anno va **sempre**, anche nelle serie: lo ha deciso il proprietario, il
+  regolamento (9.5.3) su questo punto è sbagliato.
 - L'announce lo compone il server con il PID salvato. `BASE.json` registra i
   file del torrent: se il disco cambia l'upload è rifiutato (409).
 - Un upload parte solo dopo la conferma nell'interfaccia, mai due insieme, e

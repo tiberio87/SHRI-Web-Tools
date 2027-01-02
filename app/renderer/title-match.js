@@ -1,8 +1,10 @@
+export const normalizeTitle = (value) =>
+  String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
 // Due titoli dello stesso film: "Film 2" sul tracker e "Film - Il sottotitolo" su TMDB.
 // `clean` toglie dal nome di una release ciò che non è titolo.
 export function areTitlesSimilar(a, b, clean = String) {
-  const [left, right] = [a, b].map((value) =>
-    clean(String(value || '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
+  const [left, right] = [a, b].map((value) => normalizeTitle(clean(String(value || ''))));
   if (!left || !right) {
     return true;
   }
