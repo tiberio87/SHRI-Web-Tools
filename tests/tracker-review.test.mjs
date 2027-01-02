@@ -70,6 +70,14 @@ const compare = (values) => Object.fromEntries(compareFields({
 }).map((row) => [row.key, row]));
 const statuses = (rows) => Object.fromEntries(Object.entries(rows).map(([key, { status }]) => [key, status]));
 
+test('confronto: lo stesso tipo scritto in altro modo non è un errore', () => {
+  const type = (value, format, fileName) => compare({ attrs: { ...ATTRS, type: value }, form: { ...FORM, format }, fileName }).type;
+  assert.equal(type('REMUX', 'Remux', 'Film.2020.BluRay.REMUX.mkv').status, 'ok');
+  assert.equal(type('Web-Dl', 'WEB-DL', 'Film.2020.WEB-DL.mkv').status, 'ok');
+  assert.equal(type('FULL DISC', 'Full Disc', '').status, 'ok');
+  assert.equal(type('ENCODE', 'Remux', 'Film.2020.BluRay.REMUX.mkv').status, 'wrong');
+});
+
 test('confronto: tutto giusto, niente da correggere', () => {
   const rows = compare({});
   assert.deepEqual(statuses(rows), { title: 'ok', category: 'ok', type: 'ok', resolution: 'ok', tmdb_id: 'ok', imdb_id: 'ok' });

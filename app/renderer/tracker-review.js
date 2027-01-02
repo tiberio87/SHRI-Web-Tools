@@ -1,7 +1,7 @@
 // Revisione di un torrent già caricato: cosa è sbagliato sul tracker, cosa manca
 // secondo il regolamento e cosa riprendere dalla vecchia descrizione.
 import { createIdLink } from './id-link.js';
-import { inferRelease } from './parsing-tools.js';
+import { inferRelease, normalizeFormat } from './parsing-tools.js';
 import { getVideoTrack } from './media-utils.js';
 import { MIN_SCREENSHOTS } from './screens-source.js';
 
@@ -71,7 +71,7 @@ export function compareFields({ attrs, name, fileName = '', title, form, mapping
     });
   }
 
-  const type = String(attrs.type || '');
+  const type = normalizeFormat(attrs.type);
   const typeDiffers = Boolean(form.format) && type !== form.format;
   const fileFormat = /\.(?:mkv|mp4|avi)$/i.test(fileName) ? inferRelease({ names: [fileName], video, preferNames: true }).format : '';
   const fileDiffers = Boolean(fileFormat) && fileFormat !== type;

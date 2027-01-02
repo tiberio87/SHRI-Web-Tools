@@ -179,10 +179,17 @@ const RIP_SOURCES = [
 ];
 const RELEASE_FORMATS = ['WEB-DL', 'WEBRip', 'Encode', 'Remux', 'Full Disc', 'HDTV'];
 
+// Il tracker può scrivere lo stesso tipo in altro modo: "REMUX", "WEB DL".
+function normalizeFormat(type) {
+  const key = (value) => String(value || '').toLowerCase().replace(/[^a-z]/g, '');
+  return RELEASE_FORMATS.find((format) => key(format) === key(type)) || String(type || '');
+}
+
 // Formato e sorgente di un torrent già caricato: dal tipo scelto sul tracker, dai nomi
 // (il primo che lo dice) e dal MediaInfo.
 // Con `preferNames` il tipo del tracker vale solo se i nomi non dicono nulla.
-function inferRelease({ type = '', resolution = '', names = [], files = [], video = null, preferNames = false }) {
+function inferRelease({ type: trackerType = '', resolution = '', names = [], files = [], video = null, preferNames = false }) {
+  const type = normalizeFormat(trackerType);
   const first = (detect) => names.map(detect).find(Boolean) || '';
   // XviD e DivX sono sempre ricodifiche: mai un WEB-DL o un Remux.
   const isOldEncode = /xvid|divx|dx50/i.test([video?.CodecID, video?.Encoded_Library, ...names].join(' '));
@@ -673,6 +680,7 @@ export {
   detectSourceFromName,
   inferRelease,
   isUntouchedName,
+  normalizeFormat,
   detectFormatFromMediaInfo,
   extractRegionFromName,
   extractTokensPresent,
