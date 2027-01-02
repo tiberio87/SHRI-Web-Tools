@@ -19,19 +19,22 @@ const VIDEO_EXTS = new Set([
 
 let mediaInfoInstance = null;
 let mediaInfoTextInstance = null;
+// Letture grandi: sui dischi di rete conta quante sono, non quanto pesano.
+const CHUNK_SIZE = 1024 * 1024;
+
 let analyzeMediaChain = Promise.resolve();
 
 // ===== MediaInfo helpers =====
 async function getMediaInfo() {
   if (!mediaInfoInstance) {
-    mediaInfoInstance = await mediaInfoFactory({ format: 'object' });
+    mediaInfoInstance = await mediaInfoFactory({ format: 'object', chunkSize: CHUNK_SIZE });
   }
   return mediaInfoInstance;
 }
 
 async function getMediaInfoText() {
   if (!mediaInfoTextInstance) {
-    mediaInfoTextInstance = await mediaInfoFactory({ format: 'text' });
+    mediaInfoTextInstance = await mediaInfoFactory({ format: 'text', chunkSize: CHUNK_SIZE });
   }
   return mediaInfoTextInstance;
 }

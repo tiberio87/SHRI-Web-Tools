@@ -114,3 +114,54 @@ test('metadata: con un ID TMDB l’IMDb arriva da TMDB, non da una ricerca per t
   assert.deepEqual([result.imdbId, result.title], ['tt7654321', 'Film']);
   assert.ok(calls.every(({ url }) => !url.includes('omdbapi')));
 });
+
+test('metadata: le ricerche indipendenti partono insieme e nessuna si ripete', async (t) => {
+  let running = 0;
+  let most = 0;
+  const slow = (answer) => async () => {
+    running += 1;
+    most = Math.max(most, running);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    running -= 1;
+    return answer;
+  };
+  const calls = fakeNet(t, {
+    omdbapi: slow({ Response: 'False', Error: 'no' }),
+    '/search/tv': slow({ results: [{ id: 9, name: 'Serie', first_air_date: '2020-01-01' }] }),
+    '/external_ids': slow({ tvdb_id: 77 }),
+    '/keywords': slow({ results: [{ name: 'mare' }] }),
+    '/images': slow({ logos: [{ file_path: '/l.png' }] }),
+    '/3/tv/9?': slow({ id: 9, name: 'Serie', original_name: 'Serie', first_air_date: '2020-01-01', overview: 'Trama' }),
+    '/v4/login': slow({ data: { token: 't' } }),
+    '/episodes/': slow({ data: { episodes: [{ seasonNumber: 1, number: 1, name: 'Uno' }] } }),
+    '/v4/series/77': slow({ data: { name: 'Serie', slug: 'serie' } })
+  });
+  const { fetchMetadata } = createMetadata(secrets({ tmdbKey: 'k', tvdbKey: 'v', omdbKey: 'o' }));
+  const query = { title: 'Serie', year: '2020', season: '1', typeHint: 'tv-season' };
+  const result = await fetchMetadata(query);
+  assert.deepEqual(
+    [result.title, result.tmdbOverview, result.tvdbSeriesId, result.episodes[0].name, result.keywords, result.tmdbLogoPath, result.warnings],
+    ['Serie', 'Trama', '77', 'Uno', 'mare', '/l.png', []]
+  );
+  assert.ok(most >= 4, String(most));
+  const urls = calls.map(({ url }) => url);
+  assert.equal(new Set(urls).size, urls.length);
+
+  // Alla ricerca dopo l'accesso a TVDB è già fatto.
+  await fetchMetadata(query);
+  assert.equal(calls.filter(({ url }) => url.includes('/login')).length, 1);
+});
+
+test('metadata: un accesso a TVDB fallito non resta in memoria', async (t) => {
+  let works = false;
+  fakeNet(t, {
+    '/v4/login': () => (works ? { data: { token: 't' } } : new Response('no', { status: 401 })),
+    '/episodes/': () => ({ data: { episodes: [{ seasonNumber: 1, number: 1, name: 'Uno' }] } }),
+    '/v4/series/77': () => ({ data: { name: 'Serie' } })
+  });
+  const { fetchMetadata } = createMetadata(secrets({ tvdbKey: 'v' }));
+  const query = { title: 'Serie', tvdbId: '77', season: '1', typeHint: 'tv-season' };
+  assert.match((await fetchMetadata(query)).warnings.join(), /401/);
+  works = true;
+  assert.equal((await fetchMetadata(query)).episodes.length, 1);
+});

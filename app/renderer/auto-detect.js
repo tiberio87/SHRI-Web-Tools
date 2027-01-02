@@ -295,6 +295,8 @@ export function createAutoDetectFlow({
       }
     }
 
+    // Il titolo ricavato dal file si vede subito, prima dei dati dalla rete.
+    schedulePreview();
     const openedPath = state.targetPath;
     const { ids } = await window.api.getRememberedIds(openedPath);
     if (state.targetPath !== openedPath) {

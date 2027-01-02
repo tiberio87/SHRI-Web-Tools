@@ -178,7 +178,8 @@ export function createFileBrowser({ container, listFiles, searchFiles, onSelect,
 
   function renderChoice() {
     for (const radio of list.querySelectorAll('.browser-check')) {
-      radio.checked = !radio.disabled && radio.value === (isExpanded() ? pending : selected);
+      radio.checked = !radio.disabled && radio.value === (busy || isExpanded() ? pending : selected);
+      radio.parentElement.classList.toggle('is-loading', busy && radio.checked);
     }
     choice.textContent = pending ? baseName(pending) : 'Nessun file scelto';
     choice.title = pending;

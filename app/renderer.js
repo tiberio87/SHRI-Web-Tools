@@ -2193,7 +2193,14 @@ async function scanSelectedBdInfoPlaylist() {
 
 // ===== Source scanning & load =====
 async function loadPath(targetPath) {
-  const scan = await window.api.scanPath(targetPath);
+  const app = document.querySelector('.app');
+  app.classList.add('is-reading');
+  let scan;
+  try {
+    scan = await window.api.scanPath(targetPath);
+  } finally {
+    app.classList.remove('is-reading');
+  }
   if (!scan) {
     return targetPath;
   }
@@ -2299,8 +2306,10 @@ async function loadPath(targetPath) {
   }
 
   metadataTools.fillFromMediaInfo();
+  // Gli archivi Scene possono metterci secondi: la risposta aggiorna il titolo quando arriva.
+  sceneManager.runSceneDetection().then(schedulePreview);
   await autoDetectFromPath();
-  await sceneManager.runSceneDetection();
+  sceneManager.applySceneImdb();
   mkvTagger?.syncMetadata();
   mkvTagger?.syncTitle();
   arrTools.update();

@@ -2937,3 +2937,19 @@ body:has(#uploadWizardModal:not(.hidden)) .toast {
 #trackerReportSection.is-needed .report-free {
   display: none;
 }
+
+/* Lettura di un file appena scelto */
+.browser-item.is-loading .browser-label {
+  animation: reading 0.9s ease-in-out infinite alternate;
+}
+
+.app.is-reading .workspace-body {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+@keyframes reading {
+  to {
+    opacity: 0.45;
+  }
+}

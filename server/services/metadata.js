@@ -497,7 +497,7 @@ function buildTmdbCard(details) {
   };
 }
 
-async function enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, fallbackTitle = '') {
+async function enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, fallbackTitle, loadTmdb) {
   if (!tmdbKey || !result?.tmdbId) {
     return;
   }
@@ -505,7 +505,8 @@ async function enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, 
   const inferredType = hint.startsWith('tv') || hint.startsWith('anime') ? 'tv' : 'movie';
   const type = result.tmdbType || inferredType;
 
-  const details = await fetchTmdbDetails(type, result.tmdbId, tmdbKey, preferredLanguage, 'credits');
+  const loaded = loadTmdb(type, result.tmdbId);
+  const details = await loaded.details;
   result.tmdbCard = buildTmdbCard(details);
   if (!result.title) {
     result.title = details?.title || details?.name || result.title;
@@ -563,7 +564,7 @@ async function enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, 
     }
   }
 
-  const keywordsData = await fetchTmdbKeywords(type, result.tmdbId, tmdbKey);
+  const keywordsData = await loaded.keywords;
   const keywordsList = Array.isArray(keywordsData?.keywords)
     ? keywordsData.keywords
     : Array.isArray(keywordsData?.results)
@@ -578,7 +579,7 @@ async function enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, 
     }
   }
 
-  const images = await fetchTmdbImages(type, result.tmdbId, tmdbKey);
+  const images = await loaded.images;
   const logoPath = pickTmdbLogo(images?.logos, preferredLanguage, result.originalLanguage);
   if (logoPath) {
     const normalized = logoPath.startsWith('/') ? logoPath : `/${logoPath}`;
@@ -588,6 +589,29 @@ async function enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, 
 }
 
 
+// Fa partire subito una richiesta che servirà dopo: l'errore lo riceve chi l'aspetta.
+function startEarly(request) {
+  request.catch(() => {});
+  return request;
+}
+
+// I dati TMDB di un titolo servono in più punti: si chiedono insieme e una volta sola.
+function createTmdbLoader(apiKey, language) {
+  const loaded = new Map();
+  return (type, id) => {
+    const key = `${type}/${id}`;
+    if (!loaded.has(key)) {
+      loaded.set(key, {
+        details: startEarly(fetchTmdbDetails(type, id, apiKey, language, 'credits')),
+        external: startEarly(type === 'tv' ? fetchTmdbExternalIds(type, id, apiKey) : Promise.resolve(null)),
+        keywords: startEarly(fetchTmdbKeywords(type, id, apiKey)),
+        images: startEarly(fetchTmdbImages(type, id, apiKey))
+      });
+    }
+    return loaded.get(key);
+  };
+}
+
 // Chiamata minima per sapere se una chiave è valida.
 const verifyMetadataKey = {
   omdb: (key) => fetchOmdbByImdb('tt0111161', key),
@@ -595,7 +619,23 @@ const verifyMetadataKey = {
   tvdb: (key) => tvdbLogin(key)
 };
 
+const TVDB_TOKEN_MS = 12 * 60 * 60 * 1000;
+
 function createMetadata({ getSecret }) {
+  // Il token di TVDB vale un mese: un accesso basta per molte ricerche.
+  let tvdbSession = null;
+  function getTvdbToken(apiKey) {
+    if (tvdbSession?.apiKey !== apiKey || Date.now() - tvdbSession.time > TVDB_TOKEN_MS) {
+      const session = { apiKey, time: Date.now(), token: startEarly(tvdbLogin(apiKey)) };
+      session.token.catch(() => forgetTvdbToken(session));
+      tvdbSession = session;
+    }
+    return tvdbSession.token;
+  }
+  function forgetTvdbToken(session = tvdbSession) {
+    tvdbSession = tvdbSession === session ? null : tvdbSession;
+  }
+
   async function fetchMetadata(rawPayload) {
     const payload = cleanPayload(rawPayload);
     const result = {
@@ -658,6 +698,17 @@ function createMetadata({ getSecret }) {
       }
     }
 
+    // OMDb, TMDB e accesso a TVDB non dipendono uno dall'altro: partono insieme.
+    const loadTmdb = createTmdbLoader(tmdbKey, preferredLanguage);
+    const searchesTmdb = tmdbKey && !payload.forceTmdbId;
+    const tmdbFound = searchesTmdb && imdbId ? startEarly(fetchTmdbByImdb(imdbId, tmdbKey)) : null;
+    const tmdbResults = searchesTmdb && !imdbId && titleGuess
+      ? startEarly(searchTmdbByTitle(titleGuess, isTvHint ? 'tv' : 'movie', tmdbKey, preferredLanguage, yearGuess))
+      : null;
+    if (tvdbKey && (isTvHint || seasonHint || tvdbId)) {
+      getTvdbToken(tvdbKey);
+    }
+
     if (normalizedMal) {
       try {
         const animeInfo = await fetchAniListByMalId(normalizedMal);
@@ -712,7 +763,7 @@ function createMetadata({ getSecret }) {
     try {
       // Un ID TMDB già scelto vale più della ricerca per IMDb.
       if (tmdbKey && imdbId && !payload.forceTmdbId) {
-        const tmdbFind = await fetchTmdbByImdb(imdbId, tmdbKey);
+        const tmdbFind = await tmdbFound;
         const movie = tmdbFind?.movie_results?.[0];
         const tv = tmdbFind?.tv_results?.[0];
         if (tv?.id) {
@@ -723,7 +774,7 @@ function createMetadata({ getSecret }) {
         const type = hasTv && (!hasMovie || isTvHint) ? 'tv' : 'movie';
         const tmdbId = type === 'tv' ? tv?.id : movie?.id;
         if (tmdbId) {
-          const details = await fetchTmdbDetails(type, tmdbId, tmdbKey, preferredLanguage);
+          const details = await loadTmdb(type, tmdbId).details;
           if (details?.original_language) {
             result.originalLanguage = details.original_language;
           }
@@ -745,7 +796,7 @@ function createMetadata({ getSecret }) {
           }
           let external = null;
           if (type === 'tv' || !result.imdbId) {
-            external = await fetchTmdbExternalIds(type, tmdbId, tmdbKey);
+            external = await (loadTmdb(type, tmdbId).external.then((ids) => ids || fetchTmdbExternalIds(type, tmdbId, tmdbKey)));
           }
           if (!result.imdbId && external?.imdb_id) {
             result.imdbId = external.imdb_id;
@@ -810,7 +861,7 @@ function createMetadata({ getSecret }) {
           // L'utente ha già selezionato un risultato dalla disambiguazione
           first = { id: forceTmdbId };
         } else {
-          const results = await searchTmdbByTitle(titleGuess, type, tmdbKey, preferredLanguage, yearGuess);
+          const results = await tmdbResults;
           first = results[0];
           if (yearGuess && results.length) {
             const targetYear = String(yearGuess);
@@ -847,7 +898,7 @@ function createMetadata({ getSecret }) {
           if (resolvedType === 'tv') {
             tmdbTvId = String(first.id);
           }
-          const details = await fetchTmdbDetails(resolvedType, first.id, tmdbKey, preferredLanguage);
+          const details = await loadTmdb(resolvedType, first.id).details;
           if (details?.original_language) {
             result.originalLanguage = details.original_language;
           }
@@ -869,7 +920,7 @@ function createMetadata({ getSecret }) {
           }
           let external = null;
           if (resolvedType === 'tv' || !result.imdbId) {
-            external = await fetchTmdbExternalIds(resolvedType, first.id, tmdbKey);
+            external = await (loadTmdb(resolvedType, first.id).external.then((ids) => ids || fetchTmdbExternalIds(resolvedType, first.id, tmdbKey)));
           }
           if (!result.imdbId && external?.imdb_id) {
             result.imdbId = external.imdb_id;
@@ -923,10 +974,11 @@ function createMetadata({ getSecret }) {
 
       if (tvdbKey && tvdbWanted) {
         result.tvdbAttempted = true;
-        const token = await tvdbLogin(tvdbKey);
+        const token = await getTvdbToken(tvdbKey);
         let seriesId = normalizeTvdbSeriesId(tvdbId) || result.tvdbSeriesId || '';
         let seriesName = '';
         let seriesSlug = '';
+        let firstEpisodes = null;
 
         if (!seriesId) {
           const series = await tvdbSearchSeries(titleGuess || result.title, token, preferredLanguage);
@@ -936,6 +988,7 @@ function createMetadata({ getSecret }) {
             seriesSlug = series.slug || series.slugName || '';
           }
         } else {
+          firstEpisodes = startEarly(tvdbFetchEpisodes(seriesId, token, preferredLanguage));
           const series = await tvdbFetchSeries(seriesId, token, preferredLanguage);
           if (series) {
             seriesName = series.name || series.seriesName || '';
@@ -958,7 +1011,7 @@ function createMetadata({ getSecret }) {
         }
 
         if (seriesId) {
-          let episodesResponse = await tvdbFetchEpisodes(seriesId, token, preferredLanguage);
+          const episodesResponse = await (firstEpisodes || tvdbFetchEpisodes(seriesId, token, preferredLanguage));
           let episodes = episodesResponse.episodes;
           const tvdbDebug = {
             seriesId,
@@ -975,6 +1028,8 @@ function createMetadata({ getSecret }) {
         }
       }
     } catch (error) {
+      // Se il token non vale più, la prossima ricerca ne chiede uno nuovo.
+      forgetTvdbToken();
       result.warnings.push(String(error));
     }
 
@@ -1010,7 +1065,7 @@ function createMetadata({ getSecret }) {
     }
 
     try {
-      await enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, payload?.filename || '');
+      await enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, payload.filename, loadTmdb);
     } catch (error) {
       result.warnings.push(String(error));
     }
@@ -1035,7 +1090,7 @@ function createMetadata({ getSecret }) {
 
       if (!fallbackMap.size && tvdbKey && result.tvdbSeriesId) {
         try {
-          const token = await tvdbLogin(tvdbKey);
+          const token = await getTvdbToken(tvdbKey);
           const fallbackResponse = await tvdbFetchEpisodes(result.tvdbSeriesId, token, '');
           fallbackMap = buildEpisodeFallbackMap(fallbackResponse.episodes, seasonTarget);
         } catch (error) {

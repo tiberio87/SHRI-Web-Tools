@@ -60,10 +60,19 @@ export function createSceneManager(deps) {
     updateSceneIndicator();
   }
 
+  // La verifica corre insieme alla ricerca dei metadata: si chiama quando finisce l'una e l'altra.
+  function applySceneImdb() {
+    if (state.sceneInfo?.imdb && state.metadata && !state.metadata.imdbId) {
+      state.metadata.imdbId = String(state.sceneInfo.imdb);
+    }
+  }
+
   async function runSceneDetection() {
     if (!state.targetPath) {
       return;
     }
+    resetScene();
+    const openedPath = state.targetPath;
     const settings = loadSettings?.() || {};
     if (settings.sceneDetect === false) {
       resetScene();
@@ -77,6 +86,9 @@ export function createSceneManager(deps) {
     try {
       logDebug?.('scene: detect start', { base, isDisc });
       const res = await window.api.detectScene({ base, isDisc });
+      if (state.targetPath !== openedPath) {
+        return;
+      }
       if (res && res.ok && res.scene) {
         state.sceneInfo = {
           scene: true,
@@ -86,9 +98,7 @@ export function createSceneManager(deps) {
           nfoPath: res.nfoPath || ''
         };
         // Mirror a resolved IMDb id into metadata if we didn't have one.
-        if (res.imdb && state.metadata && !state.metadata.imdbId) {
-          state.metadata.imdbId = String(res.imdb);
-        }
+        applySceneImdb();
         logDebug?.('scene: detected', state.sceneInfo);
         refreshMainUploadTitle?.();
         showToast?.(`Scene rilevata: ${res.sceneName}`, 'success');
@@ -101,6 +111,9 @@ export function createSceneManager(deps) {
         }
       }
     } catch (err) {
+      if (state.targetPath !== openedPath) {
+        return;
+      }
       state.sceneInfo = null;
       logDebug?.('scene: exception', { error: String(err?.message || err) });
     }
@@ -120,6 +133,7 @@ export function createSceneManager(deps) {
 
   return {
     runSceneDetection,
+    applySceneImdb,
     resetScene,
     updateSceneIndicator,
     initSceneEvents
