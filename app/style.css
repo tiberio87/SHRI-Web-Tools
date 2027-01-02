@@ -349,7 +349,7 @@ body.light {
 }
 
 /* Health Check Modal */
-.health-check-modal {
+.modal-content.health-check-modal {
   width: min(580px, 100vw - 24px);
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
