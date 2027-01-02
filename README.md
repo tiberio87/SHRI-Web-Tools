@@ -11,10 +11,8 @@ SHRI-Web-Tools prepara e carica le release su **ShareIsland**. Rinomina file e c
 <img src="docs/images/upload.png" alt="Pagina Upload: file del server, titolo, metadata e opzioni" width="1920" />
 
 <p align="center">
-  <img src="docs/images/telefono.png" alt="Su telefono: scelta del file, dati rilevati e finestra di rinomina" width="900" />
+  <img src="docs/images/telefono.png" alt="Su telefono: scelta del file, dati rilevati e menu delle impostazioni" width="900" />
 </p>
-
-<img src="docs/images/mkv.png" alt="Pagina Tag MKV: tracce e titoli di una stagione intera" width="1920" />
 
 ---
 
@@ -42,13 +40,46 @@ SHRI-Web-Tools prepara e carica le release su **ShareIsland**. Rinomina file e c
 
 | Sezione | A cosa serve |
 |---|---|
-| **Upload** | Nomi e titolo secondo le regole, metadata, screenshot, BBCode, torrent, duplicati, upload subito o a un orario, seed |
-| **Tag MKV** | Titolo, ID e tracce di un file o di una stagione intera, con anteprima |
-| **Analisi** | Dal link di un torrent già caricato: cosa correggere sul tracker, titolo, ID e nuova descrizione |
-| **Storico** | Gli upload fatti da questa app, anche falliti: ricerca, filtri, dettagli ed esportazione |
-| **Statistiche** | Caricamenti, esiti, profilo dei file, tempi e servizi, con periodo a scelta ed esportazione |
+| **Upload** | Dal file al torrent in seed: nomi, titolo, metadata, screenshot, descrizione, duplicati e invio |
+| **Tag MKV** | Titolo, ID e tracce di un file o di una stagione intera |
+| **Analisi** | Dal link di un torrent già caricato: cosa correggere sul tracker |
+| **Storico** | Gli upload fatti da questa app, anche falliti |
+| **Statistiche** | Caricamenti, esiti, tempi e servizi, con periodo a scelta ed esportazione |
 
-Gestisce film, serie, anime, stagioni complete e Full Disc Blu-ray e DVD. Può avvisarti di ogni upload su Telegram, Discord, ntfy o Pushover. FFmpeg, MKVToolNix, mkbrr e BDInfo sono già nell'immagine.
+Gestisce film, serie, anime, stagioni complete, vecchi AVI e Full Disc Blu-ray e DVD. FFmpeg, MKVToolNix, mkbrr e BDInfo sono già nell'immagine.
+
+### Upload
+
+- **Nomi e titolo secondo le regole** di ShareIsland, con anteprima prima di rinominare.
+- **Riconoscimento automatico** di film e serie su TMDb, TVDB e IMDb. Se l'abbinamento è dubbio scegli tu, e gli ID corretti a mano vengono ricordati.
+- **Formato letto dal file**: un episodio con i parametri video di Netflix, presente nel suo catalogo, resta WEB-DL; BD Untouched e VU diventano Remux.
+- **Screenshot e descrizione BBCode** pronti da soli, con HDR convertito in SDR e più host immagini: se uno non risponde si passa al successivo.
+- **Opzioni per ogni upload**: anonimo, personal release, free, fotogrammi scelti, note, categoria del client e altre, con ricerca e preferiti.
+- **Riepilogo finale** con locandina, trama e tracce. Carichi subito o **a un orario**, anche a browser chiuso: prima di partire il server ripete la ricerca dei duplicati.
+- **qBittorrent o Transmission**: il torrent va in seed con un tocco, nella categoria della sua cartella.
+- **Radarr e Sonarr**: importano il file con i dati corretti nell'app, anche senza caricarlo.
+- **Notifiche** su Telegram, Discord, ntfy e Pushover.
+
+### Tag MKV
+
+- Legge le tracce da solo e segnala lingue mancanti, doppioni e tracce predefinite sbagliate.
+- **Proponi correzioni** sistema audio italiano, sottotitoli forced e nomi delle tracce: vedi ogni modifica prima di applicarla.
+- Su una stagione lavora un file alla volta e salta gli episodi con tracce diverse.
+
+<img src="docs/images/mkv.png" alt="Pagina Tag MKV: correzioni proposte per le tracce di una stagione" width="1920" />
+
+### Analisi
+
+- Confronta campo per campo il torrent con i valori giusti, pronti da copiare.
+- Controlla le regole: screenshot, MediaInfo, lingua italiana, contenitore e descrizione.
+- Recupera screenshot e note dalla vecchia descrizione e prepara il nuovo BBCode.
+- Traduce in inglese un **MediaInfo in italiano** e ricava un MediaInfo dai rapporti **AVInaptic**.
+
+<img src="docs/images/analisi.png" alt="Pagina Analisi: cosa correggere in un torrent già caricato" width="1920" />
+
+### Telefono e tablet
+
+Le stesse funzioni del computer: sezioni in alto, una barra in basso per passare tra file, upload, opzioni e scheda, menu laterale nelle impostazioni. Tema scuro e chiaro.
 
 ## Cosa serve
 
@@ -56,7 +87,7 @@ Gestisce film, serie, anime, stagioni complete e Full Disc Blu-ray e DVD. Può a
 - **ShareIsland**: API key e PID del tuo account.
 - **TMDb**: una API key gratuita, per titoli e ID.
 - **Un host immagini** per gli screenshot: PTScreens, imgBB o OnlyImage con la loro API key, oppure imgbox senza chiave.
-- **qBittorrent o Transmission**, facoltativo, anche su un altro server.
+- **Facoltativi**, anche su un altro server: qBittorrent o Transmission per il seed, Radarr e Sonarr per la libreria.
 
 ## Installazione
 
@@ -188,7 +219,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Impostazioni e storico restano in `/data`. Per fermarti a una versione precisa usa il suo numero al posto di `latest`, per esempio `6.0.0`. Le novità sono nelle [release](https://github.com/tiberio87/SHRI-Web-Tools/releases).
+Impostazioni e storico restano in `/data`. Per fermarti a una versione precisa usa il suo numero al posto di `latest`, per esempio `7.6.0`. Le novità sono nelle [release](https://github.com/tiberio87/SHRI-Web-Tools/releases).
 
 ## Configurazione
 
@@ -222,6 +253,9 @@ Impostazioni e storico restano in `/data`. Per fermarti a una versione precisa u
 | Collegare un client su un altro server | [Torrent e client](docs/GUIDA.md#torrent-e-client) |
 | Mandare un file a Radarr o Sonarr | [Radarr e Sonarr](docs/GUIDA.md#radarr-e-sonarr) |
 | Sistemare i tag di una stagione | [Tag MKV](docs/GUIDA.md#tag-mkv) |
+| Programmare un upload | [Upload a un orario](docs/GUIDA.md#upload-a-un-orario) |
+| Ricevere un avviso a ogni upload | [Notifiche](docs/GUIDA.md#notifiche) |
+| Correggere un torrent già caricato | [Analisi](docs/GUIDA.md#3-analisi-tracker) |
 | Conoscere ogni funzione nel dettaglio | [Funzioni principali](docs/GUIDA.md#funzioni-principali) |
 | Sapere a cosa serve un'impostazione | [Impostazioni](docs/GUIDA.md#impostazioni-panoramica) |
 | Portare i dati dall'app desktop | [Passare dalla versione desktop](docs/GUIDA.md#passare-dalla-versione-desktop) |
@@ -250,7 +284,7 @@ I test usano solo file temporanei. Quelli sui tag e sugli screenshot vengono sal
 
 - **mkbrr e BDInfo** hanno versione e impronta SHA-256 fissate in `docker/tools/`: un file diverso da quello atteso blocca la build. Ogni lunedì *Aggiorna programmi* controlla se ne è uscita una nuova e apre una pull request, dopo la quale partono test e build su entrambe le architetture.
 - **FFmpeg e MKVToolNix** arrivano da Debian e si aggiornano a ogni versione pubblicata.
-- **Nuova versione dell'app**: Actions -> *Nuova versione* -> Run workflow, con il numero (es. `6.0.0`). Aggiorna `package.json`, crea il tag, pubblica l'immagine e infine la release.
+- **Nuova versione dell'app**: Actions -> *Nuova versione* -> Run workflow, con il numero (es. `7.6.0`). Aggiorna `package.json`, crea il tag, pubblica l'immagine e infine la release.
 
 ## Assistenza
 
