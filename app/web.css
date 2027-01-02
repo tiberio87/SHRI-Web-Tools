@@ -86,8 +86,33 @@
   overflow-wrap: anywhere;
 }
 
-.rail-bottom {
+.rail-tabs {
+  flex: 1 0 auto;
+}
+
+/* Su computer Impostazioni sta in fondo, con Tema ed Esci. */
+.rail-tabs .rail-link:last-child {
   margin-top: auto;
+}
+
+/* Solo sugli schermi stretti. */
+.bar-title,
+.bar-button,
+.pane-nav,
+.settings-backdrop,
+.settings-menu-head {
+  display: none;
+}
+
+.bar-button svg,
+.pane-nav svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .rail-link {
@@ -136,7 +161,7 @@
 }
 
 :root {
-  --accent-soft: rgba(240, 180, 94, 0.12);
+  --accent-soft: rgba(249, 174, 72, 0.12);
 }
 
 body.light {
@@ -770,10 +795,6 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
 }
 
 /* Serve solo dove l'elenco dei file si chiude dopo la scelta. */
-#changeSourceBtn {
-  display: none;
-}
-
 /* Finché non si sceglie un file le schede sarebbero vuote. */
 .app:not([data-source="file"], [data-source="dir"]) :is(.source-info, .source-actions),
 .app:is([data-view="upload"], [data-view="mkv"]):not([data-source="file"], [data-source="dir"]) .workspace-body > :not(.empty-source),
@@ -1905,38 +1926,119 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
     display: flex;
   }
 
+  /* In alto: logo, sezione e azioni; sotto, le schede. */
   .rail {
     position: sticky;
     top: 0;
     z-index: 20;
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    padding: 6px 8px;
-    overflow-x: auto;
+    gap: 10px;
+    padding: 10px 14px;
+    overflow: visible;
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
 
-  .rail-group {
-    flex-direction: row;
+  .rail-brand {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 1px;
+    padding: 0;
   }
 
-  .rail-brand {
+  .rail-brand > :is(img, .bar-button) {
+    grid-row: span 2;
+  }
+
+  .rail-brand .app-version {
+    overflow: hidden;
+    color: var(--muted);
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rail-brand .app-version::before {
+    content: "SHRI TOOLS · ";
+    letter-spacing: 0.08em;
+  }
+
+  .bar-title {
+    display: block;
+    overflow: hidden;
+    font-size: 17px;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app[data-view="impostazioni"] .rail-brand img,
+  .app .workspace-title h1 {
     display: none;
   }
 
-  .rail-bottom {
-    margin: 0 0 0 auto;
-  }
-
-  .rail-link {
-    width: auto;
-    min-width: 60px;
-    padding: 6px 4px;
-  }
-
-  .rail-link {
+  .bar-button,
+  .rail .rail-bottom :is(.rail-link, .app-health) {
+    display: grid;
     flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    min-width: 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-inline);
+    color: var(--text);
+  }
+
+  .rail-bottom {
+    flex-direction: row;
+    align-items: center;
+    margin: 0;
+  }
+
+  .rail-bottom :is(.rail-link span, .app-health-label),
+  .save-rest {
+    display: none;
+  }
+
+  .rail-tabs {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: 2px;
+    min-width: 0;
+    padding: 3px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    scrollbar-width: none;
+  }
+
+  .rail-tabs::-webkit-scrollbar,
+  .rail-tabs svg {
+    display: none;
+  }
+
+  .rail-tabs .rail-link,
+  .rail-tabs .rail-link:last-child {
+    flex: 1 0 auto;
+    width: auto;
+    margin: 0;
+    padding: 9px 6px;
+    border: 0;
+    border-radius: 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .rail-tabs .rail-link[aria-current="page"] {
+    background: var(--surface-inline);
   }
 
   .file-browser,
@@ -1954,8 +2056,7 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
     order: 1;
   }
 
-  .file-browser,
-  .settings-nav {
+  .file-browser {
     order: 2;
   }
 
@@ -1967,21 +2068,68 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
     order: 4;
   }
 
-  #changeSourceBtn {
-    display: inline-block;
+  /* Una zona alla volta, scelta dalla barra in basso. */
+  .app:is([data-view="upload"], [data-view="mkv"]) {
+    padding-bottom: 62px;
   }
 
-  .app:is([data-source="file"], [data-source="dir"]):not(.browser-open) .file-browser,
-  .app.browser-open .workspace-body,
-  .app.browser-open :is(.options-panel, .upload-bar),
-  .app:is([data-view="upload"], [data-view="mkv"]):not([data-source="file"], [data-source="dir"]) .workspace-body,
-  .app:not([data-source="file"], [data-source="dir"]) .options-panel {
+  .app:not([data-pane="file"]) .file-browser,
+  .app:is([data-view="upload"], [data-view="mkv"]):not([data-pane="principale"]) :is(.workspace-body, .upload-bar),
+  .app:not([data-pane="opzioni"], [data-pane="scheda"]) .options-panel:not(.expanded),
+  .options-panel .side-tabs {
     display: none;
   }
 
-  .app:not([data-source="file"], [data-source="dir"]) .file-browser,
-  .app.browser-open .file-browser {
+  .file-browser,
+  .options-panel {
     flex: 1;
+  }
+
+  .pane-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    display: flex;
+    height: 62px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-contrast);
+  }
+
+  .pane-nav button {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .pane-nav button[aria-pressed="true"] {
+    box-shadow: inset 0 3px 0 var(--accent);
+    color: var(--accent);
+  }
+
+  .pane-nav button:disabled {
+    opacity: 0.4;
+  }
+
+  .pane-nav button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+  }
+
+  .pane-nav svg {
+    width: 20px;
+    height: 20px;
   }
 
   .options-panel:not(.expanded) .options-inner {
@@ -1998,54 +2146,74 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
     align-items: start;
   }
 
-  /* In colonna unica il pannello è in fondo alla pagina: il pulsante resta a portata. */
+  /* Sopra la barra delle zone. */
   .upload-bar {
     position: fixed;
-    inset: auto 0 0;
+    inset: auto 0 62px;
     z-index: 20;
-    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    padding: 10px 14px;
   }
 
-  .options-panel:not(.expanded) {
-    padding-bottom: 84px;
+  .app[data-view="upload"] .workspace-body {
+    padding-bottom: 76px;
   }
 
+  .app[data-view="upload"] ~ .toast {
+    bottom: 138px;
+  }
+
+  /* Categorie delle impostazioni: menu che entra da sinistra. */
   .settings-nav {
-    flex-direction: row;
-    flex-shrink: 0;
-    overflow-x: auto;
-    padding: 8px;
-    border-width: 0 0 1px;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(320px, 84vw);
+    padding: 0 12px 16px;
+    overscroll-behavior: contain;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease, visibility 0.2s;
   }
 
-  .settings-nav h2 {
-    display: none;
+  .settings-nav.open {
+    visibility: visible;
+    transform: none;
   }
 
   .settings-nav a {
-    white-space: nowrap;
+    padding: 13px 14px;
+    font-size: 15px;
   }
 
-  .settings-search {
+  .settings-menu-head {
     position: sticky;
-    left: 0;
+    top: 0;
     z-index: 1;
-    width: 120px;
-    box-shadow: 0 0 0 8px var(--panel);
-    margin-bottom: 0;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 -12px 12px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    font-size: 17px;
   }
 
-  .settings-nav.searching {
-    flex-direction: column;
-    max-height: 60vh;
+  .settings-backdrop:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: block;
+    background: var(--overlay);
   }
 
-  .settings-nav.searching .settings-search {
-    width: 100%;
+  body:has(.app[data-view="impostazioni"] .settings-nav.open) {
+    overflow: hidden;
   }
 
-  .settings-nav a[aria-current] {
-    box-shadow: inset 0 -3px 0 var(--accent);
+  .app[data-view="impostazioni"] .workspace-header {
+    display: none;
   }
 
   .settings-card > header {
@@ -2133,34 +2301,6 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   }
 
-  /* Tutte le sezioni in una riga, senza scorrere: Tema ed Esci solo con l'icona. */
-  .rail {
-    justify-content: space-between;
-    gap: 0;
-    padding: 6px 4px;
-  }
-
-  .rail-group {
-    gap: 0;
-  }
-
-  .rail-link {
-    min-width: 40px;
-    padding: 6px 3px;
-    font-size: 9px;
-  }
-
-  .rail-bottom button.rail-link {
-    align-self: stretch;
-    justify-content: center;
-    min-width: 32px;
-    padding: 6px 4px;
-  }
-
-  .rail-bottom button.rail-link span {
-    display: none;
-  }
-
   .workspace-header {
     flex-wrap: wrap;
     padding: 12px 14px;
@@ -2170,9 +2310,10 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
     flex: 1 1 0;
   }
 
-  /* I nomi dei file sono lunghi: i pulsanti vanno sotto. */
-  .app:is([data-view="upload"], [data-view="mkv"]):is([data-source="file"], [data-source="dir"]) :is(.workspace-title, .workspace-actions) {
-    flex: 1 1 100%;
+  .app .rail-tabs .rail-link {
+    padding-inline: 3px;
+    font-size: 11.5px;
+    letter-spacing: -0.01em;
   }
 
   .source-info .scan-hint {
@@ -2180,16 +2321,8 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
     margin: 2px 0 0;
   }
 
-  .workspace-actions .app-health {
-    margin-left: auto;
-  }
-
   #mkvTagsSection .section-header {
     flex-wrap: wrap;
-  }
-
-  .app-health-label {
-    display: none;
   }
 
   .upload-title-line {
@@ -2215,6 +2348,13 @@ body:has(#uploadWizardModal:not(.hidden)) .upload-bar {
 
   .rename-modal .confirm-actions {
     flex-direction: column-reverse;
+  }
+}
+
+/* Telefono in orizzontale: l'intestazione scorre via, altrimenti resta poco spazio. */
+@media (max-width: 1200px) and (max-height: 500px) {
+  .rail {
+    position: static;
   }
 }
 

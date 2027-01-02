@@ -12,8 +12,8 @@ body {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: #101218;
-  color: #e3e7ef;
+  background: #0e0f12;
+  color: #f2f4f6;
   font: 15px/1.4 'Segoe UI', system-ui, sans-serif;
 }
 
@@ -22,8 +22,8 @@ form {
   display: grid;
   gap: 8px;
   padding: 28px 24px;
-  background: #171b24;
-  border: 1px solid #2a3242;
+  background: #181a1e;
+  border: 1px solid #32363c;
   border-radius: 12px;
 }
 
@@ -45,16 +45,16 @@ label {
 input {
   padding: 10px 12px;
   margin-bottom: 6px;
-  border: 1px solid #2e374a;
+  border: 1px solid #3c4047;
   border-radius: 8px;
-  background: #121620;
+  background: #111316;
   color: inherit;
   font: inherit;
 }
 
 input:focus-visible,
 button:focus-visible {
-  outline: 2px solid #f0b45e;
+  outline: 2px solid #f9ae48;
   outline-offset: 1px;
 }
 
@@ -69,7 +69,7 @@ button {
   padding: 10px;
   border: 0;
   border-radius: 8px;
-  background: #f0b45e;
+  background: #f9ae48;
   color: #17120a;
   font: inherit;
   font-weight: 600;

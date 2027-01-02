@@ -13,13 +13,17 @@
   <link rel="stylesheet" href="stats.css" />
 </head>
 <body>
-  <div class="app" data-view="upload">
+  <div class="app" data-view="upload" data-pane="file">
     <nav class="rail" aria-label="Sezioni">
       <div class="rail-brand">
+        <button id="settingsMenuBtn" class="bar-button" data-in="impostazioni" type="button" aria-label="Apri il menu delle impostazioni" aria-controls="settingsNav" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        </button>
         <img src="icon.png" alt="" width="32" height="32" />
         <span id="appVersion" class="app-version">-</span>
+        <strong id="barTitle" class="bar-title" aria-hidden="true"></strong>
       </div>
-      <div class="rail-group">
+      <div class="rail-group rail-tabs">
         <a class="rail-link" href="#upload" data-view="upload" data-title="Upload" data-subtitle="Scegli un file o una cartella per iniziare.">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
           <span>Upload</span>
@@ -40,12 +44,12 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
           <span>Statistiche</span>
         </a>
-      </div>
-      <div class="rail-group rail-bottom">
         <a class="rail-link" href="#impostazioni" data-view="impostazioni" data-title="" data-subtitle="">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
           <span>Impostazioni</span>
         </a>
+      </div>
+      <div class="rail-group rail-bottom">
         <button id="themeToggle" class="rail-link theme-switch" type="button" title="Tema" aria-label="Attiva tema chiaro">
           <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <circle cx="12" cy="12" r="4"></circle>
@@ -101,7 +105,14 @@
       </div>
     </nav>
 
-    <nav class="settings-nav" data-in="impostazioni" aria-label="Categorie delle impostazioni">
+    <div id="settingsBackdrop" class="settings-backdrop" data-in="impostazioni" hidden></div>
+    <nav class="settings-nav" id="settingsNav" data-in="impostazioni" aria-label="Categorie delle impostazioni">
+      <div class="settings-menu-head">
+        <strong>Impostazioni</strong>
+        <button id="settingsMenuClose" class="bar-button" type="button" aria-label="Chiudi il menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
       <input id="settingsSearch" class="settings-search" type="search" placeholder="Cerca" aria-label="Cerca nelle impostazioni" autocomplete="off" />
       <ul id="settingsResults" class="settings-results" aria-label="Impostazioni trovate"></ul>
       <h2>Impostazioni</h2>
@@ -134,7 +145,6 @@
         </div>
         <div class="workspace-actions">
           <div class="source-actions" data-in="upload mkv">
-            <button id="changeSourceBtn" class="secondary small" type="button" aria-controls="fileBrowser" aria-expanded="false">Cambia</button>
             <button id="resetSourceBtn" class="secondary small hidden" type="button" title="Chiude il file scelto, senza modificarlo">Chiudi file</button>
           </div>
           <div id="appHealth" data-in="upload analisi mkv" class="app-health" data-status="red" aria-label="Stato app">
@@ -147,7 +157,7 @@
             <button id="historyJsonBtn" class="secondary small" type="button" title="Scarica le voci mostrate in JSON">JSON</button>
             <button id="clearHistoryBtn" class="secondary small danger-outline" type="button">Svuota storico</button>
           </div>
-          <button id="saveSettingsBtn" class="primary" data-in="impostazioni" type="button" disabled>Salva impostazioni</button>
+          <button id="saveSettingsBtn" class="primary" data-in="impostazioni" type="button" disabled>Salva<span class="save-rest"> impostazioni</span></button>
         </div>
       </header>
 
@@ -1772,6 +1782,25 @@
         </div>
       </div>
     </aside>
+
+    <nav class="pane-nav" id="paneNav" data-in="upload mkv" aria-label="Zone della pagina">
+      <button type="button" data-pane="file">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>
+        <span>File</span>
+      </button>
+      <button type="button" data-pane="principale">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+        <span data-in="upload">Upload</span><span data-in="mkv">Tag e tracce</span>
+      </button>
+      <button type="button" data-pane="opzioni" data-in="upload">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        <span>Opzioni</span>
+      </button>
+      <button type="button" data-pane="scheda" data-in="upload">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        <span>Scheda</span>
+      </button>
+    </nav>
   </div>
 
   <div id="bbcodeModal" class="modal hidden">

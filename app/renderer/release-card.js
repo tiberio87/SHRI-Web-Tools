@@ -146,7 +146,7 @@ function createRows(rows) {
 }
 
 // Le linguette Opzioni e Scheda, e il contenuto della seconda.
-export function createReleaseCard({ getData, copyToClipboard }) {
+export function createReleaseCard({ getData, copyToClipboard, onShow = () => {} }) {
   const panel = document.getElementById('uploadOptionsPanel');
   const card = document.getElementById('releaseCard');
   const tabs = [...panel.querySelectorAll('[data-side]')];
@@ -255,6 +255,7 @@ export function createReleaseCard({ getData, copyToClipboard }) {
       render();
       card.scrollTop = 0;
     }
+    onShow(side);
   }
 
   for (const tab of tabs) {

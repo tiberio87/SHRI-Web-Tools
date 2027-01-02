@@ -1,60 +1,60 @@
 :root {
-  --bg: #101218;
-  --panel: #171b24;
-  --panel-strong: #1d2430;
-  --border: #2a3242;
-  --border-soft: #252c3a;
-  --text: #e3e7ef;
-  --muted: #8b93a6;
-  --accent: #f0b45e;
-  --accent-strong: #f08c3e;
-  --shadow: rgba(4, 6, 12, 0.35);
-  --input-bg: #121620;
-  --input-border: #2e374a;
-  --input-placeholder: #6b7487;
-  --surface-inline: #1c2432;
-  --surface-inline-border: #343d50;
-  --surface-contrast: #101520;
-  --surface-dropdown: #151b28;
-  --surface-dropdown-item: #0f141f;
-  --surface-dropdown-hover: #1b2331;
-  --surface-card: #121723;
-  --surface-card-alt: #121826;
-  --surface-preview: #121825;
-  --surface-modal: #1a2030;
-  --surface-text-output: #0f141f;
+  --bg: #0e0f12;
+  --panel: #181a1e;
+  --panel-strong: #212429;
+  --border: #32363c;
+  --border-soft: #2a2d33;
+  --text: #f2f4f6;
+  --muted: #a3a9b2;
+  --accent: #f9ae48;
+  --accent-strong: #f5973a;
+  --shadow: rgba(0, 0, 0, 0.35);
+  --input-bg: #111316;
+  --input-border: #3c4047;
+  --input-placeholder: #7d848e;
+  --surface-inline: #26292f;
+  --surface-inline-border: #41454c;
+  --surface-contrast: #131518;
+  --surface-dropdown: #1c1f23;
+  --surface-dropdown-item: #131518;
+  --surface-dropdown-hover: #2a2e34;
+  --surface-card: #1f2227;
+  --surface-card-alt: #1b1e22;
+  --surface-preview: #131518;
+  --surface-modal: #1b1d22;
+  --surface-text-output: #111316;
   --bbcode-preview-bg: #171f2d;
-  --surface-manual: #171b24;
-  --manual-border: rgba(240, 180, 94, 0.55);
-  --border-muted: #283246;
-  --border-strong: #2a3448;
-  --border-dashed: #2f394d;
-  --overlay: rgba(8, 10, 15, 0.7);
-  --scroll-track: #0f141f;
-  --scroll-thumb: #2a3448;
-  --code-text: #d2d7e1;
-  --plan-old: #d5dbe6;
+  --surface-manual: #181a1e;
+  --manual-border: rgba(249, 174, 72, 0.55);
+  --border-muted: #32363c;
+  --border-strong: #3c4047;
+  --border-dashed: #444950;
+  --overlay: rgba(0, 0, 0, 0.68);
+  --scroll-track: #131518;
+  --scroll-thumb: #41454c;
+  --code-text: #dde0e4;
+  --plan-old: #dde0e4;
   --plan-new: #7dd6c1;
   --success-text: #0b1b18;
-  --badge-bg: #121826;
-  --badge-border: #2e374a;
-  --badge-multi-bg: #1b2334;
+  --badge-bg: #1b1e22;
+  --badge-border: #41454c;
+  --badge-multi-bg: #232a36;
   --badge-multi-border: #3c4c68;
   --badge-multi-text: #a8c7ff;
   --auto-border: rgba(125, 214, 193, 0.7);
-  --toast-info: #e3e7ef;
-  --toast-info-border: #2a3448;
+  --toast-info: #f2f4f6;
+  --toast-info-border: #3c4047;
   --toast-success: #7dd6c1;
   --toast-success-bg: rgba(125, 214, 193, 0.12);
-  --toast-warning: #f0b45e;
-  --toast-warning-bg: rgba(240, 180, 94, 0.12);
+  --toast-warning: #f9ae48;
+  --toast-warning-bg: rgba(249, 174, 72, 0.12);
   --toast-error: #ff8a8a;
   --toast-error-bg: rgba(255, 138, 138, 0.12);
   --upload-collapsed-bg: var(--surface-card);
   --upload-collapsed-border: var(--border-strong);
   --upload-collapsed-bg-hover: var(--surface-inline);
   --upload-collapsed-border-hover: var(--accent);
-  --upload-collapsed-shadow: 0 10px 18px rgba(7, 10, 16, 0.25);
+  --upload-collapsed-shadow: 0 10px 18px rgba(0, 0, 0, 0.25);
   --upload-header-hover-bg: var(--surface-inline);
   --upload-header-hover-border: var(--border-strong);
   --upload-id-click-bg: rgba(16, 32, 28, 0.75);
@@ -204,8 +204,8 @@ body.light {
   align-items: center;
   gap: 10px;
   padding: 8px 18px;
-  background: rgba(240, 180, 94, 0.12);
-  border-bottom: 1px solid rgba(240, 180, 94, 0.35);
+  background: rgba(249, 174, 72, 0.12);
+  border-bottom: 1px solid rgba(249, 174, 72, 0.35);
   font-size: 13px;
   color: var(--accent);
 }
@@ -565,7 +565,7 @@ body:not(.light) .theme-toggle .icon-moon {
 .status {
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(240, 180, 94, 0.16);
+  background: rgba(249, 174, 72, 0.16);
   color: var(--accent);
   font-weight: 600;
   font-size: 12px;
@@ -993,7 +993,7 @@ textarea:focus {
 
 .icon-button.active {
   color: var(--accent);
-  border-color: rgba(240, 180, 94, 0.6);
+  border-color: rgba(249, 174, 72, 0.6);
 }
 
 .icon-button.key-verify.success {
@@ -1092,7 +1092,7 @@ button.small {
 button.primary {
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
   color: #1d130b;
-  box-shadow: 0 8px 16px rgba(240, 140, 62, 0.25);
+  box-shadow: 0 8px 16px rgba(245, 151, 58, 0.25);
 }
 
 button.success {
@@ -1174,18 +1174,18 @@ button:disabled {
 
 .section.drag-active {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px rgba(240, 180, 94, 0.15);
+  box-shadow: 0 0 0 1px rgba(249, 174, 72, 0.15);
 }
 
 .section.drag-active .drop-hint {
   display: block;
-  border-color: rgba(240, 180, 94, 0.4);
+  border-color: rgba(249, 174, 72, 0.4);
   color: var(--accent);
-  background: rgba(240, 180, 94, 0.08);
+  background: rgba(249, 174, 72, 0.08);
 }
 
 .section.drag-active .path {
-  border-color: rgba(240, 180, 94, 0.4);
+  border-color: rgba(249, 174, 72, 0.4);
 }
 
 .scan-row {
@@ -1370,7 +1370,7 @@ body.light .fetch-warning {
 }
 
 .badge.manual {
-  border-color: rgba(240, 180, 94, 0.5);
+  border-color: rgba(249, 174, 72, 0.5);
   color: var(--accent);
 }
 
@@ -1995,8 +1995,8 @@ body.light .badge.error {
 .warning-item {
   padding: 8px 10px;
   border-radius: 8px;
-  border: 1px solid rgba(240, 180, 94, 0.4);
-  background: rgba(240, 180, 94, 0.12);
+  border: 1px solid rgba(249, 174, 72, 0.4);
+  background: rgba(249, 174, 72, 0.12);
   color: var(--accent);
 }
 
@@ -2610,8 +2610,8 @@ textarea.text-output:not([readonly]) {
 }
 
 .upload-id-badge.mismatch {
-  border-color: rgba(240, 180, 94, 0.45);
-  background: rgba(240, 180, 94, 0.18);
+  border-color: rgba(249, 174, 72, 0.45);
+  background: rgba(249, 174, 72, 0.18);
   color: var(--accent);
   font-weight: 600;
   gap: 8px;
@@ -2619,8 +2619,8 @@ textarea.text-output:not([readonly]) {
 }
 
 .upload-id-badge.mismatch .id-pill {
-  border: 1px solid rgba(240, 180, 94, 0.4);
-  background: rgba(240, 180, 94, 0.12);
+  border: 1px solid rgba(249, 174, 72, 0.4);
+  background: rgba(249, 174, 72, 0.12);
   color: var(--text);
   border-radius: 999px;
   padding: 2px 8px;
@@ -2630,8 +2630,8 @@ textarea.text-output:not([readonly]) {
 }
 
 .upload-id-badge.mismatch .id-pill:hover {
-  border-color: rgba(240, 180, 94, 0.7);
-  background: rgba(240, 180, 94, 0.2);
+  border-color: rgba(249, 174, 72, 0.7);
+  background: rgba(249, 174, 72, 0.2);
 }
 
 .upload-id-badge.mismatch .id-arrow {
@@ -2884,8 +2884,8 @@ textarea.text-output:not([readonly]) {
 }
 
 .group-chip.active {
-  border-color: rgba(240, 180, 94, 0.7);
-  background: rgba(240, 180, 94, 0.15);
+  border-color: rgba(249, 174, 72, 0.7);
+  background: rgba(249, 174, 72, 0.15);
   color: var(--accent);
 }
 

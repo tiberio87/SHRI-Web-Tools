@@ -3,9 +3,10 @@
 const DEFAULT_VIEW = 'upload';
 const DEFAULT_SETTINGS_PAGE = 'generale';
 
-function setTitle({ title, subtitle }) {
+function setTitle({ title, subtitle }, short = title) {
   document.getElementById('viewTitle').textContent = title;
   document.getElementById('viewSubtitle').textContent = subtitle;
+  document.getElementById('barTitle').textContent = short;
 }
 
 function markCurrent(links, current) {
@@ -34,8 +35,10 @@ export function initNavigation({ onOpen = {}, onLeave = {} } = {}) {
     current = view;
     app.dataset.view = view;
     markCurrent(links, link);
-    setTitle(link.dataset);
+    setTitle(link.dataset, link.textContent.trim());
+    // Su schermi stretti scorre la pagina, altrimenti la colonna centrale.
     document.querySelector('.workspace-body').scrollTop = 0;
+    window.scrollTo(0, 0);
     onOpen[view]?.(detail);
   }
 

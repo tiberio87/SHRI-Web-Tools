@@ -8,7 +8,7 @@ Dettagli su ogni funzione di SHRI-Web-Tools. Per installarlo e fare il primo upl
 - **Accanto** i file del server, comuni a Upload e Tag MKV: il file scelto resta selezionato passando dall'una all'altra. Un clic sul nome di una cartella la apre; la casella accanto la sceglie come sorgente (stagione o disco). Il pulsante con le frecce **allarga** l'elenco in una finestra: lì scegli e confermi con **Usa**. La ricerca guarda in tutte le cartelle configurate, oppure solo in quella aperta, e l'elenco si ordina per nome, data o dimensione. Per un disco puoi scegliere anche `BDMV` o `VIDEO_TS`: si usa la cartella che li contiene.
 - **In alto** il nome del file scelto. **Chiudi file** lo toglie dall'app senza toccarlo.
 - **Al centro** i dati del file scelto: compaiono solo dopo la scelta.
-- **Su telefono e tablet** l'elenco dei file si chiude dopo la scelta; **Cambia** lo riapre. Le opzioni sono in fondo alla pagina e **Upload** resta sempre in basso, al centro.
+- **Su telefono e tablet stretti** le sezioni sono schede in alto. In basso una barra passa tra **File**, **Upload**, **Opzioni** e **Scheda**: scelto un file si va da soli a Upload. Nelle Impostazioni il pulsante in alto a sinistra apre il menu delle categorie, con la ricerca.
 - **A destra**, in Upload, le [opzioni](#opzioni-upload) di questo upload. Il riepilogo finale elenca quelle attive, e **Modifica** riporta qui. Premendo **Upload** al loro posto compare la [scheda](#scheda-del-titolo); le linguette in alto passano dall'una all'altra.
 - **Impostazioni** è una pagina divisa per categorie. Le modifiche valgono dopo **Salva impostazioni**; un punto sull'icona segnala quelle non salvate.
 
@@ -26,7 +26,7 @@ Le opzioni sono divise in gruppi: un clic sul titolo apre o chiude il gruppo. Pu
 
 ## Scheda del titolo
 
-Durante l'upload la colonna destra mostra che cosa stai caricando: locandina, ID con i link, generi, trama, lingue di audio e sottotitoli, dati del file, uscita, cast e paese. L'interruttore accanto ad Audio e Sottotitoli elenca le singole tracce. Locandina, trama e cast vengono da TMDB e servono la sua API key. Su telefono e tablet stretti la scheda è in fondo alla pagina, sotto le schede principali.
+Durante l'upload la colonna destra mostra che cosa stai caricando: locandina, ID con i link, generi, trama, lingue di audio e sottotitoli, dati del file, uscita, cast e paese. L'interruttore accanto ad Audio e Sottotitoli elenca le singole tracce. Locandina, trama e cast vengono da TMDB e servono la sua API key. Su telefono e tablet stretti si apre con **Scheda**, nella barra in basso.
 
 ## Torrent e client
 

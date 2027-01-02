@@ -48,6 +48,8 @@ tests/
   centro i controlli, a destra le opzioni di upload. Le viste sono nell'indirizzo
   (`#upload`, `#mkv`, `#analisi`, `#storico`, `#statistiche`, `#impostazioni/<pagina>`); `data-in` nel markup dice in quali viste un
   blocco è visibile.
+- Sotto i 1200px una zona alla volta: `data-pane` su `.app` (`app/renderer/mobile-nav.js`), menu laterale
+  nelle impostazioni. Colori solo dalle variabili in cima a `app/style.css`.
 - Le risposte mantengono la forma attuale (`{ ok, error, ... }`), così i moduli
   in `app/renderer/` cambiano il meno possibile.
 

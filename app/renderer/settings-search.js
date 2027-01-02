@@ -35,7 +35,7 @@ function readItems() {
   }).filter(({ label }) => label);
 }
 
-export function createSettingsSearch() {
+export function createSettingsSearch({ onOpen = () => {} } = {}) {
   const input = document.getElementById('settingsSearch');
   const list = document.getElementById('settingsResults');
   const nav = input.closest('.settings-nav');
@@ -65,6 +65,7 @@ export function createSettingsSearch() {
   }
 
   function open({ setting, pageId }) {
+    onOpen();
     input.value = '';
     render();
     const reveal = () => {

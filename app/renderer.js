@@ -53,6 +53,7 @@ import { createUploadOptions } from './renderer/upload-options.js';
 import { compareFields, createTrackerReview, describeKept, getReviewNotes } from './renderer/tracker-review.js';
 import { isItalianMediaInfo } from './renderer/mediainfo-english.js';
 import { createIdLink } from './renderer/id-link.js';
+import { createPanes, initSettingsMenu, placeHeaderActions } from './renderer/mobile-nav.js';
 import { createReleaseCard } from './renderer/release-card.js';
 import { pickPath } from './renderer/file-picker.js';
 import { getUploadChecks, summarizeUploadChecks } from './renderer/upload-checks.js';
@@ -73,6 +74,7 @@ let updateAutoDetectControls = () => {};
 let manualDetectFromInputs = async () => {};
 let mkvTagger = null;
 const torrentLogLines = [];
+const panes = createPanes({ onSide: (side) => releaseCard.show(side) });
 
 // ===== Core services (logger/theme/feedback) =====
 const LANGUAGE_CODES_PATTERN = Array.from(new Set([...Object.values(LANG_MAP), 'MULTI']))
@@ -154,13 +156,6 @@ function formatMasked(value) {
   return `${text.slice(0, 2)}***${text.slice(-3)}`;
 }
 
-// Sugli schermi stretti l'elenco dei file si chiude dopo la scelta (web.css).
-function setBrowserOpen(isOpen) {
-  document.querySelector('.app').classList.toggle('browser-open', isOpen);
-  ui.changeSourceBtn.setAttribute('aria-expanded', String(isOpen));
-  ui.changeSourceBtn.textContent = isOpen ? 'Annulla' : 'Cambia';
-}
-
 function setSelectedPath(pathValue) {
   document.querySelector('.app').dataset.source = pathValue ? state.kind : '';
   if (!ui.selectedPath) {
@@ -168,7 +163,7 @@ function setSelectedPath(pathValue) {
   }
   ui.selectedPath.textContent = state.kind === 'tracker' ? '' : getPathBaseName(pathValue || '');
   ui.selectedPath.title = pathValue || '';
-  setBrowserOpen(false);
+  panes.setFile(Boolean(pathValue) && state.kind !== 'tracker');
 }
 
 function setScanHint(label, value) {
@@ -2420,6 +2415,7 @@ const uploadOptions = createUploadOptions({
 });
 const releaseCard = createReleaseCard({
   copyToClipboard,
+  onShow: panes.syncSide,
   getData: () => ({
     metadata: state.metadata,
     form: getFormState(),
@@ -2496,7 +2492,9 @@ const uploadHistory = createUploadHistory({
 });
 uploadHistory.init();
 const scheduledUploads = createScheduledUploads({ showToast, openConfirmModal, onDone: uploadHistory.open });
-createSettingsSearch();
+placeHeaderActions();
+const settingsMenu = initSettingsMenu();
+createSettingsSearch({ onOpen: settingsMenu.close });
 initNotificationTools({ getSettings, setHint });
 const stats = createStats({ root: document.getElementById('statsView'), showToast, openConfirmModal });
 initNavigation({
@@ -2506,7 +2504,10 @@ initNavigation({
       uploadHistory.open();
     },
     statistiche: stats.open,
-    mkv: () => mkvTagger.openView(),
+    mkv: () => {
+      panes.leaveSides();
+      mkvTagger.openView();
+    },
     impostazioni: showSettingsPage
   },
   onLeave: {
@@ -2598,10 +2599,6 @@ if (ui.mainUploadTitleInput) {
 // ===== Event bindings =====
 ui.resetSourceBtn.addEventListener('click', () => {
   resetSource();
-});
-
-ui.changeSourceBtn.addEventListener('click', () => {
-  setBrowserOpen(!document.querySelector('.app').classList.contains('browser-open'));
 });
 
 const fileBrowser = createFileBrowser({

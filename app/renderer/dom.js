@@ -5,7 +5,6 @@ export const ui = {
   closeRenameBtn: document.getElementById('closeRenameBtn'),
   skipRenameBtn: document.getElementById('skipRenameBtn'),
   askRenameCheckbox: document.getElementById('askRenameCheckbox'),
-  changeSourceBtn: document.getElementById('changeSourceBtn'),
   trackerMediaInfoSection: document.getElementById('trackerMediaInfoSection'),
   trackerMediaInfoTitle: document.getElementById('trackerMediaInfoTitle'),
   trackerMediaInfoSummary: document.getElementById('trackerMediaInfoSummary'),
