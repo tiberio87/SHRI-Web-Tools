@@ -325,10 +325,13 @@ body.light {
   white-space: nowrap;
 }
 
-.app-health:hover .app-health-tooltip {
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
+/* Con il dito si apre la finestra: il riquadro resterebbe aperto sotto. */
+@media (hover: hover) {
+  .app-health:hover .app-health-tooltip {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
 }
 
 .app-health-tooltip .item {
@@ -347,8 +350,20 @@ body.light {
 
 /* Health Check Modal */
 .health-check-modal {
-  min-width: 480px;
-  max-width: 580px;
+  width: min(580px, 100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: 0;
+}
+
+/* L'elenco è lungo: Chiudi resta sempre a portata di mano. */
+.health-check-modal .modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 14px 0 10px;
+  background: var(--surface-modal);
 }
 
 .health-check-body {
