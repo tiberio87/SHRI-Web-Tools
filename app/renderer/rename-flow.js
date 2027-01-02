@@ -44,7 +44,8 @@ export function createRenameFlow({
       return;
     }
     if (state.kind === 'tracker') {
-      ui.mediaInfoText.textContent = state.trackerMediaInfoText || 'MediaInfo non disponibile.';
+      ui.mediaInfoText.textContent = state.trackerMediaInfoText || state.bdInfoRaw || 'MediaInfo non disponibile.';
+      ui.mediaInfoTitle.textContent = state.trackerMediaInfoText ? 'MediaInfo' : 'BDInfo';
       ui.mediaInfoPath.textContent = `Tracker: ${state.targetPath || ''}`;
       openMediaInfoModal();
       return;
@@ -253,14 +254,27 @@ export function createRenameFlow({
     }
   }
 
+  function setReportFormOpen(isOpen) {
+    ui.trackerReportForm.classList.toggle('hidden', !isOpen);
+    ui.trackerReplaceBtn.textContent = isOpen ? 'Annulla' : 'Sostituisci';
+    ui.trackerReplaceBtn.setAttribute('aria-expanded', String(isOpen));
+  }
+
+  // Un disco ha il BDInfo al posto del MediaInfo.
+  function updateTrackerMediaInfo(isTracker) {
+    const isBdInfo = !state.mediaInfo && Boolean(state.bdInfoRaw);
+    const isMissing = isTracker && !state.mediaInfo && !isBdInfo;
+    if (ui.trackerMediaInfoSection.classList.contains('is-needed') !== isMissing) {
+      ui.trackerMediaInfoSection.classList.toggle('is-needed', isMissing);
+      setReportFormOpen(isMissing);
+    }
+    ui.trackerMediaInfoTitle.textContent = isMissing ? 'MediaInfo mancante' : isBdInfo ? 'BDInfo' : 'MediaInfo';
+    ui.trackerMediaInfoSummary.textContent = !isTracker || isMissing ? '' : isBdInfo ? buildBdInfoShort() : buildMediaInfoShort();
+  }
+
   async function updateRenamePlan() {
     const isTracker = Boolean(state.targetPath) && state.kind === 'tracker';
-    const needsReport = isTracker && state.trackerNeedsReport;
-    if (ui.trackerReportSection.classList.contains('is-needed') !== needsReport) {
-      ui.trackerReportSection.classList.toggle('is-needed', needsReport);
-      ui.trackerReportSection.querySelector('details').open = needsReport;
-    }
-    ui.trackerCopyMediaInfoBtn.disabled = !isTracker || !state.trackerMediaInfoText;
+    updateTrackerMediaInfo(isTracker);
     if (!state.targetPath) {
       updateMediaReport();
       ui.renamePlanList.innerHTML = '';
@@ -337,22 +351,6 @@ export function createRenameFlow({
         .map(([label, key, value]) => ({ label, key, value, link: idLinks[key](value), currentLink: idLinks[key](attrs[key]) }));
       renderTrackerReview({ form, title: baseName, ids });
 
-      if (state.mediaInfo || state.trackerMediaInfoText) {
-        const infoHeader = document.createElement('div');
-        infoHeader.className = 'plan-label-row tracker-mediainfo';
-
-        const infoLabel = document.createElement('div');
-        infoLabel.className = 'plan-label';
-        infoLabel.textContent = 'MediaInfo (sintetico)';
-
-        infoHeader.appendChild(infoLabel);
-        ui.trackerResult.appendChild(infoHeader);
-
-        const info = document.createElement('pre');
-        info.className = 'plan-mediainfo tracker-mediainfo';
-        info.textContent = buildMediaInfoShort();
-        ui.trackerResult.appendChild(info);
-      }
       return;
     }
 
@@ -510,6 +508,7 @@ export function createRenameFlow({
     updateRenamePlan,
     refreshPreview,
     schedulePreview,
-    showMediaInfoReport
+    showMediaInfoReport,
+    setReportFormOpen
   };
 }

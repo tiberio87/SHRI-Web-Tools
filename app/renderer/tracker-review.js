@@ -147,7 +147,7 @@ export function compareFields({ attrs, name, fileName = '', title, form, mapping
 }
 
 // Cosa manca oltre ai campi, in base al regolamento.
-export function getReviewNotes({ attrs, isItalian = false, description, screenshots, needsMediaInfo, form, overview, hasBdInfo, video, ruleNotes = '', titleNotes = [] }) {
+export function getReviewNotes({ attrs, isItalian = false, newMediaInfo = '', description, screenshots, needsMediaInfo, form, overview, hasBdInfo, video, ruleNotes = '', titleNotes = [] }) {
   const notes = [];
   const add = (status, text) => notes.push({ status, text });
   const shots = screenshots.filter((shot) => !shot.menu);
@@ -167,16 +167,18 @@ export function getReviewNotes({ attrs, isItalian = false, description, screensh
   }
   if (hasBdInfo && !attrs.bd_info) {
     add('wrong', 'Manca il BDInfo nel suo campo (11.2.2).');
+  } else if (newMediaInfo) {
+    add('wrong', 'Il MediaInfo sul tracker va sostituito: copia quello nuovo dalla sezione MediaInfo (11.1.5).');
   } else if (!hasBdInfo && !attrs.media_info) {
     add('wrong', needsMediaInfo
-      ? 'Manca il MediaInfo (11.1.5): crealo dal rapporto qui sopra o copialo dal file.'
-      : 'Manca il MediaInfo (11.1.5): quello creato si prende con "Copia MediaInfo".');
+      ? 'Manca il MediaInfo (11.1.5): incollalo nel riquadro qui sopra.'
+      : 'Manca il MediaInfo (11.1.5).');
   } else if (form.format === 'Encode' && /x26[45]/i.test(video?.Encoded_Library || video?.Writing_library || form.videoCodec || '')
     && attrs.media_info && !/^\s*(?:Encoding settings|Impostazioni compressione)\s*:/im.test(attrs.media_info)) {
     add('check', 'Nel MediaInfo manca "Encoding settings", obbligatorio per gli Encode (11.2.5).');
   }
-  if (isItalian) {
-    add('check', 'Il MediaInfo è in italiano: "Copia MediaInfo" copia la versione in inglese.');
+  if (isItalian && !newMediaInfo) {
+    add('check', 'Il MediaInfo è in italiano: nella sezione MediaInfo trovi la versione in inglese da copiare.');
   }
   if (description.lacksPlot && overview) {
     add('check', 'Nella descrizione manca la trama: il nuovo BBCode la contiene.');

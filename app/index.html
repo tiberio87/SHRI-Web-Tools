@@ -165,25 +165,13 @@
           <div class="tracker-url-row">
             <input id="trackerUrlInput" type="text" placeholder="https://shareisland.org/torrents/123" />
             <button id="trackerAnalyzeBtn" class="primary" type="button">Analizza</button>
+            <button id="trackerResetBtn" class="secondary tracker-only" type="button" title="Chiude questo torrent e svuota i campi: sul tracker non cambia nulla">Azzera</button>
           </div>
           <div class="hint">Incolla il link del torrent e premi Analizza: vedi cosa correggere sul tracker e hai titolo e BBCode pronti.</div>
-          <div class="action-row">
+          <div class="action-row tracker-only">
             <button id="bbcodePreviewBtn" class="secondary" type="button">Anteprima BBCode</button>
             <button id="bbcodeDirectCopyBtn" class="secondary" type="button">Copia BBCode</button>
-            <button id="trackerCopyMediaInfoBtn" class="secondary" type="button" disabled>Copia MediaInfo</button>
           </div>
-        </section>
-
-        <section class="section" id="trackerReportSection" data-in="analisi">
-          <details class="report-converter">
-            <summary><h2><span class="report-missing">MediaInfo mancante</span><span class="report-free">Converti un MediaInfo</span></h2></summary>
-            <div class="hint report-missing">Incolla il MediaInfo del file, anche in italiano, il rapporto AVInaptic o, per un disco, il BDInfo: completa titolo e BBCode.</div>
-            <div class="hint report-free">Incolla un MediaInfo in italiano o un rapporto AVInaptic: diventa un MediaInfo in inglese, già copiato.</div>
-            <textarea id="trackerReportInput" class="tracker-report" rows="8" spellcheck="false" aria-label="MediaInfo o rapporto AVInaptic"></textarea>
-            <div class="action-row">
-              <button id="trackerReportBtn" class="primary" type="button"><span class="report-missing">Crea MediaInfo</span><span class="report-free">Converti e copia</span></button>
-            </div>
-          </details>
         </section>
 
         <section class="empty-source" data-in="upload mkv">
@@ -196,6 +184,25 @@
             <h2>Risultato</h2>
           </div>
           <div id="trackerResult" class="plan-list"></div>
+        </section>
+
+        <section class="section" id="trackerMediaInfoSection" data-in="analisi">
+          <div class="section-header">
+            <h2 id="trackerMediaInfoTitle">MediaInfo</h2>
+            <div class="section-actions">
+              <button id="trackerOpenMediaInfoBtn" class="secondary small" type="button">Apri</button>
+              <button id="trackerCopyMediaInfoBtn" class="secondary small" type="button">Copia</button>
+              <button id="trackerReplaceBtn" class="secondary small" type="button" aria-controls="trackerReportForm" aria-expanded="false">Sostituisci</button>
+            </div>
+          </div>
+          <div id="trackerReportForm" class="hidden">
+            <div class="hint">Incolla il MediaInfo del file, anche in italiano, il rapporto AVInaptic o, per un disco, il BDInfo: titolo, dettagli e BBCode si aggiornano.</div>
+            <textarea id="trackerReportInput" class="tracker-report" rows="8" spellcheck="false" aria-label="MediaInfo, rapporto AVInaptic o BDInfo"></textarea>
+            <div class="action-row">
+              <button id="trackerReportBtn" class="primary" type="button">Aggiorna analisi</button>
+            </div>
+          </div>
+          <pre id="trackerMediaInfoSummary" class="plan-mediainfo"></pre>
         </section>
 
         <section class="section hidden" id="mediaReportSection" data-in="upload">
@@ -323,9 +330,9 @@
 
         <section class="section rename-section" data-in="upload analisi">
           <div class="section-header">
-            <h2>MediaInfo &amp; Dettagli</h2>
+            <h2><span data-in="upload">MediaInfo &amp; </span>Dettagli</h2>
             <div class="section-actions">
-              <div id="mediaInfoBadge" class="status status-slot hidden">Apri MediaInfo</div>
+              <div id="mediaInfoBadge" class="status status-slot hidden" data-in="upload">Apri MediaInfo</div>
             </div>
           </div>
           <div class="row format-row" id="formatRow">

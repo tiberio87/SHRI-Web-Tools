@@ -114,6 +114,10 @@ test('regole: screenshot, MediaInfo, trama ed Encoding settings', () => {
   assert.match(notes({ screenshots: [shot(1), shot(2), shot(3, { ok: false }), shot(4, { menu: true })] }).join(), /wrong Uno screenshot non si apre.*wrong Screenshot: 2/);
   assert.match(notes({ attrs: {}, needsMediaInfo: true }).join(), /wrong Manca il MediaInfo/);
   assert.match(notes({ attrs: { media_info: 'General' } }).join(), /check .*Encoding settings/);
+  // Sostituito dall'utente: conta quello nuovo, che sul tracker va ancora copiato.
+  const replaced = notes({ attrs: { media_info: 'General' }, isItalian: true, newMediaInfo: 'General' }).join();
+  assert.match(replaced, /wrong Il MediaInfo sul tracker va sostituito/);
+  assert.doesNotMatch(replaced, /italiano/);
   assert.match(notes({ hasBdInfo: true }).join(), /wrong Manca il BDInfo/);
   assert.equal(describeOutcome([{ status: 'wrong' }, { status: 'missing' }, { status: 'check' }]).text, '2 cose da correggere, una da controllare');
 });

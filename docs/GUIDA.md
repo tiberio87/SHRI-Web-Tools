@@ -166,16 +166,18 @@ Le statistiche sono separate dallo Storico: svuotarlo non le cambia, e azzerarle
 - **Vecchia descrizione**: screenshot, menu del disco, note di rilascio, note aggiuntive e dati dell'encode passano nel nuovo BBCode. Le immagini che non si aprono più restano fuori. Se la descrizione non segue il nostro modello si riprendono solo gli screenshot; **Vedi la descrizione attuale** mostra il testo originale.
 - Le correzioni si riportano a mano sul tracker.
 - Se gli ID del torrent non corrispondono al titolo si apre una finestra in cui **scegliere il film o la serie giusta**.
-- Di un **disco** si legge il BDInfo del torrent; se manca si può incollare nel riquadro "MediaInfo mancante".
+- Di un **disco** si legge il BDInfo del torrent; se manca si può incollare nella sezione MediaInfo.
 - Al termine dell'analisi si apre il **modal BBCode** con i tasti:
   - **Modifica** — abilita la modifica diretta del testo
   - **Anteprima** — rendering visivo del BBCode
   - **Copia** — copia negli appunti
-- **MediaInfo in italiano**: se il torrent ne ha uno viene tradotto in inglese da solo e **Copia MediaInfo** copia la versione tradotta. Cambiano voci, unità, numeri e lingue; titoli, nomi dei file e impostazioni di compressione restano identici. Per un testo preso altrove c'è **Converti un MediaInfo**, che funziona anche senza analizzare un torrent.
-- **Torrent senza MediaInfo**: lo stesso riquadro si apre da solo e accetta un MediaInfo o il rapporto AVInaptic, in italiano o in inglese. **Crea MediaInfo** lo converte e completa titolo e BBCode, con precedenza su tipo e categoria scelti sul tracker; **Copia MediaInfo** copia il testo. Vanno bene anche i rapporti copiati senza parentesi e due punti. Lingue, sottotitoli e capitoli ci sono se il rapporto li riporta; se non dice la lingua, come negli AVI, la prima traccia audio è indicata come italiana; il resto che manca resta fuori, e l'ultima riga ricorda da dove viene.
+- **Sezione MediaInfo**: riassunto, **Apri** per il testo completo, **Copia** e **Sostituisci**. Con Sostituisci incolli un altro MediaInfo, un rapporto AVInaptic o un BDInfo e titolo, tipo, dettagli e BBCode si aggiornano; il risultato ricorda di cambiarlo anche sul tracker. Per tornare a quello del torrent premi di nuovo **Analizza**.
+- **MediaInfo in italiano**: viene tradotto in inglese da solo, anche quando lo incolli, e **Copia** copia la versione tradotta. Cambiano voci, unità, numeri e lingue; titoli, nomi dei file e impostazioni di compressione restano identici.
+- **Torrent senza MediaInfo**: la sezione passa in cima, già aperta. Il testo incollato ha la precedenza su tipo e categoria scelti sul tracker. Vanno bene anche i rapporti AVInaptic copiati senza parentesi e due punti. Lingue, sottotitoli e capitoli ci sono se il rapporto li riporta; se non dice la lingua, come negli AVI, la prima traccia audio è indicata come italiana; il resto che manca resta fuori, e l'ultima riga ricorda da dove viene.
+- **Azzera** chiude il torrent e svuota i campi, senza toccare il tracker. Chiede conferma solo se hai modificato qualcosa a mano.
 - **Titolo dei vecchi AVI**: BDRip diventa `BluRay`, DVDRip `PAL DVD` o `NTSC DVD` secondo il framerate, HDTV, SATRip, DTTRip e simili restano come sono. Codec XviD o DivX, risoluzione 360p fino a 640x360.
 - Il footer del BBCode generato da analisi riporta `Edited by SHRI-Tools vX.X.X` per distinguerlo da una descrizione creata ex novo.
-- Il **pulsante Anteprima BBCode** nell'area azioni principali apre lo stesso modal in qualsiasi momento, anche senza passare dall'analisi tracker.
+- **Anteprima BBCode** riapre la stessa finestra finché il torrent è aperto.
 
 ### 4. Generazione Screenshot
 - Cattura automatica dei frame tramite FFmpeg con tempi ottimizzati.

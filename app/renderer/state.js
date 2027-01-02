@@ -40,6 +40,8 @@ export const state = {
   trackerDescription: null,
   trackerMediaInfoText: '',
   trackerNeedsReport: false,
+  trackerMediaInfoReplaced: false,
+  hasUserEdits: false,
   trackerRelease: null,
   trackerFileName: '',
   trackerIsPack: false

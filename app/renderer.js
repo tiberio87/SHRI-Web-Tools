@@ -248,6 +248,7 @@ function resetMetadataInputs() {
 }
 
 function resetAllInputs(options = {}) {
+  state.hasUserEdits = false;
   resetMetadataInputs();
 
   if (ui.typeSelect) {
@@ -421,6 +422,8 @@ function resetSource() {
   state.trackerName = '';
   state.trackerData = null;
   state.trackerMediaInfoText = '';
+  state.trackerMediaInfoReplaced = false;
+  state.trackerNeedsReport = false;
 
   setSelectedPath('');
   setScanHint('', '');
@@ -1828,6 +1831,7 @@ function renderTrackerReview({ form, title, ids }) {
       description,
       screenshots: state.screenshots,
       needsMediaInfo: state.trackerNeedsReport,
+      newMediaInfo: state.trackerMediaInfoReplaced ? state.trackerMediaInfoText : '',
       form,
       overview: state.metadata?.tmdbOverview,
       hasBdInfo: uploadKit.shouldUseBdInfo(form),
@@ -1873,6 +1877,7 @@ const renameFlow = createRenameFlow({
 });
 
 ({ refreshPreview, schedulePreview, showMediaInfoReport } = renameFlow);
+const { setReportFormOpen } = renameFlow;
 
 function openDisambiguationModal(candidates, { intro = 'Sono stati trovati più titoli su TMDB. Seleziona quello corretto:', cancel = 'Usa il primo trovato' } = {}) {
   const modal = document.getElementById('disambiguationModal');
@@ -2002,7 +2007,41 @@ if (ui.bbcodePreviewBtn) {
 }
 
 ui.trackerCopyMediaInfoBtn.addEventListener('click', () => {
-  copyToClipboard(state.trackerMediaInfoText, 'MediaInfo copiato.');
+  copyToClipboard(state.trackerMediaInfoText || state.bdInfoRaw, `${state.trackerMediaInfoText ? 'MediaInfo' : 'BDInfo'} copiato.`);
+});
+
+ui.trackerOpenMediaInfoBtn.addEventListener('click', () => showMediaInfoReport());
+
+ui.trackerReplaceBtn.addEventListener('click', () => {
+  const isOpen = ui.trackerReportForm.classList.contains('hidden');
+  setReportFormOpen(isOpen);
+  ui.trackerReportInput.value = '';
+  if (isOpen) {
+    ui.trackerReportInput.focus();
+  }
+});
+
+// data-manual lo mettono anche i valori rilevati: qui contano solo le scelte dell'utente.
+const noteUserEdit = (event) => {
+  if (event.isTrusted && state.kind === 'tracker' && event.target.closest(event.type === 'click' ? '.dropdown-item' : '[data-in="upload analisi"]')) {
+    state.hasUserEdits = true;
+  }
+};
+document.querySelector('.workspace-body').addEventListener('input', noteUserEdit);
+document.querySelector('.workspace-body').addEventListener('click', noteUserEdit, true);
+
+// Chiede conferma solo se andrebbe perso qualcosa scritto a mano.
+ui.trackerResetBtn.addEventListener('click', async () => {
+  const hasEdits = state.trackerMediaInfoReplaced || ui.trackerReportInput.value.trim() || uploadKit.hasUploadTitleOverride()
+    || state.hasUserEdits;
+  if (hasEdits && !(await openConfirmModal('Le modifiche fatte a mano in questa analisi vanno perse. Sul tracker non cambia nulla.', { title: 'Azzerare l’analisi?', okLabel: 'Azzera' }))) {
+    return;
+  }
+  ui.trackerUrlInput.value = '';
+  ui.trackerReportInput.value = '';
+  resetSource();
+  window.scrollTo(0, 0);
+  ui.trackerUrlInput.focus();
 });
 
 if (ui.bbcodeDirectCopyBtn) {
@@ -2035,12 +2074,12 @@ if (ui.bbcodeRenderPreviewBtn) {
 
 const trackerAnalysis = createTrackerAnalysis({
   ui,
+  setReportFormOpen,
   state,
   metadataTools,
   loadSettings,
   logDebug,
   showToast,
-  copyToClipboard,
   resetAllInputs,
   applyNameTags,
   setSelectedPath,
@@ -2276,6 +2315,8 @@ async function loadPath(targetPath) {
   state.trackerName = '';
   state.trackerData = null;
   state.trackerMediaInfoText = '';
+  state.trackerMediaInfoReplaced = false;
+  state.trackerNeedsReport = false;
   logDebug('scanPath result', {
     kind: scan.kind,
     mainVideo: scan.mainVideo,

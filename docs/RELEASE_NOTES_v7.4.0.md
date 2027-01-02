@@ -1,0 +1,14 @@
+# SHRI Web Tools 7.4.0
+
+Analisi e modifica è più ordinata.
+
+- **Azzera**: chiude il torrent analizzato e svuota i campi, senza toccare il tracker. Chiede conferma solo se hai modificato qualcosa a mano.
+- **Una sola sezione MediaInfo**, visibile con un torrent aperto: riassunto, Apri, Copia e Sostituisci.
+- **Sostituisci**: incolli un altro MediaInfo, anche in italiano, un rapporto AVInaptic o un BDInfo, e titolo, tipo, dettagli e BBCode si aggiornano. Il risultato ricorda di cambiarlo anche sul tracker.
+- Se il torrent non ha il MediaInfo, la sezione passa in cima già aperta.
+- I pulsanti BBCode compaiono solo con un torrent aperto.
+- **Tolto "Converti un MediaInfo"** senza torrent: la traduzione in inglese avviene da sola nell'analisi.
+
+## Aggiornare
+
+Scarica la nuova immagine e riavvia il contenitore. Impostazioni e cronologia restano. Chi arriva dalla 6.4.0 o precedente deve riattivare Radarr e Sonarr nelle Impostazioni.

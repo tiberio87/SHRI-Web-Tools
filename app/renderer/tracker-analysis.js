@@ -287,7 +287,6 @@ export function createTrackerAnalysis({
   loadSettings,
   logDebug,
   showToast,
-  copyToClipboard,
   resetAllInputs,
   applyNameTags,
   setSelectedPath,
@@ -301,7 +300,8 @@ export function createTrackerAnalysis({
   chooseTitle,
   setIfAuto,
   setInputAuto,
-  refreshUploadDescription
+  refreshUploadDescription,
+  setReportFormOpen
 }) {
   const openModal = () => {
     if (!ui.trackerModal) {
@@ -325,6 +325,7 @@ export function createTrackerAnalysis({
       return;
     }
     ui.trackerAnalyzeBtn.disabled = isLoading;
+    ui.trackerResetBtn.disabled = isLoading;
     ui.trackerAnalyzeBtn.textContent = isLoading ? 'Analisi…' : 'Analizza';
   };
 
@@ -354,14 +355,23 @@ export function createTrackerAnalysis({
     return release;
   }
 
+  function finishReport() {
+    state.trackerMediaInfoReplaced = true;
+    state.lastAutoSuggestKey = '';
+    ui.trackerReportInput.value = '';
+    setReportFormOpen(false);
+  }
+
   // Il rapporto descrive il file vero: vince su tipo, categoria e nome scelti sul tracker,
   // e anche su quanto già scritto nei campi che riempie.
   async function handleReport() {
     const text = ui.trackerReportInput.value.trim();
     // Di un disco si incolla il BDInfo.
-    if (state.kind === 'tracker' && state.trackerNeedsReport && /^\s*(?:\*\s*)?(?:Disc (?:Title|Label|Size)|Playlist)\s*:/im.test(text)) {
+    if (/^\s*(?:\*\s*)?(?:Disc (?:Title|Label|Size)|Playlist)\s*:/im.test(text)) {
+      setMediaInfoText('', '');
       state.bdInfoRaw = text;
       state.bdInfoParsed = null;
+      finishReport();
       metadataTools.fillFromTrackerBdInfo();
       updateVisibility();
       schedulePreview();
@@ -375,12 +385,6 @@ export function createTrackerAnalysis({
       showToast('Testo non riconosciuto: serve un MediaInfo o un rapporto AVInaptic con la traccia video.', 'warning');
       return;
     }
-    // Senza un torrent a cui manca il MediaInfo si converte e basta.
-    if (state.kind !== 'tracker' || !state.trackerNeedsReport) {
-      ui.trackerReportInput.value = mediaInfoText;
-      copyToClipboard(mediaInfoText, 'MediaInfo in inglese copiato.');
-      return;
-    }
     const reportName = tracks.find((track) => track['@type'] === 'General')?.Complete_name || '';
     const names = [reportName, state.trackerFileName, state.trackerName].filter(Boolean);
     for (const input of [ui.formatSelect, ui.sourceInput, ui.resolutionInput, ui.videoCodecInput, ui.audioCodecInput, ui.audioChannelsInput, ui.languageTagInput]) {
@@ -388,6 +392,7 @@ export function createTrackerAnalysis({
     }
     ui.languageTagInput.value = '';
     setMediaInfoText(mediaInfoText, reportName);
+    finishReport();
     applyRelease(names, true);
     applyNameTags(names);
     metadataTools.fillFromMediaInfo();
@@ -411,7 +416,7 @@ export function createTrackerAnalysis({
     updateVisibility();
     schedulePreview();
     refreshUploadDescription?.();
-    showToast('MediaInfo creato.', 'success');
+    showToast('Analisi aggiornata con il nuovo MediaInfo.', 'success');
   }
 
   async function applyTrackerData(link, payload) {
@@ -442,7 +447,9 @@ export function createTrackerAnalysis({
     const { mediaInfo } = state;
     // Un disco ha il BDInfo al posto del MediaInfo.
     state.trackerNeedsReport = !mediaInfo && !attrs.bd_info;
+    state.trackerMediaInfoReplaced = false;
     ui.trackerReportInput.value = '';
+    setReportFormOpen(state.trackerNeedsReport);
     state.trackerData = payload;
     state.trackerId = payload?.id || '';
     state.trackerName = name;

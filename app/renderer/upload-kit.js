@@ -2992,6 +2992,7 @@ ${linksSection}${useBdInfo ? bdinfoSection : mediainfoSection}${releaseNotesSect
       ui.bbcodePreviewModal.classList.remove('hidden');
     },
     syncUploadTitleOverride,
+    hasUploadTitleOverride: () => Boolean(uploadTitleOverride),
     resetUploadTitleState() {
       uploadTitleOverride = '';
       uploadTitleBase = '';

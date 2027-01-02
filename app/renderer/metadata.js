@@ -1108,7 +1108,7 @@ export function createMetadataTools(deps) {
         lines.push(`Format          : ${formatLine}`);
       }
       if (width && height) {
-        lines.push(`Risoluzione     : ${width}x${height}`);
+        lines.push(`Risoluzione     : ${String(width).replace(/\D/g, '')}x${String(height).replace(/\D/g, '')}`);
       }
       if (bitDepth) {
         lines.push(`Bit depth       : ${bitDepth}`);
