@@ -161,7 +161,7 @@ Le statistiche sono separate dallo Storico: svuotarlo non le cambia, e azzerarle
 - **Confronto campo per campo** fra il tracker e i valori giusti: titolo, categoria, tipo, risoluzione, stagione, episodio e ID. Un tocco su un valore lo copia, la freccia ↗ apre la pagina dell'ID, la casella segna ciò che hai già corretto. I campi a posto stanno chiusi in fondo.
   - Il tracker non comunica stagione ed episodio: l'app indica il valore atteso, da controllare nel modulo.
   - Il tipo scelto sul tracker viene messo in dubbio se il nome del file dice altro.
-  - `BD Untouched` e `VU` nel nome del file o del torrent indicano un Remux, come da regolamento, a meno che i file siano quelli di un disco (BDMV, ISO).
+  - `BD Untouched` e `VU` nel nome del file o del torrent indicano un Remux da BluRay (UHD BluRay in 2160p), come da regolamento, a meno che i file siano quelli di un disco (BDMV, ISO).
   - Fra gli ID vale il TMDB, e da lì si ricava l'IMDb. Se il TMDB è di un altro titolo si usa l'IMDb.
 - **Controllo delle regole**: almeno 3 screenshot che si aprono ancora, MediaInfo o BDInfo presente, "Encoding settings" negli Encode, audio italiano, contenitore MKV, trama.
 - **Vecchia descrizione**: screenshot, menu del disco, note di rilascio, note aggiuntive e dati dell'encode passano nel nuovo BBCode. Le immagini che non si aprono più restano fuori. Se la descrizione non segue il nostro modello si riprendono solo gli screenshot; **Vedi la descrizione attuale** mostra il testo originale.

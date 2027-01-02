@@ -212,7 +212,10 @@ function inferRelease({ type = '', resolution = '', names = [], files = [], vide
     format = format === 'WEB-DL' ? 'WEBRip' : 'Encode';
   }
   // Un disco in alta definizione è un Blu-ray anche se il nome non lo dice.
-  if ((format === 'Full Disc' || (isUntouched && format === 'Remux')) && !source) {
+  if (isUntouched && format === 'Remux' && !source) {
+    source = /^2160/.test(resolution) || names.some((name) => /\b(?:2160p|UHD)\b/i.test(name)) ? 'UHD BluRay' : 'BluRay';
+  }
+  if (format === 'Full Disc' && !source) {
     source = /^2160/.test(resolution) ? 'UHD BluRay' : /^(?:1080|720)/.test(resolution) ? 'BluRay' : '';
   }
   return { format: format || (source ? 'Encode' : type), source };
@@ -364,8 +367,8 @@ function detectFormatFromMediaInfo(mediaInfo, baseName, { service, source } = {}
     return withDebug({
       value: 'Remux',
       reason: 'Rilevato da parsing del nome file: marker UNTOUCHED/VU',
-      source: '',
-      sourceReason: ''
+      source: isUhd || /\b(?:2160p|UHD)\b/i.test(baseName) ? 'UHD BluRay' : 'BluRay',
+      sourceReason: 'BD Untouched e VU vengono da un Blu-ray'
     });
   }
 

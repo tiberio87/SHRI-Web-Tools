@@ -32,6 +32,8 @@ test('BD Untouched e VU sono Remux anche se sul tracker il tipo è Full Disc', a
     assert.equal(detectFormatFromName(name), 'Remux', name);
   }
   assert.equal(infer('Film BD Untouched', { type: 'Encode' }).format, 'Remux');
+  assert.equal(infer('Film VU', { resolution: '' }).source, 'BluRay', 'sorgente anche senza risoluzione');
+  assert.equal(infer('Film 2160p VU', { resolution: '' }).source, 'UHD BluRay');
   // Un disco vero si vede dai file.
   assert.equal(infer('Film BD Untouched', { files: ['Film/BDMV/STREAM/00001.m2ts'] }).format, 'Full Disc');
   assert.equal(infer('Film BD Untouched', { files: ['Film.iso'] }).format, 'Full Disc');
