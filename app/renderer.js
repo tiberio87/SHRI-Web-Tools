@@ -50,6 +50,7 @@ import { createMkvTagger } from './renderer/mkv-tagger.js';
 import { initNavigation, showSettingsPage } from './renderer/navigation.js';
 import { createUploadOptions } from './renderer/upload-options.js';
 import { compareFields, createTrackerReview, describeKept, getReviewNotes } from './renderer/tracker-review.js';
+import { isItalianMediaInfo } from './renderer/mediainfo-english.js';
 import { createIdLink } from './renderer/id-link.js';
 import { createReleaseCard } from './renderer/release-card.js';
 import { pickPath } from './renderer/file-picker.js';
@@ -1800,6 +1801,7 @@ function renderTrackerReview({ form, title, ids }) {
     }),
     notes: getReviewNotes({
       attrs,
+      isItalian: isItalianMediaInfo(attrs.media_info),
       description,
       screenshots: state.screenshots,
       needsMediaInfo: state.trackerNeedsReport,
@@ -2012,6 +2014,7 @@ const trackerAnalysis = createTrackerAnalysis({
   loadSettings,
   logDebug,
   showToast,
+  copyToClipboard,
   resetAllInputs,
   applyNameTags,
   setSelectedPath,

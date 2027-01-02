@@ -174,15 +174,16 @@
           </div>
         </section>
 
-        <section class="section hidden" id="trackerReportSection" data-in="analisi">
-          <div class="section-header">
-            <h2>MediaInfo mancante</h2>
-          </div>
-          <div class="hint">Incolla il rapporto AVInaptic del file: diventa un MediaInfo e completa titolo e BBCode.</div>
-          <textarea id="trackerReportInput" class="tracker-report" rows="8" spellcheck="false" aria-label="Rapporto AVInaptic" placeholder="[ Info sul file ]"></textarea>
-          <div class="action-row">
-            <button id="trackerReportBtn" class="primary" type="button">Crea MediaInfo</button>
-          </div>
+        <section class="section" id="trackerReportSection" data-in="analisi">
+          <details class="report-converter">
+            <summary><h2><span class="report-missing">MediaInfo mancante</span><span class="report-free">Converti un MediaInfo</span></h2></summary>
+            <div class="hint report-missing">Incolla il MediaInfo del file, anche in italiano, o il rapporto AVInaptic: completa titolo e BBCode.</div>
+            <div class="hint report-free">Incolla un MediaInfo in italiano o un rapporto AVInaptic: diventa un MediaInfo in inglese, già copiato.</div>
+            <textarea id="trackerReportInput" class="tracker-report" rows="8" spellcheck="false" aria-label="MediaInfo o rapporto AVInaptic"></textarea>
+            <div class="action-row">
+              <button id="trackerReportBtn" class="primary" type="button"><span class="report-missing">Crea MediaInfo</span><span class="report-free">Converti e copia</span></button>
+            </div>
+          </details>
         </section>
 
         <section class="empty-source" data-in="upload mkv">

@@ -1,6 +1,7 @@
 import { LANG_MAP } from './constants.js';
 import { getVideoTrack, normalizeLangTag, getTrackChannels, getTrackLang, mapAudioCodec, mapVideoCodec, scoreAudioTrack, orderAudioLangsByQuality } from './media-utils.js';
 import { convertAvinapticReport, isAvinapticReport } from './avinaptic.js';
+import { toEnglishMediaInfo } from './mediainfo-english.js';
 import { checkImages, parseDescription } from './tracker-review.js';
 import { extractRegionFromName, inferRelease } from './parsing-tools.js';
 
@@ -285,6 +286,7 @@ export function createTrackerAnalysis({
   loadSettings,
   logDebug,
   showToast,
+  copyToClipboard,
   resetAllInputs,
   applyNameTags,
   setSelectedPath,
@@ -325,7 +327,8 @@ export function createTrackerAnalysis({
   };
 
   // Un AVI non dice la lingua dell'unica traccia: se è scritta nel nome vale quella.
-  function setMediaInfoText(text, name) {
+  function setMediaInfoText(original, name) {
+    const text = toEnglishMediaInfo(original);
     const mediaInfo = parseMediaInfoText(text);
     const audio = (mediaInfo?.media.track || []).filter((track) => track['@type'] === 'Audio');
     const langs = extractLangsFromName(name);
@@ -353,10 +356,16 @@ export function createTrackerAnalysis({
   // e anche su quanto già scritto nei campi che riempie.
   async function handleReport() {
     const text = ui.trackerReportInput.value.trim();
-    const mediaInfoText = isAvinapticReport(text) ? convertAvinapticReport(text) : text;
+    const mediaInfoText = isAvinapticReport(text) ? convertAvinapticReport(text) : toEnglishMediaInfo(text);
     const tracks = parseMediaInfoText(mediaInfoText)?.media.track || [];
     if (!tracks.some((track) => track['@type'] === 'Video')) {
-      showToast('Non è un rapporto AVInaptic completo: manca la sezione "Traccia video".', 'warning');
+      showToast('Testo non riconosciuto: serve un MediaInfo o un rapporto AVInaptic con la traccia video.', 'warning');
+      return;
+    }
+    // Senza un torrent a cui manca il MediaInfo si converte e basta.
+    if (state.kind !== 'tracker' || !state.trackerNeedsReport) {
+      ui.trackerReportInput.value = mediaInfoText;
+      copyToClipboard(mediaInfoText, 'MediaInfo in inglese copiato.');
       return;
     }
     const reportName = tracks.find((track) => track['@type'] === 'General')?.Complete_name || '';

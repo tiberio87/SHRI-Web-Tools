@@ -255,7 +255,11 @@ export function createRenameFlow({
 
   async function updateRenamePlan() {
     const isTracker = Boolean(state.targetPath) && state.kind === 'tracker';
-    ui.trackerReportSection.classList.toggle('hidden', !isTracker || !state.trackerNeedsReport);
+    const needsReport = isTracker && state.trackerNeedsReport;
+    if (ui.trackerReportSection.classList.contains('is-needed') !== needsReport) {
+      ui.trackerReportSection.classList.toggle('is-needed', needsReport);
+      ui.trackerReportSection.querySelector('details').open = needsReport;
+    }
     ui.trackerCopyMediaInfoBtn.disabled = !isTracker || !state.trackerMediaInfoText;
     if (!state.targetPath) {
       updateMediaReport();

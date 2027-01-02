@@ -143,7 +143,7 @@ export function compareFields({ attrs, name, fileName = '', title, form, mapping
 }
 
 // Cosa manca oltre ai campi, in base al regolamento.
-export function getReviewNotes({ attrs, description, screenshots, needsMediaInfo, form, overview, hasBdInfo, video, ruleNotes = '', titleNotes = [] }) {
+export function getReviewNotes({ attrs, isItalian = false, description, screenshots, needsMediaInfo, form, overview, hasBdInfo, video, ruleNotes = '', titleNotes = [] }) {
   const notes = [];
   const add = (status, text) => notes.push({ status, text });
   const shots = screenshots.filter((shot) => !shot.menu);
@@ -168,8 +168,11 @@ export function getReviewNotes({ attrs, description, screenshots, needsMediaInfo
       ? 'Manca il MediaInfo (11.1.5): crealo dal rapporto qui sopra o copialo dal file.'
       : 'Manca il MediaInfo (11.1.5): quello creato si prende con "Copia MediaInfo".');
   } else if (form.format === 'Encode' && /x26[45]/i.test(video?.Encoded_Library || video?.Writing_library || form.videoCodec || '')
-    && attrs.media_info && !/^\s*Encoding settings\s*:/im.test(attrs.media_info)) {
+    && attrs.media_info && !/^\s*(?:Encoding settings|Impostazioni compressione)\s*:/im.test(attrs.media_info)) {
     add('check', 'Nel MediaInfo manca "Encoding settings", obbligatorio per gli Encode (11.2.5).');
+  }
+  if (isItalian) {
+    add('check', 'Il MediaInfo è in italiano: "Copia MediaInfo" copia la versione in inglese.');
   }
   if (description.lacksPlot && overview) {
     add('check', 'Nella descrizione manca la trama: il nuovo BBCode la contiene.');

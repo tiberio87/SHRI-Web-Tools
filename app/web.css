@@ -2920,3 +2920,20 @@ body:has(#uploadWizardModal:not(.hidden)) .toast {
   font-size: 13px;
   color: var(--muted);
 }
+
+.report-converter summary {
+  cursor: pointer;
+}
+
+.report-converter summary h2 {
+  display: inline;
+}
+
+.report-converter > :not(summary) {
+  margin-top: 10px;
+}
+
+#trackerReportSection:not(.is-needed) .report-missing,
+#trackerReportSection.is-needed .report-free {
+  display: none;
+}
