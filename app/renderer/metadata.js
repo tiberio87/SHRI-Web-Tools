@@ -14,6 +14,7 @@ import {
   mapVideoCodec,
   normalizeLangTag,
   orderAudioLangsByQuality,
+  pickBestItalianAudioFromBdInfo,
   scoreAudioTrack
 } from './media-utils.js';
 import { getParentPath, getPathBaseName, pad2, stripExtension } from './path-utils.js';
@@ -1252,6 +1253,7 @@ export function createMetadataTools(deps) {
       return false;
     };
     let section = '';
+    const summaryAudio = [];
     for (const line of lines) {
       if (!line) {
         continue;
@@ -1275,6 +1277,12 @@ export function createMetadataTools(deps) {
       }
       if (/^AUDIO\s*:/.test(upper)) {
         section = 'audio';
+        // Riassunto: "Audio: Italian / DTS-HD Master Audio / 5.1 / 48 kHz / 2100 kbps".
+        // Diventa una riga della tabella: codec, lingua, bitrate, dettagli.
+        const [language, codec, ...details] = line.replace(/^audio\s*:/i, '').split(' / ').map((part) => part.trim());
+        if (codec) {
+          summaryAudio.push([codec, language, details.find((part) => /kbps/i.test(part)) || '0 kbps', details.join(' / ')].join('   '));
+        }
         continue;
       }
       if (/^SUBTITLES?\s*:/.test(upper)) {
@@ -1353,6 +1361,10 @@ export function createMetadataTools(deps) {
           result.subtitleLines.push(line);
         }
       }
+    }
+    // Il rapporto completo ha già la tabella: il riassunto ripete le stesse tracce.
+    if (!result.audioLines.length) {
+      result.audioLines = summaryAudio;
     }
 
     return result;
@@ -1533,6 +1545,28 @@ export function createMetadataTools(deps) {
     }
   }
 
+  // In Analisi il disco non c'è: video e audio si leggono dal BDInfo del torrent.
+  function fillFromTrackerBdInfo() {
+    fillFromBdInfo();
+    const { videoLine = '', audioLines = [] } = state.bdInfoParsed || {};
+    setInputAuto(ui.videoCodecInput, /AVC|HEVC|VC-1|MPEG-2/i.exec(videoLine)?.[0].toUpperCase());
+    if (!ui.resolutionInput.value) {
+      setInputAuto(ui.resolutionInput, /\b(?:2160|1080|720|576|480)[pi]\b/i.exec(videoLine)?.[0]);
+    }
+    if (/Dolby Vision/i.test(videoLine)) {
+      ui.dvCheckbox.checked = true;
+    }
+    if (/HDR10\+/i.test(videoLine)) {
+      ui.hdr10plusCheckbox.checked = true;
+    } else if (/HDR/i.test(videoLine)) {
+      ui.hdrCheckbox.checked = true;
+    }
+    const audio = pickBestItalianAudioFromBdInfo(audioLines);
+    setInputAuto(ui.audioCodecInput, audio?.codec);
+    setInputAuto(ui.audioChannelsInput, audio?.channels);
+    setInputAuto(ui.audioMetaInput, audio?.isAtmos ? 'Atmos' : '');
+  }
+
   return {
     buildLanguageTag,
     buildBdInfoShort,
@@ -1540,6 +1574,7 @@ export function createMetadataTools(deps) {
     cleanSearchTitle,
     extractGroupTagFromName,
     fillFromBdInfo,
+    fillFromTrackerBdInfo,
     fillFromMediaInfo,
     getHdrTokens,
     getResolution,

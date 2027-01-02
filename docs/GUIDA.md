@@ -162,6 +162,8 @@ Le statistiche sono separate dallo Storico: svuotarlo non le cambia, e azzerarle
 - **Controllo delle regole**: almeno 3 screenshot che si aprono ancora, MediaInfo o BDInfo presente, "Encoding settings" negli Encode, audio italiano, contenitore MKV, trama.
 - **Vecchia descrizione**: screenshot, menu del disco, note di rilascio, note aggiuntive e dati dell'encode passano nel nuovo BBCode. Le immagini che non si aprono più restano fuori. Se la descrizione non segue il nostro modello si riprendono solo gli screenshot; **Vedi la descrizione attuale** mostra il testo originale.
 - Le correzioni si riportano a mano sul tracker.
+- Se gli ID del torrent non corrispondono al titolo si apre una finestra in cui **scegliere il film o la serie giusta**.
+- Di un **disco** si legge il BDInfo del torrent; se manca si può incollare nel riquadro "MediaInfo mancante".
 - Al termine dell'analisi si apre il **modal BBCode** con i tasti:
   - **Modifica** — abilita la modifica diretta del testo
   - **Anteprima** — rendering visivo del BBCode

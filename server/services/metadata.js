@@ -482,6 +482,15 @@ function cleanPayload(payload = {}) {
 
 const tmdbImage = (size, file) => (/^\/[\w-]+\.\w+$/.test(file) ? `https://image.tmdb.org/t/p/${size}${file}` : '');
 
+// Un risultato della ricerca, per la finestra in cui si sceglie il titolo.
+const toCandidate = (item, type) => ({
+  id: item.id,
+  title: item.title || item.name || '',
+  year: extractYear(item.release_date || item.first_air_date || ''),
+  type,
+  posterUrl: tmdbImage('w92', item.poster_path)
+});
+
 // Quello che serve alla scheda mostrata durante l'upload.
 function buildTmdbCard(details) {
   const names = (list) => (Array.isArray(list) ? list : []).map((item) => String(item?.name || '').trim()).filter(Boolean);
@@ -863,14 +872,26 @@ function createMetadata({ getSecret }) {
         } else {
           const results = await tmdbResults;
           first = results[0];
+          const { areTitlesSimilar } = await import('../../app/renderer/title-match.js');
+          const isSimilar = (item) => [item.title || item.name, item.original_title || item.original_name].some((name) => name && areTitlesSimilar(titleGuess, name));
           if (yearGuess && results.length) {
             const targetYear = String(yearGuess);
-            const match = results.find((item) => {
-              const date = item?.first_air_date || item?.release_date || '';
-              return date.startsWith(targetYear);
-            });
-            if (match) {
-              first = match;
+            const sameYear = results.filter((item) => (item?.first_air_date || item?.release_date || '').startsWith(targetYear));
+            first = sameYear.find(isSimilar) || sameYear[0] || first;
+            // Più titoli di quell'anno e nessuno somiglia al nome: si sceglie.
+            if (sameYear.length > 1 && !sameYear.some(isSimilar)) {
+              result.candidates = sameYear.slice(0, 6).map((item) => toCandidate(item, type));
+            }
+          }
+          // Nessun risultato: un seguito numerato può avere un sottotitolo al posto del numero.
+          // Di un episodio si riprova prima con il nome della cartella.
+          if (!results.length) {
+            const { candidates } = await searchTitles(rawPayload);
+            const matching = candidates.filter((item) => yearGuess && Math.abs(yearGuess - item.year) <= 1 && areTitlesSimilar(titleGuess, item.title));
+            if (matching.length === 1) {
+              [first] = matching;
+            } else if (!typeHint.endsWith('episode')) {
+              result.candidates = candidates;
             }
           }
           // Rileva ambiguità: più risultati con anni diversi e nessun anno fornito
@@ -881,13 +902,7 @@ function createMetadata({ getSecret }) {
             );
             if (uniqueYears.size > 1) {
               result.candidates = topResults
-                .map((r) => ({
-                  id: r.id,
-                  title: r.title || r.name || '',
-                  year: extractYear(r.release_date || r.first_air_date || ''),
-                  type,
-                  posterUrl: r.poster_path ? `https://image.tmdb.org/t/p/w92${r.poster_path}` : ''
-                }))
+                .map((item) => toCandidate(item, type))
                 .filter((c) => c.year)
                 .slice(0, 6);
             }
@@ -1116,6 +1131,25 @@ function createMetadata({ getSecret }) {
     return result;
   }
 
+  // Titoli fra cui scegliere. Di un seguito si cerca anche senza il numero:
+  // "Film 2" su TMDB può chiamarsi "Film - Il ritorno".
+  async function searchTitles(rawPayload) {
+    const { title, year, typeHint, preferredLanguage } = cleanPayload(rawPayload);
+    const apiKey = getSecret('tmdbKey');
+    if (!apiKey || !title) {
+      return { ok: true, candidates: [] };
+    }
+    const type = /^(?:tv|anime)/.test(typeHint) ? 'tv' : 'movie';
+    const base = title.replace(/\s+(?:\d|[IVX]+)$/, '');
+    const found = await Promise.all([...new Set([title, base])].flatMap((query) =>
+      [...new Set([year, ''])].map((searchYear) =>
+        fetchTmdbSearch(query, type, apiKey, preferredLanguage, searchYear).then((data) => data?.results || [], () => []))));
+    const byId = new Map(found.flat().map((item) => [item.id, toCandidate(item, type)]));
+    const distance = (candidate) => (year && candidate.year ? Math.min(Math.abs(year - candidate.year), 2) : 2);
+    const candidates = [...byId.values()].filter((item) => item.title).sort((a, b) => distance(a) - distance(b)).slice(0, 8);
+    return { ok: true, candidates };
+  }
+
   // null = da ritentare (manca la chiave o TMDB non risponde), url '' = nessuna locandina.
   async function fetchPoster({ type, id }) {
     const apiKey = getSecret('tmdbKey');
@@ -1133,7 +1167,7 @@ function createMetadata({ getSecret }) {
     }
   }
 
-  return { fetchMetadata, fetchPoster };
+  return { fetchMetadata, fetchPoster, searchTitles };
 }
 
 module.exports = { createMetadata, verifyMetadataKey };

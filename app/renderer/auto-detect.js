@@ -74,9 +74,15 @@ export function createAutoDetectFlow({
       let confirmed = [ui.imdbInput, ui.tvdbInput, ui.malInput].some((input) => input.dataset.manual === 'true' && input.value.trim());
 
       // Disambiguazione: se ci sono più candidati con anni diversi, chiedi all'utente
-      if (data?.candidates?.length > 1 && typeof onAmbiguity === 'function') {
+      // Senza un primo risultato da usare si chiede anche per un solo candidato.
+      const hasFirst = Boolean(data?.tmdbId);
+      const asked = data?.candidates?.length > (hasFirst ? 1 : 0);
+      if (asked) {
         logDebug('fetchMetadata: ambiguità rilevata', { candidates: data.candidates });
-        const chosen = await onAmbiguity(data.candidates);
+        const chosen = await onAmbiguity(data.candidates, hasFirst ? {} : {
+          intro: `TMDB non conosce "${payload.title}"${payload.year ? ` (${payload.year})` : ''}. Scegli il titolo giusto fra quelli simili:`,
+          cancel: 'Nessuno di questi'
+        });
         if (chosen) {
           const disambPayload = { ...payload, forceTmdbId: String(chosen.id), forceTmdbType: chosen.type };
           logDebug('fetchMetadata: disambiguazione', { chosen });
@@ -190,7 +196,7 @@ export function createAutoDetectFlow({
       }
       ui.forgetIdsBtn.classList.toggle('hidden', !guess.known);
       renderFetchStatus(payload, finalData);
-      return { hasMatch: finalHasMatch, data: finalData };
+      return { hasMatch: finalHasMatch, data: finalData, asked };
     } catch (error) {
       ui.fetchBadge.classList.add('hidden');
       setHint(ui.fetchStatus, `Errore: ${error.message || error}`);

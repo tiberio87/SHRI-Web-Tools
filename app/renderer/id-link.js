@@ -14,7 +14,8 @@ export function createIdLink({ label, value, text = String(value), link, classNa
   open.target = '_blank';
   open.rel = 'noopener noreferrer';
   open.className = 'id-open';
-  open.textContent = '↗';
+  // Il selettore finale evita che iPad e iPhone la mostrino come emoji.
+  open.textContent = '↗\uFE0E';
   open.setAttribute('aria-label', `Apri la pagina ${label}`);
   group.append(button, open);
   return group;

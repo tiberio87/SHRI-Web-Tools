@@ -165,3 +165,40 @@ test('metadata: un accesso a TVDB fallito non resta in memoria', async (t) => {
   works = true;
   assert.equal((await fetchMetadata(query)).episodes.length, 1);
 });
+
+test('ricerca titoli: di un seguito cerca anche senza numero, prima l\'anno giusto', async (t) => {
+  const calls = fakeNet(t, {
+    'query=Un+film+2&': () => ({ results: [] }),
+    'query=Un+film&': () => ({ results: [{ id: 1, title: 'Un film', release_date: '2017-01-01' }, { id: 2, title: 'Un film - Il ritorno', release_date: '2021-01-01', poster_path: '/a.jpg' }] })
+  });
+  const { searchTitles } = createMetadata(secrets({ tmdbKey: 'k' }));
+  const { candidates } = await searchTitles({ title: 'Un film 2', year: '2021', typeHint: 'movie' });
+  assert.deepEqual(candidates.map(({ id, year }) => [id, year]), [[2, '2021'], [1, '2017']]);
+  assert.equal(candidates[0].posterUrl, 'https://image.tmdb.org/t/p/w92/a.jpg');
+  assert.equal(calls.length, 4);
+  assert.deepEqual(await createMetadata(secrets({})).searchTitles({ title: 'Un film' }), { ok: true, candidates: [] });
+});
+
+test('metadata: fra i titoli dello stesso anno sceglie quello simile, altrimenti li propone', async (t) => {
+  const film = (id, title, original) => ({ id, title, original_title: original || title, release_date: '2021-05-01' });
+  const films = [film(1, 'Popolare'), film(2, 'Il mio film', 'My Movie')];
+  fakeNet(t, {
+    'query=Mai+visto+2&': () => ({ results: [] }),
+    'query=Mai+visto&': () => ({ results: [film(3, 'Mai visto - Il ritorno')] }),
+    'query=Ignoto+2&': () => ({ results: [] }),
+    'query=Ignoto&': () => ({ results: [{ ...film(4, 'Ignoto'), release_date: '1990-01-01' }] }),
+    '/3/search/movie': () => ({ results: films }),
+    '/3/movie/1?': () => films[0],
+    '/3/movie/2?': () => films[1],
+    '/3/movie/3?': () => film(3, 'Mai visto - Il ritorno')
+  });
+  const { fetchMetadata } = createMetadata(secrets({ tmdbKey: 'k' }));
+  const search = async (title) => {
+    const { tmdbId, candidates } = await fetchMetadata({ title, year: '2021', typeHint: 'movie', preferredLanguage: 'it-IT' });
+    return [tmdbId, candidates?.map(({ id }) => id)];
+  };
+  assert.deepEqual(await search('My Movie'), ['2', undefined]);
+  assert.deepEqual(await search('Tutt altro'), ['1', [1, 2]]);
+  assert.deepEqual(await search('Mai visto 2'), ['3', undefined], 'un seguito con il sottotitolo');
+  assert.deepEqual(await search('Ignoto 2'), ['', [4]], 'un film di un altro anno si propone soltanto');
+});

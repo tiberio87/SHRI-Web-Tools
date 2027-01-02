@@ -115,6 +115,7 @@ window.api = {
 
 
   fetchMetadata: (payload) => post('/metadata', withoutKeys(payload)),
+  searchTitles: (payload) => post('/metadata/search', payload),
   getRememberedIds: (path) => soft(post('/ids', { path }), { ids: null }),
   saveRememberedIds: (path, ids) => soft(post('/ids/save', { path, ids })),
   testNotification: (payload) => soft(post('/notifications/test', payload)),

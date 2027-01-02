@@ -69,6 +69,7 @@ function createApiRoutes(services) {
   route('post', '/mkv/cancel', () => mkv.cancel());
 
   route('post', '/metadata', (body) => metadata.fetchMetadata(body));
+  route('post', '/metadata/search', (body) => metadata.searchTitles(body));
   route('post', '/ids', (body) => rememberedIds.get(body));
   route('post', '/ids/save', (body) => rememberedIds.save(body));
   route('post', '/notifications/test', (body) => notifications.test(body));

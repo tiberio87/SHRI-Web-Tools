@@ -1166,6 +1166,11 @@ function setInputAuto(input, value) {
   input.value = value;
   input.dataset.manual = 'false';
   input.dataset.auto = 'true';
+  // Nei menu il valore sta in un campo nascosto: va mostrato sul pulsante.
+  const trigger = input.closest('.dropdown')?.querySelector('.dropdown-trigger');
+  if (trigger) {
+    trigger.textContent = `Rilevato: ${value}`;
+  }
   setAutoFieldState(input, true);
 }
 
@@ -1851,13 +1856,15 @@ const renameFlow = createRenameFlow({
 
 ({ refreshPreview, schedulePreview, showMediaInfoReport } = renameFlow);
 
-function openDisambiguationModal(candidates) {
+function openDisambiguationModal(candidates, { intro = 'Sono stati trovati più titoli su TMDB. Seleziona quello corretto:', cancel = 'Usa il primo trovato' } = {}) {
   const modal = document.getElementById('disambiguationModal');
   const list = document.getElementById('disambiguationList');
   const cancelBtn = document.getElementById('disambiguationCancelBtn');
   if (!modal || !list || !candidates?.length) return Promise.resolve(null);
 
   list.innerHTML = '';
+  modal.querySelector('.disambiguation-intro').textContent = intro;
+  cancelBtn.textContent = cancel;
   return new Promise((resolve) => {
     let settled = false;
     function close(value) {
@@ -1889,7 +1896,7 @@ function openDisambiguationModal(candidates) {
       title.textContent = c.title || '-';
       const year = document.createElement('div');
       year.className = 'disambiguation-item-year';
-      year.textContent = c.year || 'Anno sconosciuto';
+      year.textContent = [c.year || 'Anno sconosciuto', c.note].filter(Boolean).join(' · ');
       info.appendChild(title);
       info.appendChild(year);
       item.appendChild(info);
@@ -1941,9 +1948,10 @@ const autoDetectFlow = createAutoDetectFlow({
 {
   const _origFetchMetadataAuto = fetchMetadataAuto;
   fetchMetadataAuto = async (...args) => {
-    await _origFetchMetadataAuto(...args);
+    const result = await _origFetchMetadataAuto(...args);
     mkvTagger?.syncMetadata();
     mkvTagger?.syncTitle();
+    return result;
   };
   const _origManualDetect = manualDetectFromInputs;
   manualDetectFromInputs = async (...args) => {
@@ -2025,6 +2033,7 @@ const trackerAnalysis = createTrackerAnalysis({
   updateVisibility,
   schedulePreview,
   fetchMetadataAuto,
+  chooseTitle: openDisambiguationModal,
   setIfAuto,
   setInputAuto,
   refreshUploadDescription: () => showBbcodeModal(uploadKit.buildUploadDescription(getFormState(), { edited: true }))

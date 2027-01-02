@@ -4,6 +4,7 @@ import { convertAvinapticReport, isAvinapticReport } from './avinaptic.js';
 import { toEnglishMediaInfo } from './mediainfo-english.js';
 import { checkImages, parseDescription } from './tracker-review.js';
 import { extractRegionFromName, inferRelease } from './parsing-tools.js';
+import { areTitlesSimilar } from './title-match.js';
 
 // Tracker analysis (Unit3D): fetch payload, parse MediaInfo, and build title suggestion.
 const SECTION_HEADER_PATTERN = /^(general|video|audio|text|menu)(\s+#\d+)?$/i;
@@ -297,6 +298,7 @@ export function createTrackerAnalysis({
   updateVisibility,
   schedulePreview,
   fetchMetadataAuto,
+  chooseTitle,
   setIfAuto,
   setInputAuto,
   refreshUploadDescription
@@ -342,11 +344,11 @@ export function createTrackerAnalysis({
 
   // Il MediaInfo può precisare la sorgente, per esempio da DVD a PAL DVD.
   function applyRelease(names, preferNames = false) {
-    const release = inferRelease({ type: state.trackerData?.attributes?.type, names, video: getVideoTrack(state.mediaInfo), preferNames });
+    const release = inferRelease({ type: state.trackerData?.attributes?.type, resolution: state.trackerData?.attributes?.resolution, names, video: getVideoTrack(state.mediaInfo), preferNames });
     // Una sorgente già scelta nella finestra resta, se nessun nome la dice.
     release.source ||= preferNames ? ui.sourceInput.value : '';
     const isOldEncode = /xvid|divx/i.test([mapVideoCodec(getVideoTrack(state.mediaInfo)), ...names].join(' '));
-    state.trackerRelease = isOldEncode || state.trackerNeedsReport ? release : null;
+    state.trackerRelease = isOldEncode || state.trackerNeedsReport || release.format === 'Full Disc' ? release : null;
     setInputAuto(ui.formatSelect, release.format);
     setInputAuto(ui.sourceInput, release.source);
     return release;
@@ -356,6 +358,17 @@ export function createTrackerAnalysis({
   // e anche su quanto già scritto nei campi che riempie.
   async function handleReport() {
     const text = ui.trackerReportInput.value.trim();
+    // Di un disco si incolla il BDInfo.
+    if (state.kind === 'tracker' && state.trackerNeedsReport && /^\s*(?:\*\s*)?(?:Disc (?:Title|Label|Size)|Playlist)\s*:/im.test(text)) {
+      state.bdInfoRaw = text;
+      state.bdInfoParsed = null;
+      metadataTools.fillFromTrackerBdInfo();
+      updateVisibility();
+      schedulePreview();
+      refreshUploadDescription?.();
+      showToast('BDInfo letto.', 'success');
+      return;
+    }
     const mediaInfoText = isAvinapticReport(text) ? convertAvinapticReport(text) : toEnglishMediaInfo(text);
     const tracks = parseMediaInfoText(mediaInfoText)?.media.track || [];
     if (!tracks.some((track) => track['@type'] === 'Video')) {
@@ -436,7 +449,7 @@ export function createTrackerAnalysis({
     state.trackerVideoCodecFallback = '';
     state.trackerIdMismatch = null;
     state.metadata = null;
-    state.bdInfoRaw = '';
+    state.bdInfoRaw = attrs.bd_info || '';
     state.bdInfoParsed = null;
     state.bdInfoError = '';
     state.bdInfoLoading = false;
@@ -527,6 +540,7 @@ export function createTrackerAnalysis({
     if (mediaInfo) {
       metadataTools.fillFromMediaInfo();
     }
+    metadataTools.fillFromTrackerBdInfo();
 
     const inferredVideo = extractVideoCodecFromName(nameForGuess || name, trackerFormat);
     if (inferredVideo && !ui.videoCodecInput.value.trim()) {
@@ -593,35 +607,13 @@ export function createTrackerAnalysis({
     const expectedYear = String(attrs.release_year || guess.year || '').trim();
     const trackerTitle = String(nameForGuess || name || '').trim();
     const isTvType = typeHint.startsWith('tv') || typeHint.startsWith('anime');
-    const normalizeTitle = (value) => {
-      const cleaned = metadataTools.cleanSearchTitle(String(value || ''));
-      return cleaned
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, ' ')
-        .trim();
+    const titleLooksSimilar = (a, b) => areTitlesSimilar(a, b, metadataTools.cleanSearchTitle);
+    const titleBasis = guess.title || trackerTitle;
+    let asked = false;
+    const lookup = async (tmdbId) => {
+      const result = await fetchMetadataAuto({ title: guess.title, year: guess.year, season: guess.season, episode: guess.episode, typeHint, tmdbId });
+      asked ||= Boolean(result.asked);
     };
-    const titleLooksSimilar = (a, b) => {
-      const left = normalizeTitle(a);
-      const right = normalizeTitle(b);
-      if (!left || !right) {
-        return true;
-      }
-      if (left === right || left.includes(right) || right.includes(left)) {
-        return true;
-      }
-      const leftTokens = left.split(/\s+/).filter(Boolean);
-      const rightTokens = right.split(/\s+/).filter(Boolean);
-      if (!leftTokens.length || !rightTokens.length) {
-        return true;
-      }
-      const rightSet = new Set(rightTokens);
-      const overlap = leftTokens.filter((token) => rightSet.has(token)).length;
-      const ratio = overlap / Math.max(leftTokens.length, rightTokens.length);
-      return ratio >= 0.5;
-    };
-    const titleBasis = isTvType ? (guess.title || trackerTitle) : trackerTitle;
-    const lookup = (tmdbId) =>
-      fetchMetadataAuto({ title: guess.title, year: guess.year, season: guess.season, episode: guess.episode, typeHint, tmdbId });
     const isPlausible = ({ title, year, tmdbId: found } = state.metadata || {}) =>
       Boolean(found) && titleLooksSimilar(titleBasis, title) && !(expectedYear && year && Math.abs(expectedYear - year) > 1);
 
@@ -633,7 +625,9 @@ export function createTrackerAnalysis({
       await lookup(tmdbId);
     }
     const isSame = (id) => String(id || '') === imdbId;
-    if (!tmdbId || (!isPlausible() && imdbId && !isSame(state.metadata?.imdbId))) {
+    // Chi carica a volte scrive l'ID TMDB anche nel campo IMDb: come IMDb non vale.
+    const isTmdbCopy = Boolean(tmdbId && imdbId) && Number(imdbId.slice(2)) === Number(tmdbId);
+    if (!tmdbId || (!isPlausible() && imdbId && !isTmdbCopy && !isSame(state.metadata?.imdbId))) {
       if (imdbId) {
         setInputAuto(ui.imdbInput, imdbId);
       }
@@ -643,7 +637,7 @@ export function createTrackerAnalysis({
       }
     } else if (imdbId && state.metadata?.imdbId && !isSame(state.metadata.imdbId)) {
       wrongIds.imdb = imdbId;
-    } else if (imdbId && state.metadata?.tmdbId && !state.metadata.imdbId && Number(imdbId.slice(2)) !== Number(tmdbId)) {
+    } else if (imdbId && state.metadata?.tmdbId && !state.metadata.imdbId && !isTmdbCopy) {
       // TMDB non conosce l'IMDb: resta quello del sito.
       state.metadata.imdbId = imdbId;
       setInputAuto(ui.imdbInput, imdbId);
@@ -658,153 +652,42 @@ export function createTrackerAnalysis({
       };
     }
 
-    const resolvedMeta = state.metadata || {};
-    const resolvedTitle = String(resolvedMeta.title || ui.titleInput.value || '').trim();
-    const resolvedYear = String(resolvedMeta.year || ui.yearInput.value || '').trim();
-    const mismatchReasons = [];
-    if (expectedYear && resolvedYear && expectedYear !== resolvedYear) {
-      mismatchReasons.push('year');
-    }
-    if (titleBasis && resolvedTitle && !titleLooksSimilar(titleBasis, resolvedTitle)) {
-      mismatchReasons.push('title');
-    }
-    const idProvided = Boolean(attrs.imdb_id || attrs.tmdb_id);
-    if (idProvided && mismatchReasons.length) {
-      state.trackerIdMismatch = {
-        active: true,
-        reasons: mismatchReasons,
-        provided: {
-          imdb: attrs.imdb_id || '',
-          tmdb: attrs.tmdb_id || '',
-          tvdb: attrs.tvdb_id || '',
-          mal: attrs.mal_id || ''
-        },
-        resolved: {
-          title: resolvedTitle,
-          year: resolvedYear
-        },
-        expected: {
-          title: trackerTitle,
-          year: expectedYear
-        },
-        usedFallback: false
-      };
-      logDebug?.('tracker id mismatch', {
-        reasons: mismatchReasons,
-        provided: state.trackerIdMismatch.provided,
-        expected: state.trackerIdMismatch.expected,
-        resolved: state.trackerIdMismatch.resolved
-      });
-
-      const skipFallback = isTvType && mismatchReasons.length === 1 && mismatchReasons[0] === 'year';
-      if (!skipFallback) {
-        const imdbBackup = ui.imdbInput.value;
-        ui.imdbInput.value = '';
-        ui.imdbInput.dataset.manual = 'false';
-
-        const anchorYear = expectedYear;
-        const parseYear = (value) => {
-          const parsed = Number.parseInt(String(value || ''), 10);
-          return Number.isFinite(parsed) ? parsed : null;
+    // Il titolo trovato non è quello del nome: se fra i risultati uno solo corrisponde
+    // si usa, altrimenti si sceglie. Una serie può avere l'anno della stagione.
+    const found = state.metadata || {};
+    const isSeasonYear = isTvType && Boolean(found.tmdbId) && titleLooksSimilar(titleBasis, found.title);
+    if (state.metadata && !asked && !isPlausible() && !isSeasonYear) {
+      const candidates = found.tmdbId
+        ? [{ id: found.tmdbId, title: found.title, year: found.year, posterUrl: found.tmdbCard?.poster, note: String(found.tmdbId) === tmdbId ? 'ID del torrent' : '' }]
+        : [];
+      const { preferredLanguage = 'it-IT' } = loadSettings();
+      const search = await window.api.searchTitles({ title: titleBasis, year: expectedYear, typeHint, preferredLanguage });
+      candidates.push(...(search?.candidates || []).filter(({ id }) => String(id) !== String(found.tmdbId)));
+      const matching = candidates.filter(({ id, title, year }) => isPlausible({ tmdbId: id, title, year }));
+      const chosen = matching.length === 1 ? matching[0] : candidates.length ? await chooseTitle(candidates, {
+        intro: `Gli ID del torrent non bastano a riconoscere "${titleBasis}"${expectedYear ? ` (${expectedYear})` : ''}. Scegli il titolo giusto:`,
+        cancel: 'Nessuno di questi'
+      }) : null;
+      ui.imdbInput.value = '';
+      ui.imdbInput.dataset.manual = 'false';
+      if (chosen) {
+        await lookup(String(chosen.id));
+        const { imdbId: rightImdb } = state.metadata || {};
+        const provided = {
+          ...(tmdbId && tmdbId !== String(chosen.id) && { tmdb: tmdbId }),
+          ...(imdbId && rightImdb && !isSame(rightImdb) && { imdb: imdbId })
         };
-        const isYearCoherent = (candidateYear) => {
-          if (!anchorYear) {
-            return true;
-          }
-          const anchor = parseYear(anchorYear);
-          const candidate = parseYear(candidateYear);
-          if (!anchor || !candidate) {
-            return false;
-          }
-          return Math.abs(candidate - anchor) <= 5;
-        };
-        const tryFallback = async (yearValue) => {
-          const yearBackup = ui.yearInput.value;
-          if (!yearValue) {
-            ui.yearInput.value = '';
-            ui.yearInput.dataset.manual = 'false';
-          }
-          await fetchMetadataAuto({
-            title: guess.title,
-            year: yearValue,
-            season: guess.season,
-            episode: guess.episode,
-            typeHint
-          });
-          if (!yearValue) {
-            ui.yearInput.value = yearBackup;
-          }
-          const fallbackTitle = String(state.metadata?.title || '').trim();
-          const fallbackYear = String(state.metadata?.year || '').trim();
-          const fallbackImdb = state.metadata?.imdbId || '';
-          const fallbackTmdb = state.metadata?.tmdbId || '';
-          const hasFallback = Boolean(fallbackTitle || fallbackImdb || fallbackTmdb);
-          const yearOk = isYearCoherent(fallbackYear);
-          const titleOk = titleLooksSimilar(titleBasis, fallbackTitle);
-          return {
-            ok: hasFallback && yearOk && titleOk,
-            title: fallbackTitle,
-            year: fallbackYear,
-            imdb: fallbackImdb,
-            tmdb: fallbackTmdb,
-            tvdb: state.metadata?.tvdbSeriesId || state.metadata?.tvdbId || '',
-            mal: state.metadata?.malId || ''
-          };
-        };
-
-        // Fallbacks try to recover correct ids/title when tracker ids look mismatched.
-        let fallbackResult = await tryFallback(guess.year || anchorYear);
-        if (!fallbackResult.ok) {
-          fallbackResult = await tryFallback('');
-        }
-
-        state.trackerIdMismatch.usedFallback = Boolean(fallbackResult.ok);
-        state.trackerIdMismatch.fallback = {
-          title: fallbackResult.title,
-          year: fallbackResult.year,
-          imdb: fallbackResult.imdb,
-          tmdb: fallbackResult.tmdb,
-          tvdb: fallbackResult.tvdb,
-          mal: fallbackResult.mal
-        };
-        if (fallbackResult.ok) {
-          if (fallbackResult.title) {
-            setInputAuto(ui.titleInput, fallbackResult.title);
-          }
-          if (fallbackResult.year) {
-            setInputAuto(ui.yearInput, fallbackResult.year);
-          }
-          if (fallbackResult.imdb) {
-            setInputAuto(ui.imdbInput, String(fallbackResult.imdb));
-          }
-          if (fallbackResult.tmdb) {
-            state.metadata = {
-              ...(state.metadata || {}),
-              tmdbId: String(fallbackResult.tmdb)
-            };
-          }
-        } else if (imdbBackup) {
-          ui.imdbInput.value = imdbBackup;
-        }
-        if (!fallbackResult.ok) {
-          const safeTitle = guess.title || trackerTitle || resolvedTitle;
-          if (safeTitle) {
-            setInputAuto(ui.titleInput, safeTitle);
-          }
-          if (anchorYear) {
-            setInputAuto(ui.yearInput, anchorYear);
-          }
-          state.metadata = {
-            ...(state.metadata || {}),
-            title: safeTitle,
-            year: anchorYear || '',
-            imdbId: '',
-            tmdbId: '',
-            tvdbSeriesId: '',
-            tvdbId: '',
-            malId: ''
-          };
-        }
+        state.trackerIdMismatch = Object.keys(provided).length
+          ? { active: true, reasons: [], provided, usedFallback: true, note: 'Sul tracker questo ID è di un altro titolo: usa quelli suggeriti.' }
+          : null;
+      } else {
+        // Nessun titolo sicuro: resta quello del nome, senza ID.
+        state.trackerIdMismatch = tmdbId || imdbId
+          ? { active: true, reasons: ['title'], provided: { imdb: attrs.imdb_id || '', tmdb: attrs.tmdb_id || '' }, usedFallback: false }
+          : null;
+        setInputAuto(ui.titleInput, titleBasis);
+        setInputAuto(ui.yearInput, expectedYear);
+        Object.assign(state.metadata, { title: titleBasis, year: expectedYear, imdbId: '', tmdbId: '', tvdbSeriesId: '', tvdbId: '', malId: '', tmdbOverview: '', tmdbLogoUrl: '', tmdbLogoPath: '', tmdbCard: null });
       }
     }
 
