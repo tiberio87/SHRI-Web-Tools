@@ -502,6 +502,7 @@ async function enrichTmdbMetadata(result, tmdbKey, preferredLanguage, typeHint, 
   const loaded = loadTmdb(type, result.tmdbId);
   const details = await loaded.details;
   result.tmdbCard = buildTmdbCard(details);
+  result.isOnNetflix = isNetflixTitle(details, await loaded.providers);
   if (!result.title) {
     result.title = details?.title || details?.name || result.title;
   }
@@ -590,6 +591,14 @@ function startEarly(request) {
 }
 
 // I dati TMDB di un titolo servono in più punti: si chiedono insieme e una volta sola.
+// Il titolo è su Netflix, in qualunque paese, o è una sua produzione. I cataloghi
+// arrivano da JustWatch attraverso TMDB.
+function isNetflixTitle(details, providers) {
+  const offers = Object.values(providers?.results || {}).flatMap((country) => country?.flatrate || []);
+  const names = [...offers.map((offer) => offer?.provider_name), ...[...(details?.networks || []), ...(details?.production_companies || [])].map((item) => item?.name)];
+  return names.some((name) => /^netflix\b/i.test(name || ''));
+}
+
 function createTmdbLoader(apiKey, language) {
   const loaded = new Map();
   return (type, id) => {
@@ -599,7 +608,9 @@ function createTmdbLoader(apiKey, language) {
         details: startEarly(fetchTmdbDetails(type, id, apiKey, language, 'credits')),
         external: startEarly(type === 'tv' ? fetchTmdbExternalIds(type, id, apiKey) : Promise.resolve(null)),
         keywords: startEarly(fetchTmdbKeywords(type, id, apiKey)),
-        images: startEarly(fetchTmdbImages(type, id, apiKey))
+        images: startEarly(fetchTmdbImages(type, id, apiKey)),
+        // Serve solo a riconoscere un WEB-DL: senza risposta si va avanti.
+        providers: fetchJson(`https://api.themoviedb.org/3/${type}/${id}/watch/providers?api_key=${encodeURIComponent(apiKey)}`).catch(() => null)
       });
     }
     return loaded.get(key);

@@ -263,10 +263,24 @@ export function createAutoDetectFlow({
     await autoDetectFromPath();
   }
 
+  // Finché il titolo non è noto non si chiede il formato: può dirlo Netflix.
   async function autoDetectFromPath() {
     if (!ui.autoDetectToggle.checked || !state.targetPath) {
       return;
     }
+    const openedPath = state.targetPath;
+    state.isIdentifying = true;
+    try {
+      await detectFromPath(openedPath);
+    } finally {
+      if (state.targetPath === openedPath) {
+        state.isIdentifying = false;
+        schedulePreview();
+      }
+    }
+  }
+
+  async function detectFromPath(openedPath) {
 
     logDebug('autoDetect: start', { targetPath: state.targetPath });
     let guess = { title: '', year: '', season: '', episode: '', typeHint: '' };
@@ -341,7 +355,6 @@ export function createAutoDetectFlow({
 
     // Il titolo ricavato dal file si vede subito, prima dei dati dalla rete.
     schedulePreview();
-    const openedPath = state.targetPath;
     const isTv = /^(tv|anime)/.test(guess.typeHint);
     const isTyped = [ui.imdbInput, ui.tvdbInput, ui.malInput].some((input) => input.dataset.manual === 'true' && input.value.trim());
     const tagIds = isTyped ? null : readTagIds(state.mediaInfo, isTv);

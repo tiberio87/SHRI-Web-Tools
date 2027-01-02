@@ -285,6 +285,20 @@ export function hasEncodingSignature(track) {
   return writingKeys.some((key) => encoderPattern.test(getValue(key)));
 }
 
+// Parametri x264 delle tracce H.264 di Netflix. GOP, thread e limiti di bitrate restano
+// fuori: cambiano con frame rate e risoluzione.
+const NETFLIX_ENCODE = {
+  analyse: '0x3:0x111', me: 'umh', subme: '10', psy_rd: '1.00:0.00', me_range: '120', trellis: '2', stitchable: '1', bframes: '16',
+  b_adapt: '2', direct: '3', scenecut: '0', rc: 'crf', crf: '16.0', qcomp: '0.50', nal_hrd: 'vbr', ip_ratio: '1.40', aq: '1:0.80'
+};
+
+export function hasNetflixEncode(mediaInfo) {
+  const video = getVideoTrack(mediaInfo);
+  const text = String(video?.Encoded_Library_Settings || video?.Encoding_Settings || '');
+  const settings = Object.fromEntries(text.split(' / ').map((entry) => entry.trim().split('=')));
+  return Object.entries(NETFLIX_ENCODE).every(([name, value]) => settings[name] === value);
+}
+
 export function suggestFormatFromMediaInfo(mediaInfo) {
   if (!mediaInfo || mediaInfo.error) {
     return '';

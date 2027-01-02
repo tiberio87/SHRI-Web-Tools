@@ -11,7 +11,8 @@ import {
   normalizeLangTag,
   getAudioTracks,
   getTrackLang,
-  getVideoTrack
+  getVideoTrack,
+  hasNetflixEncode
 } from './renderer/media-utils.js';
 import {
   detectFormatFromName,
@@ -409,6 +410,7 @@ function resetSource() {
   }
   state.tagSuggestion = '';
   state.autoDetectRunning = false;
+  state.isIdentifying = false;
   state.lastAutoSuggestKey = '';
   formatAskedForPath = '';
   sourceAskedForPath = '';
@@ -1292,7 +1294,13 @@ function updateFormatServiceSuggest() {
   const nameFormat = isDisc ? 'Full Disc' : detectFormatFromName(baseName);
   const serviceOptions = buildServiceOptions(settings);
   const serviceCodes = serviceOptions.map((item) => item.code);
-  const service = isDisc ? '' : detectService(baseName, serviceCodes);
+  let service = isDisc ? '' : detectService(baseName, serviceCodes);
+  // Parametri di Netflix e titolo nel suo catalogo: è la traccia originale, non una ricodifica.
+  const isNetflixEncode = !isDisc && (!service || service === 'NF') && !detectSourceFromName(baseName) && hasNetflixEncode(state.mediaInfo);
+  const isNetflixWebDl = isNetflixEncode && Boolean(state.metadata?.isOnNetflix);
+  if (isNetflixWebDl) {
+    service = 'NF';
+  }
   if (service && ui.serviceInput && ui.serviceInputBtn) {
     const serviceOpt = serviceOptions.find((item) => item.code === service);
     if (serviceOpt) {
@@ -1351,6 +1359,14 @@ function updateFormatServiceSuggest() {
     formatReason = 'Rilevato dal torrent e dal suo nome';
     sourceReason = formatReason;
   }
+  if (isNetflixWebDl) {
+    format = 'WEB-DL';
+    formatReason = 'Parametri video di Netflix e titolo nel suo catalogo (TMDB, dati JustWatch)';
+  } else if (isNetflixEncode && [baseName, state.kind === 'tracker' ? state.trackerName : ''].some((name) => detectFormatFromName(name) === 'WEB-DL')) {
+    // TMDB non lo conferma, per esempio perché è appena uscito: resta quello che dice il nome.
+    format = 'WEB-DL';
+    formatReason = 'Parametri video di Netflix e WEB-DL nel nome';
+  }
   // "Encode sicuro": MediaInfo mostra una firma encoder reale (es. libreria x264/x265
   // o encoding settings) e la sorgente è un supporto fisico (BluRay/UHD/DVD) senza
   // marker streaming (servizio o token WEB nel nome). In questo caso il formato Encode
@@ -1388,7 +1404,8 @@ function updateFormatServiceSuggest() {
   // Se formato sconosciuto o rilevato come Encode (potrebbe essere WEB-DL da NF/HMAX), chiedi all'utente.
   // Eccezione: un Encode "sicuro" (firma encoder reale + sorgente fisica) non viene messo in dubbio.
   // In Analisi si aspetta il rapporto da incollare: la risposta può essere lì.
-  const isAwaitingReport = state.kind === 'tracker' && state.trackerNeedsReport && !state.mediaInfo;
+  const isAwaitingReport = (state.kind === 'tracker' && state.trackerNeedsReport && !state.mediaInfo)
+    || (isNetflixEncode && !isNetflixWebDl && (state.isIdentifying || state.autoDetectRunning));
   const refreshOpenBbcode = () => {
     if (state.kind === 'tracker' && !ui.bbcodeModal.classList.contains('hidden')) {
       showBbcodeModal(uploadKit.buildUploadDescription(getFormState(), { edited: true }));
@@ -1556,7 +1573,7 @@ function updateFormatServiceSuggest() {
           autoKey
         });
         applyNameSuggestions(format, service, resolvedSource, repack, settings);
-        if (resolvedSource !== source) {
+        if (resolvedSource !== source || isNetflixWebDl) {
           refreshOpenBbcode();
         }
         // Se era un GPU encode rilevato dal nome, correggi anche il video codec
@@ -1802,7 +1819,8 @@ function renderTrackerReview({ form, title, ids }) {
       ids,
       mismatch: state.trackerIdMismatch,
       verified: Boolean(state.metadata?.tmdbId && state.metadata.title),
-      video
+      video,
+      netflix: hasNetflixEncode(state.mediaInfo) ? { isListed: Boolean(state.metadata?.isOnNetflix) } : null
     }),
     notes: getReviewNotes({
       attrs,

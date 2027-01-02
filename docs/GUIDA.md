@@ -118,6 +118,7 @@ Le statistiche sono separate dallo Storico: svuotarlo non le cambia, e azzerarle
 - **Titolo sul tracker secondo le regole di ShareIsland** (`docs/RULES.txt`, punto 9):
   - lingua `ITA`, `ITA - ENG`, `ENG - ITA` o `ITA - MULTI`: con due lingue va prima quella con l'audio migliore, a parità l'italiano;
   - i due punti del titolo diventano un trattino: `El Camino - A Breaking Bad Movie`;
+  - `NF WEB-DL` quando i parametri video sono quelli di Netflix e il titolo è nel suo catalogo (TMDB, dati JustWatch): `crf=` nel MediaInfo in quel caso non indica una ricodifica. Se il catalogo non lo conferma, un WEB-DL scritto nel nome resta tale e il servizio va scelto a mano;
   - l'anno sempre, anche nelle serie: è quello della prima stagione (si toglie con **Includi anno**);
   - titolo dell'episodio dopo `S01E01`;
   - edizione, distributore (Criterion, Masters of Cinema, Warner Archive), `HYBRID`, `3D` e `REPACK` letti dal nome del file o della cartella. `PROPER` e `RERIP` restano nel file ma non vanno nel titolo;

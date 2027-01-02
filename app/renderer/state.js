@@ -28,6 +28,7 @@ export const state = {
   sceneInfo: null,
   tagSuggestion: '',
   autoDetectRunning: false,
+  isIdentifying: false,
   lastTagSuggestion: '',
   lastTagResolveKey: '',
   lastTorrentPath: '',

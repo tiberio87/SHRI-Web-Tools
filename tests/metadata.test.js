@@ -245,3 +245,24 @@ test('metadata: di una serie con ID TVDB trova la scheda TMDB giusta', async (t)
   assert.deepEqual([result.tmdbId, result.year, result.imdbId], ['9', '2022', 'tt0000003']);
   assert.ok(calls.every(({ url }) => !url.includes('/search/')));
 });
+
+test('metadata: dice se il titolo è su Netflix, e un errore non blocca la ricerca', async (t) => {
+  let providers = { results: { IT: { flatrate: [{ provider_name: 'Netflix' }] } } };
+  let details = { id: 9, name: 'Serie', first_air_date: '2026-09-21' };
+  fakeNet(t, {
+    '/3/tv/9/watch/providers': () => providers,
+    '/3/tv/9/external_ids': () => ({}),
+    '/3/tv/9/': () => ({}),
+    '/3/tv/9?': () => details
+  });
+  const { fetchMetadata } = createMetadata(secrets({ tmdbKey: 'k' }));
+  const check = async () => (await fetchMetadata({ title: 'Serie', typeHint: 'tv-season', forceTmdbId: '9', forceTmdbType: 'tv' })).isOnNetflix;
+  assert.equal(await check(), true);
+  providers = { results: { IT: { flatrate: [{ provider_name: 'Altro' }], buy: [{ provider_name: 'Netflix' }] } } };
+  assert.equal(await check(), false);
+  providers = new Response('no', { status: 500 });
+  assert.equal(await check(), false);
+  details = { ...details, networks: [{ name: 'Netflix' }] };
+  providers = {};
+  assert.equal(await check(), true, 'produzione Netflix');
+});

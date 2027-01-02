@@ -47,7 +47,7 @@ const numericId = (value) => Number(String(value || '').replace(/\D/g, '')) || 0
 
 // Una riga per campo, nell'ordine in cui si compilano sul tracker.
 // status: ok, wrong (da correggere), missing (vuoto sul tracker), check (da guardare a mano).
-export function compareFields({ attrs, name, fileName = '', title, form, mapping, ids, mismatch, verified, video = null }) {
+export function compareFields({ attrs, name, fileName = '', title, form, mapping, ids, mismatch, verified, video = null, netflix = null }) {
   const rows = [];
   const add = (row) => rows.push({ note: '', ...row, current: String(row.current ?? '') });
 
@@ -81,7 +81,11 @@ export function compareFields({ attrs, name, fileName = '', title, form, mapping
     current: type,
     expected: typeDiffers ? form.format : fileDiffers ? fileFormat : type,
     status: typeDiffers ? 'wrong' : fileDiffers || !type ? 'check' : 'ok',
-    note: !typeDiffers && fileDiffers ? 'Lo suggerisce il nome del file.' : ''
+    note: netflix?.isListed && form.format === 'WEB-DL' && typeDiffers
+      ? 'I parametri video sono quelli di Netflix e il titolo è nel suo catalogo: non è una ricodifica.'
+      : netflix && !netflix.isListed && form.format !== 'WEB-DL'
+        ? 'I parametri video sono quelli di Netflix, ma TMDB non lo dà nel suo catalogo: potrebbe essere un WEB-DL.'
+        : !typeDiffers && fileDiffers ? 'Lo suggerisce il nome del file.' : ''
   });
 
   const resolutionId = String(attrs.resolution_id || '');
